@@ -1,0 +1,313 @@
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         String   @default("MEMBER") // ADMIN, MEMBER, APPLICANT
+  phone        String?
+  companyId    String?
+  company      Company? @relation(fields: [companyId], references: [id])
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  eventRegistrations EventRegistration[]
+  grievances         Grievance[]
+  notifications      Notification[]
+}
+
+model Company {
+  id               String    @id @default(cuid())
+  name             String
+  membershipNo     String?   @unique // e.g. HIA-2026-0042
+  sector           String    // Manufacturing, Engineering, Automotive, Food & Beverage, Logistics, IT & Digital, Chemicals & Plastics
+  logo             String?
+  address          String
+  website          String?
+  contactEmail     String
+  contactPhone     String
+  productsServices String
+  description      String
+  establishedYear  String?
+  employeeCount    String?
+  isPublic         Boolean   @default(true)
+  status           String    @default("ACTIVE") // ACTIVE, SUSPENDED, PENDING
+  validUntil       DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  users              User[]
+  opportunities      Opportunity[]
+  eventRegistrations EventRegistration[]
+  grievances         Grievance[]
+  sentInquiries      NetworkingInquiry[] @relation("SentInquiries")
+  receivedInquiries  NetworkingInquiry[] @relation("ReceivedInquiries")
+}
+
+model MembershipApplication {
+  id                        String   @id @default(cuid())
+  referenceNo               String   @unique // e.g. APP-2026-1001
+  companyName               String
+  companyAddress            String
+  industryType              String
+  registrationDetails       String
+  representativeName        String
+  representativeDesignation String
+  email                     String
+  phone                     String
+  businessDescription       String
+  status                    String   @default("PENDING_REVIEW") // PENDING_REVIEW, UNDER_REVIEW, MORE_INFO_REQUIRED, APPROVED_AWAITING_PAYMENT, PAYMENT_PENDING, ACTIVE_MEMBER, REJECTED
+  adminRemarks              String?
+  paymentLink               String?
+  paymentStatus             String   @default("UNPAID") // UNPAID, PAID
+  membershipFee             Float    @default(15000)
+  companyId                 String?
+  createdAt                 DateTime @default(now())
+  updatedAt                 DateTime @updatedAt
+
+  documents MembershipDocument[]
+}
+
+model MembershipDocument {
+  id            String                @id @default(cuid())
+  applicationId String
+  application   MembershipApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  docType       String                // COMPANY_REGISTRATION, GST_CERTIFICATE, REP_ID_PROOF, COMPANY_PROFILE, OTHER
+  fileName      String
+  fileUrl       String
+  fileSize      Int?
+  uploadedAt    DateTime              @default(now())
+}
+
+model Event {
+  id                       String   @id @default(cuid())
+  title                    String
+  slug                     String   @unique
+  bannerImage              String
+  description              String
+  date                     DateTime
+  startTime                String
+  endTime                  String
+  venue                    String
+  registrationFee          Float    @default(0) // Fee per person
+  registrationClosingDate  DateTime
+  maxCapacity              Int      @default(100)
+  maxParticipantsPerCompany Int     @default(2) // Max per member company (e.g. 2 for Safety workshop)
+  highlights               String   // JSON or bulleted text
+  organizerInfo            String
+  isPublicVisible          Boolean  @default(true)
+  isParticipantNamesPublic Boolean  @default(true) // Admin privacy toggle for participant names
+  status                   String   @default("UPCOMING") // UPCOMING, COMPLETED, CANCELLED
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+
+  registrations EventRegistration[]
+}
+
+model EventRegistration {
+  id                  String   @id @default(cuid())
+  eventId             String
+  event               Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  companyId           String
+  company             Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  registeredByUserId  String
+  user                User     @relation(fields: [registeredByUserId], references: [id])
+  totalAmount         Float
+  paymentStatus       String   @default("COMPLETED") // COMPLETED, PENDING
+  createdAt           DateTime @default(now())
+
+  participants EventParticipant[]
+}
+
+model EventParticipant {
+  id             String            @id @default(cuid())
+  registrationId String
+  registration   EventRegistration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  fullName       String
+  designation    String?
+  email          String
+  phone          String
+  createdAt      DateTime          @default(now())
+}
+
+model Program {
+  id             String   @id @default(cuid())
+  title          String
+  category       String   // Industrial Safety, Skill Development, Technical Training, Workshops & Seminars, Certification, Awareness
+  description    String
+  schedule       String
+  location       String
+  fee            String   // Free or ₹X,XXX
+  targetAudience String
+  status         String   @default("UPCOMING") // UPCOMING, ONGOING, COMPLETED
+  pastRecords    String?
+  image          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model Resource {
+  id            String   @id @default(cuid())
+  title         String
+  description   String
+  category      String   // Industrial Policies, Government Guidelines, HIA Circulars, Notices and Announcements, Membership Application Forms, Other Forms and Downloads, Reports and Publications
+  fileType      String   // PDF, DOCX, XLSX
+  fileUrl       String
+  fileSize      String?
+  isMemberOnly  Boolean  @default(false)
+  publishDate   DateTime @default(now())
+  downloadCount Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model ContactInquiry {
+  id            String    @id @default(cuid())
+  inquiryNo     String    @unique // INQ-2026-XXXX
+  fullName      String
+  companyName   String?
+  userType      String    // HIA Member, Non-member, Business Organisation
+  email         String
+  phone         String
+  category      String    // General Inquiry, Membership Inquiry, Events & Programs, Business Support, Grievance / Support
+  subject       String
+  message       String
+  attachmentUrl String?
+  status        String    @default("NEW") // NEW, IN_REVIEW, RESPONDED, CLOSED
+  adminResponse String?
+  respondedAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model Opportunity {
+  id                     String    @id @default(cuid())
+  title                  String
+  companyId              String
+  company                Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  opportunityType        String    // JOB, INTERNSHIP, APPRENTICESHIP, TRAINING
+  industrySector         String
+  location               String
+  employmentType         String    // Full-time, Part-time, Contract, Apprenticeship
+  description            String
+  responsibilities       String
+  qualifications         String
+  skills                 String
+  experience             String
+  salaryRange            String?
+  vacancies              Int       @default(1)
+  applicationOpeningDate DateTime  @default(now())
+  applicationDeadline    DateTime
+  status                 String    @default("PUBLISHED") // PENDING_APPROVAL, PUBLISHED, CLOSED, ARCHIVED
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  applications JobApplication[]
+}
+
+model JobApplication {
+  id              String      @id @default(cuid())
+  opportunityId   String
+  opportunity     Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  applicantName   String
+  email           String
+  phone           String
+  experienceYears String?
+  qualifications  String?
+  resumeUrl       String
+  additionalInfo  String?
+  status          String      @default("SUBMITTED") // SUBMITTED, SHORTLISTED, REJECTED, HIRED
+  appliedAt       DateTime    @default(now())
+}
+
+model NetworkingInquiry {
+  id                 String   @id @default(cuid())
+  senderCompanyId    String
+  senderCompany      Company  @relation("SentInquiries", fields: [senderCompanyId], references: [id], onDelete: Cascade)
+  recipientCompanyId String
+  recipientCompany   Company  @relation("ReceivedInquiries", fields: [recipientCompanyId], references: [id], onDelete: Cascade)
+  subject            String
+  message            String
+  attachmentUrl      String?
+  status             String   @default("SENT") // SENT, READ, REPLIED
+  createdAt          DateTime @default(now())
+}
+
+model Supplier {
+  id           String   @id @default(cuid())
+  name         String
+  category     String
+  products     String
+  services     String
+  location     String
+  contactEmail String
+  contactPhone String
+  isVerified   Boolean  @default(true)
+  createdAt    DateTime @default(now())
+}
+
+model Grievance {
+  id                 String    @id @default(cuid())
+  referenceNo        String    @unique // GRV-2026-XXXX
+  companyId          String
+  company            Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  submittedByUserId  String
+  user               User      @relation(fields: [submittedByUserId], references: [id])
+  category           String    // Power & Energy, Water Supply & Effluent, Roads & Transportation, Drainage & Waste, Regulatory & Compliance, Industrial Security, Other
+  subject            String
+  description        String
+  attachmentUrl      String?
+  status             String    @default("SUBMITTED") // SUBMITTED, UNDER_REVIEW, ASSIGNED, IN_PROGRESS, RESOLVED, CLOSED
+  assignedTo         String?
+  adminNotes         String?
+  adminResponse      String?
+  resolvedAt         DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+}
+
+model Notification {
+  id            String   @id @default(cuid())
+  userId        String?
+  user          User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recipientRole String?  // ALL, ADMIN, MEMBER
+  title         String
+  message       String
+  link          String?
+  isRead        Boolean  @default(false)
+  createdAt     DateTime @default(now())
+}
+
+model Announcement {
+  id          String    @id @default(cuid())
+  title       String
+  content     String
+  priority    String    @default("NORMAL") // NORMAL, HIGH, URGENT
+  publishedAt DateTime  @default(now())
+  expiresAt   DateTime?
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  action      String
+  performedBy String
+  details     String
+  timestamp   DateTime @default(now())
+}
+
+model SiteContent {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String   // JSON string
+  updatedAt DateTime @updatedAt
+}
