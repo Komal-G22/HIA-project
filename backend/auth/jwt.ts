@@ -1,47 +1,83 @@
-if (typeof window !== 'undefined') {
-  throw new Error('Authentication modules cannot be imported into a browser environment.');
-}
 
-import jwt from 'jsonwebtoken';
+import 'server-only';
+
+import jwt, { JwtPayload } from 'jsonwebtoken';
 import { cookies } from 'next/headers';
 import prisma from '../db/client';
 import { SessionUser } from '../../types/models';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'hia-secure-token-2026';
+const SESSION_COOKIE = 'hia_session';
+const SESSION_DURATION = 60 * 60 * 24; // 1 day
 
-/**
- * Sign a JWT token for the authenticated user session (valid for 7 days)
- */
-export function signToken(user: SessionUser): string {
-  return jwt.sign(user, JWT_SECRET, { expiresIn: '7d' });
+function getJwtSecret(): string {
+  const secret = process.env.JWT_SECRET;
+
+  if (!secret || secret.length < 32) {
+    throw new Error(
+      'JWT_SECRET must be configured with at least 32 characters.'
+    );
+  }
+
+  return secret;
 }
 
 /**
- * Verify and decode an incoming JWT session token
+ * Create a JWT containing only the user's ID.
+ * Other user information is always retrieved from the database.
+ */
+export function signToken(user: Pick<SessionUser, 'id'>): string {
+  return jwt.sign(
+    { sub: user.id },
+    getJwtSecret(),
+    {
+      expiresIn: SESSION_DURATION,
+      algorithm: 'HS256',
+    }
+  );
+}
+
+/**
+ * Verify a JWT session token.
  */
 export function verifyToken(token: string): SessionUser | null {
   try {
-    return jwt.verify(token, JWT_SECRET) as SessionUser;
-  } catch (err) {
+    const decoded = jwt.verify(token, getJwtSecret(), {
+      algorithms: ['HS256'],
+    }) as JwtPayload;
+
+    if (typeof decoded.sub !== 'string' || !decoded.sub) {
+      return null;
+    }
+
+    return { id: decoded.sub } as SessionUser;
+  } catch {
     return null;
   }
 }
 
 /**
- * Resolve the current authenticated user from session cookies and verify against DB
+ * Retrieve the currently authenticated user from the session cookie.
+ * User information and role are always checked against the database.
  */
 export async function getCurrentUser(): Promise<SessionUser | null> {
   try {
     const cookieStore = cookies();
-    const token = cookieStore.get('hia_session')?.value;
+    const token = cookieStore.get(SESSION_COOKIE)?.value;
+
     if (!token) return null;
 
     const payload = verifyToken(token);
-    if (!payload || !payload.id) return null;
+
+    if (!payload?.id) return null;
 
     const user = await prisma.user.findUnique({
       where: { id: payload.id },
-      include: {
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        role: true,
+        companyId: true,
         company: {
           select: {
             id: true,
@@ -55,17 +91,27 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
 
     if (!user) return null;
 
+    // Members must have an active company membership.
+    if (
+      user.role === 'MEMBER' &&
+      (!user.company || user.company.status !== 'ACTIVE')
+    ) {
+      return null;
+    }
+
     return {
       id: user.id,
       email: user.email,
       name: user.name,
-      role: user.role as any,
+      role: user.role as SessionUser['role'],
       companyId: user.companyId,
       companyName: user.company?.name ?? null,
       membershipNo: user.company?.membershipNo ?? null,
     };
   } catch (error) {
-    console.error('Error fetching current user:', error);
+    console.error('Authentication error:', error);
     return null;
   }
 }
+
+export { SESSION_COOKIE, SESSION_DURATION };
