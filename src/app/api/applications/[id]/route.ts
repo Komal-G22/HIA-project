@@ -1,15 +1,33 @@
+
 import { NextResponse } from 'next/server';
 import prisma from '@/backend/db';
 import { getCurrentUser } from '@/backend/auth';
+
+const ALLOWED_STATUSES = [
+  'PENDING_REVIEW',
+  'UNDER_REVIEW',
+  'MORE_INFO_REQUIRED',
+  'APPROVED_AWAITING_PAYMENT',
+  'PAYMENT_PENDING',
+  'REJECTED',
+];
 
 export async function GET(
   req: Request,
   { params }: { params: { id: string } }
 ) {
   try {
+    const user = await getCurrentUser();
+
+    if (!user || user.role !== 'ADMIN') {
+      return NextResponse.json(
+        { error: 'Unauthorized. Admin access required.' },
+        { status: 403 }
+      );
+    }
+
     const { id } = params;
 
-    // Can search either by ID or ReferenceNo
     const application = await prisma.membershipApplication.findFirst({
       where: {
         OR: [{ id }, { referenceNo: id }],
@@ -20,12 +38,20 @@ export async function GET(
     });
 
     if (!application) {
-      return NextResponse.json({ error: 'Application not found' }, { status: 404 });
+      return NextResponse.json(
+        { error: 'Application not found.' },
+        { status: 404 }
+      );
     }
 
     return NextResponse.json({ application });
-  } catch (error: any) {
-    return NextResponse.json({ error: 'Error fetching application' }, { status: 500 });
+  } catch (error) {
+    console.error('Error fetching application:', error);
+
+    return NextResponse.json(
+      { error: 'Unable to fetch application.' },
+      { status: 500 }
+    );
   }
 }
 
@@ -35,55 +61,152 @@ export async function PATCH(
 ) {
   try {
     const user = await getCurrentUser();
+
     if (!user || user.role !== 'ADMIN') {
-      return NextResponse.json({ error: 'Unauthorized. Admin access required.' }, { status: 403 });
+      return NextResponse.json(
+        { error: 'Unauthorized. Admin access required.' },
+        { status: 403 }
+      );
     }
 
     const { id } = params;
     const body = await req.json();
+
     const { status, adminRemarks, membershipFee } = body;
+
+    if (
+      status === undefined &&
+      adminRemarks === undefined &&
+      membershipFee === undefined
+    ) {
+      return NextResponse.json(
+        { error: 'No changes were provided.' },
+        { status: 400 }
+      );
+    }
+
+    if (
+      status !== undefined &&
+      !ALLOWED_STATUSES.includes(status)
+    ) {
+      return NextResponse.json(
+        { error: 'Invalid application status.' },
+        { status: 400 }
+      );
+    }
+
+    if (
+      adminRemarks !== undefined &&
+      (typeof adminRemarks !== 'string' || adminRemarks.length > 5000)
+    ) {
+      return NextResponse.json(
+        { error: 'Admin remarks must be text and cannot exceed 5000 characters.' },
+        { status: 400 }
+      );
+    }
+
+    let validatedFee: number | undefined;
+
+    if (membershipFee !== undefined) {
+      validatedFee = Number(membershipFee);
+
+      if (
+        !Number.isFinite(validatedFee) ||
+        validatedFee <= 0 ||
+        validatedFee > 100000000
+      ) {
+        return NextResponse.json(
+          { error: 'Please provide a valid positive membership fee.' },
+          { status: 400 }
+        );
+      }
+    }
 
     const existing = await prisma.membershipApplication.findUnique({
       where: { id },
     });
 
     if (!existing) {
-      return NextResponse.json({ error: 'Application not found' }, { status: 404 });
+      return NextResponse.json(
+        { error: 'Application not found.' },
+        { status: 404 }
+      );
     }
 
-    const updateData: any = {};
-    if (status) updateData.status = status;
-    if (adminRemarks !== undefined) updateData.adminRemarks = adminRemarks;
-    if (membershipFee !== undefined) updateData.membershipFee = parseFloat(membershipFee);
+    // Membership activation must happen only through the
+    // separately verified payment activation workflow.
+    if (existing.status === 'ACTIVE_MEMBER') {
+      return NextResponse.json(
+        { error: 'An active membership cannot be changed through this endpoint.' },
+        { status: 409 }
+      );
+    }
 
-    // If approved and awaiting payment, generate payment link
+    const updateData: {
+      status?: string;
+      adminRemarks?: string;
+      membershipFee?: number;
+      paymentLink?: string;
+      paymentStatus?: string;
+    } = {};
+
+    if (status !== undefined) {
+      updateData.status = status;
+    }
+
+    if (adminRemarks !== undefined) {
+      updateData.adminRemarks = adminRemarks;
+    }
+
+    if (validatedFee !== undefined) {
+      updateData.membershipFee = validatedFee;
+    }
+
+    // Generate the payment instruction page only after approval.
     if (status === 'APPROVED_AWAITING_PAYMENT') {
-      updateData.paymentLink = `/application-status?ref=${existing.referenceNo}&pay=true`;
+      updateData.paymentLink =
+        `/application-status?ref=${encodeURIComponent(existing.referenceNo)}&pay=true`;
+
       updateData.paymentStatus = 'UNPAID';
     }
 
-    const updated = await prisma.membershipApplication.update({
-      where: { id },
-      data: updateData,
-      include: { documents: true },
-    });
+    const updated = await prisma.$transaction(async (tx) => {
+      const application = await tx.membershipApplication.update({
+        where: { id },
+        data: updateData,
+        include: {
+          documents: true,
+        },
+      });
 
-    // Audit log
-    await prisma.auditLog.create({
-      data: {
-        action: 'MEMBERSHIP_APPLICATION_UPDATED',
-        performedBy: user.email,
-        details: `Application ${existing.referenceNo} updated to status ${status}. Remarks: ${adminRemarks || 'None'}`,
-      },
+      await tx.auditLog.create({
+        data: {
+          action: 'MEMBERSHIP_APPLICATION_UPDATED',
+          performedBy: user.email,
+          details: [
+            `Application: ${existing.referenceNo}`,
+            `Previous status: ${existing.status}`,
+            `New status: ${application.status}`,
+            `Remarks updated: ${adminRemarks !== undefined}`,
+            `Membership fee updated: ${validatedFee !== undefined}`,
+          ].join(' | '),
+        },
+      });
+
+      return application;
     });
 
     return NextResponse.json({
       success: true,
       application: updated,
-      message: `Application status updated to ${status}`,
+      message: 'Application updated successfully.',
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error updating application:', error);
-    return NextResponse.json({ error: 'Failed to update application' }, { status: 500 });
+
+    return NextResponse.json(
+      { error: 'Unable to update application.' },
+      { status: 500 }
+    );
   }
 }
