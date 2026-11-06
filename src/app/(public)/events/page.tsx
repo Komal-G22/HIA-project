@@ -44,24 +44,9 @@ export default function EventsPage() {
   const [currentMonthDate, setCurrentMonthDate] = useState(new Date('2026-10-01'));
 
   useEffect(() => {
-    fetchEvents();
-  }, [activeTab, search]);
-
-  const fetchEvents = async () => {
-    setLoading(true);
-    try {
-      const res = await fetch(`/api/events?filter=${activeTab}&search=${encodeURIComponent(search)}`);
-      const data = await res.json();
-      if (data.events) {
-        setEvents(data.events);
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
+    setEvents([]);
+    setLoading(false);
+  }, []);
   // Calendar calculations
   const year = currentMonthDate.getFullYear();
   const month = currentMonthDate.getMonth();
@@ -175,9 +160,9 @@ export default function EventsPage() {
             ) : events.length === 0 ? (
               <div className="text-center py-16 bg-white rounded-2xl border border-slate-200 p-8">
                 <CalendarIcon className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-                <h3 className="text-base font-bold text-navy-900 mb-1">No events found</h3>
+                <h3 className="text-base font-bold text-navy-900 mb-1">Events Coming Soon</h3>
                 <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                  There are no scheduled events matching your current view filter.
+                  Our upcoming events will be announced here. Please check back soon.
                 </p>
               </div>
             ) : (

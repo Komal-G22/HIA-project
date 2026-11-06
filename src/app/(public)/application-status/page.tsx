@@ -39,56 +39,16 @@ function ApplicationStatusContent() {
     }
   }, [initialRef]);
 
-  const searchApplication = async (refNo: string) => {
-    if (!refNo) return;
-    setLoading(true);
-    setError('');
+  const searchApplication = (refNo: string) => {
+    setApplication(null);
     setPayResult(null);
-
-    try {
-      const res = await fetch(`/api/applications/${encodeURIComponent(refNo.trim())}`);
-      const data = await res.json();
-      if (res.ok && data.application) {
-        setApplication(data.application);
-      } else {
-        setError(data.error || 'No application found for this reference.');
-        setApplication(null);
-      }
-    } catch {
-      setError('Error searching application');
-      setApplication(null);
-    } finally {
-      setLoading(false);
-    }
+    setLoading(false);
+    setError('Application tracking is temporarily unavailable. Please contact the HIA Secretariat directly for application status updates.');
   };
 
-  const handleProcessPayment = async () => {
-    if (!application) return;
-    setPaying(true);
-
-    try {
-      const res = await fetch(`/api/applications/${application.id}/pay`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          paymentMethod,
-          transactionRef: `TXN-HIA-${Date.now()}`,
-        }),
-      });
-
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setPayResult(data);
-        // Refresh application data
-        searchApplication(application.referenceNo);
-      } else {
-        alert(data.error || 'Payment failed');
-      }
-    } catch (err: any) {
-      alert(err.message || 'Error executing transaction');
-    } finally {
-      setPaying(false);
-    }
+  const handleProcessPayment = () => {
+    setPayModalOpen(false);
+    setError('Online membership payments are temporarily unavailable. Please contact the HIA Secretariat for assistance.');
   };
 
   // Status badge styling
@@ -120,13 +80,13 @@ function ApplicationStatusContent() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="max-w-3xl">
             <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-navy-800 text-lime text-xs font-bold uppercase tracking-wider mb-4 border border-slate-700">
-              Live Application Tracker
+              Application Tracker
             </span>
             <h1 className="text-4xl font-black text-white tracking-tight leading-tight mb-3">
               Application Status Tracking
             </h1>
             <p className="text-slate-300 text-base leading-relaxed">
-              Enter your Application Reference Number (e.g. APP-2026-1042) to track review progress,
+              Application tracking is temporarily unavailable. Please contact the HIA Secretariat to check your application status.
               inspection remarks, and complete membership fee payment.
             </p>
           </div>

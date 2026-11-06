@@ -56,94 +56,9 @@ export default function JoinHIAPage() {
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
-
-    if (!termsAccepted) {
-      setError('Please review and accept the HIA Membership Terms & Conditions to proceed.');
-      return;
-    }
-
-    if (!docCompanyReg) {
-      setError('Please upload your Company Registration Certificate (mandatory document).');
-      return;
-    }
-
-    setSubmitting(true);
-
-    try {
-      // Build documents payload
-      const documentsPayload = [
-        {
-          docType: 'COMPANY_REGISTRATION',
-          fileName: docCompanyReg.name,
-          fileUrl: `/uploads/${docCompanyReg.name}`,
-          fileSize: docCompanyReg.size,
-        },
-      ];
-
-      if (docGST) {
-        documentsPayload.push({
-          docType: 'GST_CERTIFICATE',
-          fileName: docGST.name,
-          fileUrl: `/uploads/${docGST.name}`,
-          fileSize: docGST.size,
-        });
-      }
-      if (docRepID) {
-        documentsPayload.push({
-          docType: 'REP_ID_PROOF',
-          fileName: docRepID.name,
-          fileUrl: `/uploads/${docRepID.name}`,
-          fileSize: docRepID.size,
-        });
-      }
-      if (docBrochure) {
-        documentsPayload.push({
-          docType: 'COMPANY_PROFILE',
-          fileName: docBrochure.name,
-          fileUrl: `/uploads/${docBrochure.name}`,
-          fileSize: docBrochure.size,
-        });
-      }
-      if (docOther) {
-        documentsPayload.push({
-          docType: 'OTHER',
-          fileName: docOther.name,
-          fileUrl: `/uploads/${docOther.name}`,
-          fileSize: docOther.size,
-        });
-      }
-
-      const res = await fetch('/api/applications', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          companyName,
-          companyAddress,
-          industryType,
-          registrationDetails,
-          representativeName,
-          representativeDesignation,
-          email,
-          phone,
-          businessDescription,
-          documents: documentsPayload,
-        }),
-      });
-
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setSuccessResult(data);
-      } else {
-        setError(data.error || 'Failed to submit application');
-      }
-    } catch (err: any) {
-      setError(err.message || 'Error submitting application');
-    } finally {
-      setSubmitting(false);
-    }
+    setError('Membership applications are temporarily unavailable. Please contact the HIA Secretariat directly for assistance.');
   };
 
   return (
@@ -235,6 +150,7 @@ export default function JoinHIAPage() {
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-8">
+              <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">Online membership applications and document uploads are temporarily unavailable. Please contact the HIA Secretariat for assistance.</div>
               {error && (
                 <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-start gap-2.5">
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -511,10 +427,10 @@ export default function JoinHIAPage() {
               <div>
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={true}
                   className="w-full py-4 rounded-xl bg-lime hover:bg-lime-light text-navy-900 font-black text-sm transition-colors shadow-lg shadow-lime/20 disabled:opacity-50 flex items-center justify-center gap-2"
                 >
-                  {submitting ? 'Submitting Application...' : 'Submit Membership Application'}
+                  'Applications Temporarily Unavailable'
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>

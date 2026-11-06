@@ -47,40 +47,13 @@ export default function ResourcesPage() {
   ];
 
   useEffect(() => {
-    fetchResources();
-  }, [selectedCategory, search]);
-
-  const fetchResources = async () => {
-    setLoading(true);
-    try {
-      const res = await fetch(`/api/resources?category=${selectedCategory}&search=${encodeURIComponent(search)}`);
-      const data = await res.json();
-      if (data.resources) {
-        setResources(data.resources);
-        setIsMemberOrAdmin(data.isMemberOrAdmin);
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
+    setResources([]);
+    setIsMemberOrAdmin(false);
+    setLoading(false);
+  }, []);
+  const handleDownload = (_res: ResourceItem) => {
+    alert('Resource downloads will be available soon. Please check back later.');
   };
-
-  const handleDownload = (res: ResourceItem) => {
-    if (res.isMemberOnly && !res.canDownload) {
-      alert('This is a restricted member-only document. Please log in with an approved HIA member account to download.');
-      return;
-    }
-    // Simulate download
-    const element = document.createElement('a');
-    const file = new Blob([`Harohalli Industrial Association (HIA) Document\nTitle: ${res.title}\nCategory: ${res.category}\nDate: ${res.publishDate}\n\n[Official HIA Document Repository - Sample Text]`], { type: 'text/plain' });
-    element.href = URL.createObjectURL(file);
-    element.download = `${res.title.replace(/[^a-z0-9]/gi, '_').toLowerCase()}.${res.fileType.toLowerCase()}`;
-    document.body.appendChild(element);
-    element.click();
-    document.body.removeChild(element);
-  };
-
   return (
     <div className="flex flex-col min-h-screen bg-slate-50">
       {/* Hero Header */}
@@ -141,9 +114,9 @@ export default function ResourcesPage() {
         ) : resources.length === 0 ? (
           <div className="text-center py-16 bg-white rounded-2xl border border-slate-200 p-8">
             <FileText className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-            <h3 className="text-base font-bold text-navy-900 mb-1">No documents found</h3>
+            <h3 className="text-base font-bold text-navy-900 mb-1">Resources Coming Soon</h3>
             <p className="text-xs text-slate-500 max-w-sm mx-auto">
-              No circulars or guidelines matched your filter criteria.
+              Official HIA documents, circulars, and guidelines will be available here soon.
             </p>
           </div>
         ) : (

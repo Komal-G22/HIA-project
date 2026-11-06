@@ -39,7 +39,9 @@ export default function CompanyProfilePage() {
   const [inquirySuccess, setInquirySuccess] = useState(false);
 
   useEffect(() => {
-    if (id) fetchCompany();
+    setCompany(null);
+    setLoading(false);
+    setError('');
   }, [id]);
 
   const fetchCompany = async () => {
@@ -105,9 +107,9 @@ export default function CompanyProfilePage() {
       <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
         <div className="max-w-md w-full bg-white p-8 rounded-xl border border-slate-200 text-center shadow-sm">
           <Building2 className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-          <h2 className="text-lg font-bold text-navy-900 mb-2">Company Not Found</h2>
+          <h2 className="text-lg font-bold text-navy-900 mb-2">Member Details Coming Soon</h2>
           <p className="text-sm text-slate-500 mb-6">
-            The member profile you are looking for does not exist or is not approved for public display.
+            Detailed member profiles and company contact information will be available here soon. Please visit the Members Directory for updates.
           </p>
           <Link
             href="/members"

@@ -40,7 +40,8 @@ export default function JobDetailPage() {
   const [applyError, setApplyError] = useState('');
 
   useEffect(() => {
-    if (id) fetchOpportunity();
+    setOpp(null);
+    setLoading(false);
   }, [id]);
 
   const fetchOpportunity = async () => {
@@ -107,9 +108,9 @@ export default function JobDetailPage() {
       <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
         <div className="max-w-md w-full bg-white p-8 rounded-xl border border-slate-200 text-center shadow-sm">
           <Briefcase className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-          <h2 className="text-lg font-bold text-navy-900 mb-2">Vacancy Not Found</h2>
+          <h2 className="text-lg font-bold text-navy-900 mb-2">Opportunity Details Coming Soon</h2>
           <p className="text-sm text-slate-500 mb-6">
-            The job listing has expired or was removed by the member industry.
+            Detailed opportunity information and online applications will be available here soon. Please visit the Opportunities page for updates.
           </p>
           <Link
             href="/opportunities"

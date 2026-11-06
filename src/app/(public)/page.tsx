@@ -1,7 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import prisma from '@/backend/db';
 import {
   Building2,
   Users,
@@ -19,56 +18,19 @@ import {
   Zap,
 } from 'lucide-react';
 
-export const dynamic = 'force-dynamic';
+export default function HomePage() {
+  // Temporary static mode — database integration will be added later.
+  const announcements: any[] = [];
+  const upcomingEvents: any[] = [];
+  const featuredMembers: any[] = [];
+  const recentOpportunities: any[] = [];
 
-export default async function HomePage() {
-  // Fetch dynamic content from database
-  const [
-    announcements,
-    upcomingEvents,
-    featuredMembers,
-    recentOpportunities,
-    statsContent,
-  ] = await Promise.all([
-    prisma.announcement.findMany({
-      where: { isActive: true },
-      orderBy: { publishedAt: 'desc' },
-      take: 3,
-    }),
-    prisma.event.findMany({
-      where: { status: 'UPCOMING' },
-      orderBy: { date: 'asc' },
-      take: 3,
-      include: {
-        registrations: {
-          include: { participants: true },
-        },
-      },
-    }),
-    prisma.company.findMany({
-      where: { status: 'ACTIVE', isPublic: true },
-      take: 6,
-      orderBy: { createdAt: 'asc' },
-    }),
-    prisma.opportunity.findMany({
-      where: { status: 'PUBLISHED' },
-      take: 3,
-      include: { company: true },
-      orderBy: { createdAt: 'desc' },
-    }),
-    prisma.siteContent.findUnique({
-      where: { key: 'home_statistics' },
-    }),
-  ]);
-
-  const stats = statsContent
-    ? JSON.parse(statsContent.value)
-    : {
-        totalMemberIndustries: '450+',
-        industrialAcresDeveloped: '3,200+',
-        directEmploymentGenerated: '65,000+',
-        annualExportTurnover: '₹4,800 Cr+',
-      };
+  const stats = {
+    totalMemberIndustries: '—',
+    industrialAcresDeveloped: '—',
+    directEmploymentGenerated: '—',
+    annualExportTurnover: '—',
+  };
 
   return (
     <div className="flex flex-col min-h-screen">
@@ -101,7 +63,7 @@ export default async function HomePage() {
             <p className="text-lg sm:text-xl text-slate-300 leading-relaxed mb-8 font-normal">
               Harohalli Industrial Association (HIA) represents and empowers over 450 enterprises across
               KIADB Harohalli Phases 1, 2, and 3. We drive world-class infrastructure, policy advocacy,
-              statutory compliance, sustainable power, and industrial synergy in Karnataka’s fastest-growing manufacturing corridor.
+              statutory compliance, sustainable power, and industrial synergy in Karnatakaâ€™s fastest-growing manufacturing corridor.
             </p>
 
             {/* Action Buttons */}
@@ -164,7 +126,7 @@ export default async function HomePage() {
               Harohalli at a Glance
             </p>
             <p className="text-xs text-slate-500 mt-2 italic">
-              * Demonstration sample figures — easily updated via the HIA Administrator Dashboard.
+              * Demonstration sample figures â€” easily updated via the HIA Administrator Dashboard.
             </p>
           </div>
 
@@ -207,7 +169,7 @@ export default async function HomePage() {
                 <TrendingUp className="w-6 h-6" />
               </div>
               <p className="text-3xl lg:text-4xl font-black text-navy-900 mb-1">
-                {stats.annualExportTurnover || '₹4,800 Cr+'}
+                {stats.annualExportTurnover || 'â‚¹4,800 Cr+'}
               </p>
               <p className="text-sm font-semibold text-slate-700">Annual Economic Output</p>
               <p className="text-xs text-slate-500 mt-1">Global & Domestic Supply</p>
@@ -254,7 +216,7 @@ export default async function HomePage() {
                       className="w-full h-full object-cover"
                     />
                     <div className="absolute top-3 right-3 bg-navy-900/90 text-lime font-bold text-xs px-2.5 py-1 rounded shadow">
-                      {evt.registrationFee === 0 ? 'Free for Members' : `₹${evt.registrationFee} / person`}
+                      {evt.registrationFee === 0 ? 'Free for Members' : `â‚¹${evt.registrationFee} / person`}
                     </div>
                   </div>
 
@@ -269,7 +231,7 @@ export default async function HomePage() {
                             year: 'numeric',
                           })}
                         </span>
-                        <span>•</span>
+                        <span>â€¢</span>
                         <Clock className="w-3.5 h-3.5 text-royal-700" />
                         <span>{evt.startTime}</span>
                       </div>
@@ -540,3 +502,5 @@ export default async function HomePage() {
     </div>
   );
 }
+
+

@@ -88,39 +88,9 @@ function ContactContent() {
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmitting(true);
-    setError('');
-
-    try {
-      const res = await fetch('/api/inquiries', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          fullName,
-          companyName,
-          userType,
-          email,
-          phone,
-          category,
-          subject,
-          message,
-          attachmentUrl: attachmentFileName ? `/uploads/${attachmentFileName}` : null,
-        }),
-      });
-
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setSubmittedRef(data.inquiryNo);
-      } else {
-        setError(data.error || 'Failed to submit inquiry');
-      }
-    } catch (err: any) {
-      setError(err.message || 'An error occurred');
-    } finally {
-      setSubmitting(false);
-    }
+    setError('Contact form submissions are temporarily unavailable. Please contact the HIA Secretariat directly using the details provided.');
   };
 
   return (
@@ -247,6 +217,7 @@ function ContactContent() {
                   </div>
                 )}
 
+                <div className="mb-4 p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800">Online inquiry submissions are temporarily unavailable. Please use the official contact details on this page.</div>
                 <form onSubmit={handleSubmit} className="space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
@@ -372,10 +343,10 @@ function ContactContent() {
                   <div className="pt-2">
                     <button
                       type="submit"
-                      disabled={submitting}
+                      disabled={true}
                       className="w-full py-3.5 rounded-xl bg-navy-900 hover:bg-royal-900 text-white font-black text-xs transition-colors shadow disabled:opacity-50 flex items-center justify-center gap-2"
                     >
-                      {submitting ? 'Lodging Inquiry...' : 'Submit Inquiry'}
+                      'Submissions Temporarily Unavailable'
                       <Send className="w-4 h-4 text-lime" />
                     </button>
                   </div>

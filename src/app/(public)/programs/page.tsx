@@ -45,24 +45,9 @@ export default function ProgramsPage() {
   ];
 
   useEffect(() => {
-    fetchPrograms();
-  }, [selectedCategory]);
-
-  const fetchPrograms = async () => {
-    setLoading(true);
-    try {
-      const res = await fetch(`/api/programs?category=${selectedCategory}`);
-      const data = await res.json();
-      if (data.programs) {
-        setPrograms(data.programs);
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
+    setPrograms([]);
+    setLoading(false);
+  }, []);
   return (
     <div className="flex flex-col min-h-screen bg-slate-50">
       {/* Hero Banner */}
@@ -110,9 +95,9 @@ export default function ProgramsPage() {
         ) : programs.length === 0 ? (
           <div className="text-center py-16 bg-white rounded-2xl border border-slate-200 p-8">
             <BookOpen className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-            <h3 className="text-base font-bold text-navy-900 mb-1">No programs found</h3>
+            <h3 className="text-base font-bold text-navy-900 mb-1">Programs Coming Soon</h3>
             <p className="text-xs text-slate-500 max-w-sm mx-auto">
-              No programs are currently scheduled under the selected category.
+              Our training programs and workshops will be announced here soon. Please check back later.
             </p>
           </div>
         ) : (

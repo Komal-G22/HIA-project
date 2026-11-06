@@ -72,10 +72,8 @@ export default function EventDetailPage() {
   const [registrationSuccess, setRegistrationSuccess] = useState<any>(null);
 
   useEffect(() => {
-    if (id) {
-      fetchEventData();
-      fetchCurrentUser();
-    }
+    setEvent(null);
+    setLoading(false);
   }, [id]);
 
   const fetchEventData = async () => {
@@ -197,9 +195,9 @@ export default function EventDetailPage() {
       <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
         <div className="max-w-md w-full bg-white p-8 rounded-xl border border-slate-200 text-center shadow-sm">
           <CalendarIcon className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-          <h2 className="text-lg font-bold text-navy-900 mb-2">Event Not Found</h2>
+          <h2 className="text-lg font-bold text-navy-900 mb-2">Event Details Coming Soon</h2>
           <p className="text-sm text-slate-500 mb-6">
-            The event you are looking for does not exist or has been archived.
+            Detailed event information and online registrations will be available here soon. Please visit the Events page for upcoming announcements.
           </p>
           <Link
             href="/events"

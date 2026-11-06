@@ -46,36 +46,12 @@ export default function MembersDirectoryPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetchMembers();
-  }, [search, selectedSector, sort, page]);
-
-  const fetchMembers = async () => {
-    setLoading(true);
-    try {
-      const queryParams = new URLSearchParams({
-        search,
-        sector: selectedSector,
-        sort,
-        page: page.toString(),
-        limit: '12',
-      });
-      const res = await fetch(`/api/members?${queryParams.toString()}`);
-      const data = await res.json();
-      if (data.companies) {
-        setCompanies(data.companies);
-        setTotalPages(data.totalPages || 1);
-        setTotalCount(data.totalCount || 0);
-        if (data.sectors && sectors.length === 0) {
-          setSectors(data.sectors);
-        }
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
+    setCompanies([]);
+    setSectors([]);
+    setTotalCount(0);
+    setTotalPages(1);
+    setLoading(false);
+  }, []);
   return (
     <div className="flex flex-col min-h-screen bg-slate-50">
       {/* Hero Header */}
@@ -203,7 +179,7 @@ export default function MembersDirectoryPage() {
           /* Empty State */
           <div className="text-center py-20 bg-white rounded-xl border border-slate-200 p-8">
             <Building2 className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-            <h3 className="text-lg font-bold text-navy-900 mb-1">No member industries found</h3>
+            <h3 className="text-lg font-bold text-navy-900 mb-1">HIA Member Directory Coming Soon</h3>
             <p className="text-sm text-slate-500 max-w-md mx-auto mb-4">
               We couldn’t find any registered member industries matching your criteria. Try adjusting your search keywords or sector filter.
             </p>

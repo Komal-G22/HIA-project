@@ -55,29 +55,9 @@ export default function OpportunitiesPage() {
   ];
 
   useEffect(() => {
-    fetchOpportunities();
-  }, [search, selectedType, selectedSector]);
-
-  const fetchOpportunities = async () => {
-    setLoading(true);
-    try {
-      const queryParams = new URLSearchParams({
-        search,
-        type: selectedType,
-        sector: selectedSector,
-      });
-      const res = await fetch(`/api/opportunities?${queryParams.toString()}`);
-      const data = await res.json();
-      if (data.opportunities) {
-        setOpportunities(data.opportunities);
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
+    setOpportunities([]);
+    setLoading(false);
+  }, []);
   return (
     <div className="flex flex-col min-h-screen bg-slate-50">
       {/* Hero Header */}
@@ -154,9 +134,9 @@ export default function OpportunitiesPage() {
         ) : opportunities.length === 0 ? (
           <div className="text-center py-16 bg-white rounded-2xl border border-slate-200 p-8">
             <Briefcase className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-            <h3 className="text-base font-bold text-navy-900 mb-1">No vacancies found</h3>
+            <h3 className="text-base font-bold text-navy-900 mb-1">Opportunities Coming Soon</h3>
             <p className="text-xs text-slate-500 max-w-sm mx-auto">
-              There are currently no open listings matching your search filters.
+              New job openings, internships, and training opportunities will be announced here. Please check back soon.
             </p>
           </div>
         ) : (

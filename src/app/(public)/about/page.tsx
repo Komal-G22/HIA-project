@@ -1,12 +1,10 @@
 import React from 'react';
 import Link from 'next/link';
-import prisma from '@/backend/db';
 import {
   Building2,
   Target,
   Eye,
   Award,
-  History,
   Users,
   ShieldCheck,
   CheckCircle2,
@@ -14,27 +12,11 @@ import {
   ChevronRight,
   ExternalLink,
 } from 'lucide-react';
-
-export const dynamic = 'force-dynamic';
-
-export default async function AboutPage() {
-  const [officeBearersContent, committeeContent, charterContent] = await Promise.all([
-    prisma.siteContent.findUnique({ where: { key: 'office_bearers_2026_2028' } }),
-    prisma.siteContent.findUnique({ where: { key: 'management_committee_2026_2028' } }),
-    prisma.siteContent.findUnique({ where: { key: 'charter_members' } }),
-  ]);
-
-  const officeBearers = officeBearersContent
-    ? JSON.parse(officeBearersContent.value)
-    : [];
-
-  const managementCommittee = committeeContent
-    ? JSON.parse(committeeContent.value)
-    : [];
-
-  const charterMembers = charterContent
-    ? JSON.parse(charterContent.value)
-    : [];
+export default function AboutPage() {
+  // Temporary static mode - database integration will be added later.
+  const officeBearers: any[] = [];
+  const managementCommittee: any[] = [];
+  const charterMembers: any[] = [];
 
   return (
     <div className="flex flex-col min-h-screen bg-slate-50">
@@ -88,7 +70,7 @@ export default async function AboutPage() {
         <section id="history" className="bg-white rounded-2xl p-8 sm:p-10 border border-slate-200 shadow-sm">
           <div className="flex items-center gap-3 mb-6">
             <div className="w-10 h-10 rounded-lg bg-royal-100 text-royal-800 flex items-center justify-center">
-              <History className="w-5 h-5" />
+              <Building2 className="w-5 h-5" />
             </div>
             <div>
               <span className="text-xs font-bold uppercase tracking-wider text-royal-800">Background</span>
