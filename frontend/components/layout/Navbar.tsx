@@ -1,7 +1,9 @@
+
 'use client';
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   Building2,
@@ -10,15 +12,10 @@ import {
   X,
   User,
   ShieldCheck,
-  Calendar,
-  FileText,
-  Briefcase,
   Phone,
   LogOut,
   Bell,
-  ExternalLink,
   Users,
-  Layers,
   HelpCircle,
 } from 'lucide-react';
 
@@ -34,6 +31,7 @@ interface AuthUser {
 export default function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
+
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [aboutDropdownOpen, setAboutDropdownOpen] = useState(false);
   const [eventsDropdownOpen, setEventsDropdownOpen] = useState(false);
@@ -51,6 +49,7 @@ export default function Navbar() {
     try {
       const res = await fetch('/api/auth/me');
       const data = await res.json();
+
       if (data.user) {
         setUser(data.user);
         fetchNotifications();
@@ -66,9 +65,12 @@ export default function Navbar() {
     try {
       const res = await fetch('/api/notifications');
       const data = await res.json();
+
       if (data.notifications) {
         setNotifications(data.notifications);
-        setUnreadCount(data.notifications.filter((n: any) => !n.isRead).length);
+        setUnreadCount(
+          data.notifications.filter((n: any) => !n.isRead).length
+        );
       }
     } catch {}
   };
@@ -92,8 +94,11 @@ export default function Navbar() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: 'all' }),
       });
+
       setUnreadCount(0);
-      setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+      setNotifications((prev) =>
+        prev.map((n) => ({ ...n, isRead: true }))
+      );
     } catch {}
   };
 
@@ -102,17 +107,23 @@ export default function Navbar() {
     return pathname.startsWith(path);
   };
 
+  const closeMobileMenu = () => setMobileMenuOpen(false);
+
   return (
     <header className="sticky top-0 z-50 bg-white border-b border-slate-200 shadow-sm">
+
       {/* Top Industrial Banner */}
       <div className="bg-navy-900 text-slate-300 text-xs py-1.5 px-4 sm:px-6">
         <div className="max-w-7xl mx-auto flex flex-wrap justify-between items-center gap-2">
+
           <div className="flex items-center gap-4">
             <span className="flex items-center gap-1.5 font-medium text-slate-200">
-              <span className="w-2 h-2 rounded-full bg-lime animate-pulse"></span>
+              <span className="w-2 h-2 rounded-full bg-lime animate-pulse" />
               Harohalli Industrial Area, Ramanagara Dist, Karnataka
             </span>
+
             <span className="hidden md:inline text-slate-400">|</span>
+
             <span className="hidden md:flex items-center gap-1.5 text-slate-300">
               <Phone className="w-3.5 h-3.5 text-lime" />
               Secretariat Desk: +91 80 2782 5000 / +91 98450 12345
@@ -122,7 +133,7 @@ export default function Navbar() {
           <div className="flex items-center gap-3 ml-auto">
             <Link
               href="/application-status"
-              className="hover:text-lime text-slate-300 transition-colors flex items-center gap-1"
+              className="hover:text-lime text-slate-300 transition-colors flex items-center gap-1 whitespace-nowrap"
             >
               Track Application Status
             </Link>
@@ -135,6 +146,7 @@ export default function Navbar() {
                   title="Notifications"
                 >
                   <Bell className="w-4 h-4" />
+
                   {unreadCount > 0 && (
                     <span className="absolute -top-1 -right-1 bg-lime text-navy-900 font-bold text-[10px] w-4 h-4 rounded-full flex items-center justify-center">
                       {unreadCount}
@@ -144,8 +156,12 @@ export default function Navbar() {
 
                 {notifDropdownOpen && (
                   <div className="absolute right-0 mt-2 w-80 bg-white text-slate-800 rounded-lg shadow-xl border border-slate-200 z-50 p-2">
+
                     <div className="flex justify-between items-center p-2 border-b border-slate-100">
-                      <span className="font-semibold text-xs text-navy-900">Notifications</span>
+                      <span className="font-semibold text-xs text-navy-900">
+                        Notifications
+                      </span>
+
                       {unreadCount > 0 && (
                         <button
                           onClick={markAllRead}
@@ -155,9 +171,12 @@ export default function Navbar() {
                         </button>
                       )}
                     </div>
+
                     <div className="max-h-60 overflow-y-auto divide-y divide-slate-100">
                       {notifications.length === 0 ? (
-                        <p className="text-xs text-slate-500 p-3 text-center">No notifications yet</p>
+                        <p className="text-xs text-slate-500 p-3 text-center">
+                          No notifications yet
+                        </p>
                       ) : (
                         notifications.slice(0, 5).map((n) => (
                           <div
@@ -166,8 +185,12 @@ export default function Navbar() {
                               !n.isRead ? 'bg-blue-50/50 font-medium' : ''
                             }`}
                           >
-                            <p className="font-semibold text-navy-900">{n.title}</p>
-                            <p className="text-slate-600 mt-0.5 line-clamp-2">{n.message}</p>
+                            <p className="font-semibold text-navy-900">
+                              {n.title}
+                            </p>
+                            <p className="text-slate-600 mt-0.5 line-clamp-2">
+                              {n.message}
+                            </p>
                           </div>
                         ))
                       )}
@@ -182,33 +205,48 @@ export default function Navbar() {
 
       {/* Main Navigation Bar */}
       <nav className="max-w-7xl mx-auto px-4 sm:px-6">
-        <div className="flex justify-between items-center h-20">
+        <div className="flex justify-between items-center h-20 gap-3">
+
           {/* HIA Brand Logo & Title */}
-          <Link href="/" className="flex items-center gap-3 group">
-            <div className="w-12 h-12 rounded-xl bg-navy-900 flex items-center justify-center text-lime shadow-md group-hover:bg-royal-900 transition-colors">
-              <Building2 className="w-7 h-7" />
+          <Link
+            href="/"
+            className="flex items-center gap-3 group shrink-0 whitespace-nowrap"
+          >
+            <div className="w-14 h-14 shrink-0 flex items-center justify-center">
+              <Image
+                src="/hia-logo.jpeg"
+                alt="Harohalli Industrial Association Logo"
+                width={112}
+                height={112}
+                priority
+                className="w-full h-full object-contain"
+              />
             </div>
+
             <div>
               <div className="flex items-center gap-1.5">
                 <span className="text-xl sm:text-2xl font-black tracking-tight text-navy-900">
                   HIA
                 </span>
+
                 <span className="bg-lime/20 text-lime-dark font-bold text-[11px] px-1.5 py-0.5 rounded tracking-wide border border-lime/30">
                   ESTD 2008
                 </span>
               </div>
+
               <p className="text-xs sm:text-sm font-semibold text-slate-700 leading-tight">
                 Harohalli Industrial Association
               </p>
             </div>
           </Link>
 
-          {/* Desktop Links */}
-          <div className="hidden lg:flex items-center gap-1">
-            {/* 1. Home */}
+          {/* Desktop Navigation Links */}
+          <div className="hidden xl:flex items-center gap-0 flex-nowrap whitespace-nowrap">
+
+            {/* Home */}
             <Link
               href="/"
-              className={`px-3 py-2 rounded-md text-sm font-semibold transition-colors ${
+              className={`px-2 py-2 whitespace-nowrap rounded-md text-xs font-semibold transition-colors ${
                 isActive('/') && pathname === '/'
                   ? 'text-royal-800 bg-royal-50 font-bold'
                   : 'text-slate-700 hover:text-navy-900 hover:bg-slate-50'
@@ -217,7 +255,7 @@ export default function Navbar() {
               Home
             </Link>
 
-            {/* 2. About Us Dropdown */}
+            {/* About Us Dropdown */}
             <div
               className="relative"
               onMouseEnter={() => setAboutDropdownOpen(true)}
@@ -225,14 +263,14 @@ export default function Navbar() {
             >
               <Link
                 href="/about"
-                className={`px-3 py-2 rounded-md text-sm font-semibold flex items-center gap-1 transition-colors ${
+                className={`px-2 py-2 whitespace-nowrap rounded-md text-xs font-semibold flex items-center gap-1 transition-colors ${
                   isActive('/about')
                     ? 'text-royal-800 bg-royal-50 font-bold'
                     : 'text-slate-700 hover:text-navy-900 hover:bg-slate-50'
                 }`}
               >
                 About Us
-                <ChevronDown className="w-4 h-4 text-slate-400" />
+                <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
               </Link>
 
               {aboutDropdownOpen && (
@@ -243,18 +281,21 @@ export default function Navbar() {
                   >
                     History, Vision & Mission
                   </Link>
+
                   <Link
                     href="/about#office-bearers"
                     className="block px-4 py-2 text-sm text-slate-700 hover:bg-royal-50 hover:text-royal-800"
                   >
                     Office Bearers (2026–2028)
                   </Link>
+
                   <Link
                     href="/about#management-committee"
                     className="block px-4 py-2 text-sm text-slate-700 hover:bg-royal-50 hover:text-royal-800"
                   >
                     Management Committee
                   </Link>
+
                   <Link
                     href="/about#charter-members"
                     className="block px-4 py-2 text-sm text-slate-700 hover:bg-royal-50 hover:text-royal-800"
@@ -265,10 +306,10 @@ export default function Navbar() {
               )}
             </div>
 
-            {/* 3. Industries */}
+            {/* Industries */}
             <Link
               href="/industries"
-              className={`px-3 py-2 rounded-md text-sm font-semibold transition-colors ${
+              className={`px-2 py-2 whitespace-nowrap rounded-md text-xs font-semibold transition-colors ${
                 isActive('/industries')
                   ? 'text-royal-800 bg-royal-50 font-bold'
                   : 'text-slate-700 hover:text-navy-900 hover:bg-slate-50'
@@ -277,10 +318,10 @@ export default function Navbar() {
               Industries
             </Link>
 
-            {/* 4. Members Directory */}
+            {/* Members Directory */}
             <Link
               href="/members"
-              className={`px-3 py-2 rounded-md text-sm font-semibold transition-colors ${
+              className={`px-2 py-2 whitespace-nowrap rounded-md text-xs font-semibold transition-colors ${
                 isActive('/members')
                   ? 'text-royal-800 bg-royal-50 font-bold'
                   : 'text-slate-700 hover:text-navy-900 hover:bg-slate-50'
@@ -289,21 +330,21 @@ export default function Navbar() {
               Members
             </Link>
 
-            {/* 5. Events & Programs Dropdown */}
+            {/* Events & Programs Dropdown */}
             <div
               className="relative"
               onMouseEnter={() => setEventsDropdownOpen(true)}
               onMouseLeave={() => setEventsDropdownOpen(false)}
             >
               <button
-                className={`px-3 py-2 rounded-md text-sm font-semibold flex items-center gap-1 transition-colors ${
+                className={`px-2 py-2 whitespace-nowrap rounded-md text-xs font-semibold flex items-center gap-1 transition-colors ${
                   isActive('/events') || isActive('/programs')
                     ? 'text-royal-800 bg-royal-50 font-bold'
                     : 'text-slate-700 hover:text-navy-900 hover:bg-slate-50'
                 }`}
               >
                 Events & Programs
-                <ChevronDown className="w-4 h-4 text-slate-400" />
+                <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
               </button>
 
               {eventsDropdownOpen && (
@@ -313,23 +354,28 @@ export default function Navbar() {
                     className="block px-4 py-2 text-sm text-slate-700 hover:bg-royal-50 hover:text-royal-800"
                   >
                     <div className="font-medium">Events & Calendar</div>
-                    <div className="text-xs text-slate-500">Upcoming workshops & conclaves</div>
+                    <div className="text-xs text-slate-500">
+                      Upcoming workshops & conclaves
+                    </div>
                   </Link>
+
                   <Link
                     href="/programs"
                     className="block px-4 py-2 text-sm text-slate-700 hover:bg-royal-50 hover:text-royal-800"
                   >
                     <div className="font-medium">Programs & Training</div>
-                    <div className="text-xs text-slate-500">Safety, skilling & certifications</div>
+                    <div className="text-xs text-slate-500">
+                      Safety, skilling & certifications
+                    </div>
                   </Link>
                 </div>
               )}
             </div>
 
-            {/* 6. Resources */}
+            {/* Resources */}
             <Link
               href="/resources"
-              className={`px-3 py-2 rounded-md text-sm font-semibold transition-colors ${
+              className={`px-2 py-2 whitespace-nowrap rounded-md text-xs font-semibold transition-colors ${
                 isActive('/resources')
                   ? 'text-royal-800 bg-royal-50 font-bold'
                   : 'text-slate-700 hover:text-navy-900 hover:bg-slate-50'
@@ -338,10 +384,10 @@ export default function Navbar() {
               Resources
             </Link>
 
-            {/* 7. Opportunities */}
+            {/* Opportunities */}
             <Link
               href="/opportunities"
-              className={`px-3 py-2 rounded-md text-sm font-semibold transition-colors ${
+              className={`px-2 py-2 whitespace-nowrap rounded-md text-xs font-semibold transition-colors ${
                 isActive('/opportunities')
                   ? 'text-royal-800 bg-royal-50 font-bold'
                   : 'text-slate-700 hover:text-navy-900 hover:bg-slate-50'
@@ -350,10 +396,10 @@ export default function Navbar() {
               Opportunities
             </Link>
 
-            {/* 8. Contact Us */}
+            {/* Contact Us */}
             <Link
               href="/contact"
-              className={`px-3 py-2 rounded-md text-sm font-semibold transition-colors ${
+              className={`px-2 py-2 whitespace-nowrap rounded-md text-xs font-semibold transition-colors ${
                 isActive('/contact')
                   ? 'text-royal-800 bg-royal-50 font-bold'
                   : 'text-slate-700 hover:text-navy-900 hover:bg-slate-50'
@@ -363,34 +409,43 @@ export default function Navbar() {
             </Link>
           </div>
 
-          {/* User Auth or Combined Login/SignUp */}
-          <div className="hidden lg:flex items-center gap-3">
+          {/* User Authentication */}
+          <div className="hidden xl:flex items-center gap-2 shrink-0">
             {user ? (
               <div className="relative">
                 <button
                   onClick={() => setUserDropdownOpen(!userDropdownOpen)}
-                  className="flex items-center gap-2.5 px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 transition-colors text-left"
+                  className="flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 transition-colors text-left whitespace-nowrap"
                 >
                   <div className="w-8 h-8 rounded-full bg-navy-900 text-lime font-bold text-xs flex items-center justify-center">
                     {user.name.charAt(0)}
                   </div>
+
                   <div>
                     <p className="text-xs font-bold text-navy-900 leading-tight truncate max-w-[140px]">
                       {user.companyName || user.name}
                     </p>
+
                     <p className="text-[10px] font-semibold text-royal-700 uppercase tracking-wider">
                       {user.role} {user.membershipNo ? `• ${user.membershipNo}` : ''}
                     </p>
                   </div>
+
                   <ChevronDown className="w-3.5 h-3.5 text-slate-500 ml-1" />
                 </button>
 
                 {userDropdownOpen && (
                   <div className="absolute right-0 mt-2 w-64 bg-white rounded-lg shadow-xl border border-slate-200 py-2 z-50">
                     <div className="px-4 py-2 border-b border-slate-100">
-                      <p className="text-xs font-medium text-slate-500">Signed in as</p>
-                      <p className="text-sm font-bold text-navy-900 truncate">{user.name}</p>
-                      <p className="text-xs text-slate-500 truncate">{user.email}</p>
+                      <p className="text-xs font-medium text-slate-500">
+                        Signed in as
+                      </p>
+                      <p className="text-sm font-bold text-navy-900 truncate">
+                        {user.name}
+                      </p>
+                      <p className="text-xs text-slate-500 truncate">
+                        {user.email}
+                      </p>
                     </div>
 
                     {user.role === 'ADMIN' ? (
@@ -412,6 +467,7 @@ export default function Navbar() {
                           <Building2 className="w-4 h-4 text-royal-700" />
                           Member Dashboard
                         </Link>
+
                         <Link
                           href="/member/networking"
                           onClick={() => setUserDropdownOpen(false)}
@@ -420,6 +476,7 @@ export default function Navbar() {
                           <Users className="w-4 h-4 text-royal-700" />
                           Member Networking (B2B)
                         </Link>
+
                         <Link
                           href="/member/grievances"
                           onClick={() => setUserDropdownOpen(false)}
@@ -447,14 +504,15 @@ export default function Navbar() {
               <div className="flex items-center gap-2">
                 <Link
                   href="/auth"
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold bg-navy-900 text-white hover:bg-royal-900 transition-colors shadow-sm"
+                  className="inline-flex items-center gap-2 px-3 py-2.5 whitespace-nowrap rounded-lg text-xs font-semibold bg-navy-900 text-white hover:bg-royal-900 transition-colors shadow-sm"
                 >
                   <User className="w-4 h-4 text-lime" />
                   Login / Sign Up
                 </Link>
+
                 <Link
                   href="/join"
-                  className="hidden xl:inline-flex items-center gap-1 px-3.5 py-2.5 rounded-lg text-sm font-semibold bg-lime text-navy-900 hover:bg-lime-light transition-colors shadow-sm"
+                  className="inline-flex items-center gap-1 px-2.5 py-2.5 whitespace-nowrap rounded-lg text-xs font-semibold bg-lime text-navy-900 hover:bg-lime-light transition-colors shadow-sm"
                 >
                   Apply Membership
                 </Link>
@@ -462,79 +520,93 @@ export default function Navbar() {
             )}
           </div>
 
-          {/* Mobile menu button */}
-          <div className="flex lg:hidden items-center gap-2">
+          {/* Mobile Menu Button */}
+          <div className="flex xl:hidden items-center gap-2">
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               className="p-2 rounded-md text-slate-700 hover:text-navy-900 hover:bg-slate-100"
+              aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
+              aria-expanded={mobileMenuOpen}
             >
-              {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+              {mobileMenuOpen ? (
+                <X className="w-6 h-6" />
+              ) : (
+                <Menu className="w-6 h-6" />
+              )}
             </button>
           </div>
         </div>
 
-        {/* Mobile menu dropdown */}
+        {/* Mobile Menu Dropdown */}
         {mobileMenuOpen && (
-          <div className="lg:hidden border-t border-slate-200 py-4 space-y-2">
+          <div className="xl:hidden border-t border-slate-200 py-4 space-y-2">
             <Link
               href="/"
-              onClick={() => setMobileMenuOpen(false)}
+              onClick={closeMobileMenu}
               className="block px-3 py-2 rounded-md text-base font-semibold text-slate-800 hover:bg-slate-50"
             >
               Home
             </Link>
+
             <Link
               href="/about"
-              onClick={() => setMobileMenuOpen(false)}
+              onClick={closeMobileMenu}
               className="block px-3 py-2 rounded-md text-base font-semibold text-slate-800 hover:bg-slate-50"
             >
               About Us
             </Link>
+
             <Link
               href="/industries"
-              onClick={() => setMobileMenuOpen(false)}
+              onClick={closeMobileMenu}
               className="block px-3 py-2 rounded-md text-base font-semibold text-slate-800 hover:bg-slate-50"
             >
               Industries
             </Link>
+
             <Link
               href="/members"
-              onClick={() => setMobileMenuOpen(false)}
+              onClick={closeMobileMenu}
               className="block px-3 py-2 rounded-md text-base font-semibold text-slate-800 hover:bg-slate-50"
             >
               Members Directory
             </Link>
+
             <Link
               href="/events"
-              onClick={() => setMobileMenuOpen(false)}
+              onClick={closeMobileMenu}
               className="block px-3 py-2 rounded-md text-base font-semibold text-slate-800 hover:bg-slate-50"
             >
               Events & Calendar
             </Link>
+
             <Link
               href="/programs"
-              onClick={() => setMobileMenuOpen(false)}
+              onClick={closeMobileMenu}
               className="block px-3 py-2 rounded-md text-base font-semibold text-slate-800 hover:bg-slate-50"
             >
               Programs & Training
             </Link>
+
             <Link
               href="/resources"
-              onClick={() => setMobileMenuOpen(false)}
+              onClick={closeMobileMenu}
               className="block px-3 py-2 rounded-md text-base font-semibold text-slate-800 hover:bg-slate-50"
             >
               Resources & Downloads
             </Link>
+
             <Link
               href="/opportunities"
-              onClick={() => setMobileMenuOpen(false)}
+              onClick={closeMobileMenu}
               className="block px-3 py-2 rounded-md text-base font-semibold text-slate-800 hover:bg-slate-50"
             >
               Opportunities (Jobs)
             </Link>
+
             <Link
               href="/contact"
-              onClick={() => setMobileMenuOpen(false)}
+              onClick={closeMobileMenu}
               className="block px-3 py-2 rounded-md text-base font-semibold text-slate-800 hover:bg-slate-50"
             >
               Contact Us
@@ -544,13 +616,16 @@ export default function Navbar() {
               {user ? (
                 <div className="space-y-2 px-3">
                   <div className="p-2 bg-slate-100 rounded-md">
-                    <p className="text-sm font-bold text-navy-900">{user.name}</p>
+                    <p className="text-sm font-bold text-navy-900">
+                      {user.name}
+                    </p>
                     <p className="text-xs text-slate-500">{user.role}</p>
                   </div>
+
                   {user.role === 'ADMIN' ? (
                     <Link
                       href="/admin"
-                      onClick={() => setMobileMenuOpen(false)}
+                      onClick={closeMobileMenu}
                       className="block py-2 text-sm font-semibold text-royal-700"
                     >
                       Admin Dashboard
@@ -559,31 +634,34 @@ export default function Navbar() {
                     <>
                       <Link
                         href="/member"
-                        onClick={() => setMobileMenuOpen(false)}
+                        onClick={closeMobileMenu}
                         className="block py-2 text-sm font-semibold text-royal-700"
                       >
                         Member Dashboard
                       </Link>
+
                       <Link
                         href="/member/networking"
-                        onClick={() => setMobileMenuOpen(false)}
+                        onClick={closeMobileMenu}
                         className="block py-2 text-sm font-semibold text-slate-700"
                       >
                         Member Networking
                       </Link>
+
                       <Link
                         href="/member/grievances"
-                        onClick={() => setMobileMenuOpen(false)}
+                        onClick={closeMobileMenu}
                         className="block py-2 text-sm font-semibold text-slate-700"
                       >
                         Industrial Grievances
                       </Link>
                     </>
                   )}
+
                   <button
                     onClick={() => {
                       handleLogout();
-                      setMobileMenuOpen(false);
+                      closeMobileMenu();
                     }}
                     className="block w-full text-left py-2 text-sm font-semibold text-red-600"
                   >
@@ -594,14 +672,15 @@ export default function Navbar() {
                 <div className="px-3 space-y-2">
                   <Link
                     href="/auth"
-                    onClick={() => setMobileMenuOpen(false)}
+                    onClick={closeMobileMenu}
                     className="block w-full py-2.5 text-center text-sm font-semibold rounded-lg bg-navy-900 text-white"
                   >
                     Login / Sign Up
                   </Link>
+
                   <Link
                     href="/join"
-                    onClick={() => setMobileMenuOpen(false)}
+                    onClick={closeMobileMenu}
                     className="block w-full py-2.5 text-center text-sm font-semibold rounded-lg bg-lime text-navy-900"
                   >
                     Apply for Membership
