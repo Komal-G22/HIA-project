@@ -1,0 +1,14 @@
+{
+    "navigation":  {
+                       "industries":  "उद्योग",
+                       "members":  "सदस्य",
+                       "apply":  "सदस्यता के लिए आवेदन",
+                       "home":  "मुखपृष्ठ",
+                       "opportunities":  "अवसर",
+                       "events":  "कार्यक्रम",
+                       "contact":  "संपर्क करें",
+                       "about":  "हमारे बारे में",
+                       "login":  "लॉगिन / साइन अप",
+                       "resources":  "संसाधन"
+                   }
+}

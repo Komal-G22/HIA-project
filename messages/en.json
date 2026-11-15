@@ -1,0 +1,14 @@
+{
+    "navigation":  {
+                       "industries":  "Industries",
+                       "members":  "Members",
+                       "apply":  "Apply Membership",
+                       "home":  "Home",
+                       "opportunities":  "Opportunities",
+                       "events":  "Events \u0026 Programs",
+                       "contact":  "Contact Us",
+                       "about":  "About Us",
+                       "login":  "Login / Sign Up",
+                       "resources":  "Resources"
+                   }
+}
