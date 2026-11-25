@@ -51,6 +51,7 @@ export async function POST(req: Request) {
         },
       },
     });
+    console.log('[LOGIN DEBUG] User found:', !!user);
 
     if (!user) {
       return NextResponse.json(
@@ -63,6 +64,7 @@ export async function POST(req: Request) {
       password,
       user.passwordHash
     );
+    console.log('[LOGIN DEBUG] Password matched:', isMatch);
 
     if (!isMatch) {
       return NextResponse.json(
