@@ -4,10 +4,10 @@ import prisma from '@/backend/db';
 
 export async function POST(
   req: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { id } = params;
+    const { id } = await params;
     const { paymentMethod, transactionRef } = await req.json();
 
     const application = await prisma.membershipApplication.findFirst({

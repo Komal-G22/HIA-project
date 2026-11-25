@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/backend/db';
 import { getCurrentUser } from '@/backend/auth';
-
 export const dynamic = 'force-dynamic';
 
 export async function GET() {

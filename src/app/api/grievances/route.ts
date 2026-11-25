@@ -5,8 +5,11 @@ import { getCurrentUser } from '@/backend/auth';
 export async function GET(req: Request) {
   try {
     const user = await getCurrentUser();
-    if (!user) {
-      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+    if (!user || (user.role !== 'MEMBER' && user.role !== 'ADMIN')) {
+      return NextResponse.json(
+        { error: 'Member grievance access is restricted to approved members and administrators.' },
+        { status: 403 }
+      );
     }
 
     const { searchParams } = new URL(req.url);

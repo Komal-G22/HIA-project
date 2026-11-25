@@ -1,25 +1,36 @@
 import '@/frontend/styles/globals.css';
 import type { Metadata } from 'next';
-import Navbar from '@/frontend/components/layout/Navbar';
-import Footer from '@/frontend/components/layout/Footer';
+import { cookies } from 'next/headers';
+
+import { LanguageProvider, Language } from './providers/LanguageProvider';
+import AutoTranslate from './providers/AutoTranslate';
+
+const SUPPORTED_LANGUAGES: Language[] = ['en', 'kn', 'hi', 'ta', 'te'];
 
 export const metadata: Metadata = {
-  title: 'Harohalli Industrial Association (HIA) | Building a Stronger Harohalli Industrial Community',
-  description: 'Official portal of Harohalli Industrial Association (HIA) representing 450+ manufacturing, automotive, engineering, and logistics industries in KIADB Harohalli Industrial Area, Ramanagara District, Karnataka.',
-  keywords: 'Harohalli Industrial Association, HIA, KIADB Harohalli, Ramanagara Industries, Industrial safety, MSME Karnataka',
+  title: 'Harohalli Industrial Association (HIA)',
+  description:
+    'Official portal of Harohalli Industrial Association, Harohalli Industrial Area, Karnataka.',
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const cookieStore = await cookies();
+  const rawLocale = cookieStore.get('NEXT_LOCALE')?.value as Language | undefined;
+  const initialLanguage: Language = (rawLocale && SUPPORTED_LANGUAGES.includes(rawLocale))
+    ? rawLocale
+    : 'en';
+
   return (
-    <html lang="en">
+    <html lang={initialLanguage}>
       <body className="min-h-screen flex flex-col bg-white text-slate-800 antialiased">
-        <Navbar />
-        <main className="flex-1">{children}</main>
-        <Footer />
+        <LanguageProvider initialLanguage={initialLanguage}>
+          <AutoTranslate />
+          {children}
+        </LanguageProvider>
       </body>
     </html>
   );

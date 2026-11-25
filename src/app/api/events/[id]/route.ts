@@ -1,13 +1,14 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/backend/db';
 import { getCurrentUser } from '@/backend/auth';
+import { deleteEntityTranslations } from '@/backend/services/translationService';
 
 export async function GET(
   req: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { id } = params;
+    const { id } = await params;
     const currentUser = await getCurrentUser();
     const isAdmin = currentUser?.role === 'ADMIN';
 
@@ -97,7 +98,7 @@ export async function GET(
 
 export async function DELETE(
   req: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const user = await getCurrentUser();
@@ -105,7 +106,9 @@ export async function DELETE(
       return NextResponse.json({ error: 'Admin access required' }, { status: 403 });
     }
 
-    await prisma.event.delete({ where: { id: params.id } });
+    const { id } = await params;
+    await prisma.event.delete({ where: { id } });
+    await deleteEntityTranslations('event', id);
     return NextResponse.json({ success: true, message: 'Event deleted' });
   } catch (error: any) {
     return NextResponse.json({ error: 'Failed to delete event' }, { status: 500 });

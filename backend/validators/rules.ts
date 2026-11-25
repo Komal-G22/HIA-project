@@ -41,7 +41,7 @@ export function validateEventParticipants(
 
   for (let i = 0; i < participants.length; i++) {
     const p = participants[i];
-    if (!p.name || p.name.trim().length < 2) {
+    if (!p.fullName || p.fullName.trim().length < 2) {
       return { valid: false, error: `Participant ${i + 1}: Name is required.` };
     }
     if (!p.email || !isValidEmail(p.email)) {

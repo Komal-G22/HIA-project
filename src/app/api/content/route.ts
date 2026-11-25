@@ -1,6 +1,23 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import prisma from '@/backend/db';
 import { getCurrentUser } from '@/backend/auth';
+import { pretranslateContent } from '@/backend/services/translationService';
+
+function extractTextStrings(val: any, prefix = ''): Record<string, string> {
+  const result: Record<string, string> = {};
+  if (typeof val === 'string' && val.trim().length > 1) {
+    result[prefix || 'text'] = val.trim();
+  } else if (Array.isArray(val)) {
+    val.forEach((item, index) => {
+      Object.assign(result, extractTextStrings(item, `${prefix}_${index}`));
+    });
+  } else if (val && typeof val === 'object') {
+    for (const [k, v] of Object.entries(val)) {
+      Object.assign(result, extractTextStrings(v, `${prefix}_${k}`));
+    }
+  }
+  return result;
+}
 
 export async function GET(req: Request) {
   try {
@@ -53,6 +70,22 @@ export async function PUT(req: Request) {
       update: { value: stringValue },
       create: { key, value: stringValue },
     });
+
+    const fieldsToTranslate = extractTextStrings(value, key);
+    if (Object.keys(fieldsToTranslate).length > 0) {
+      // Schedule durable background translation caching via Next.js 15 after()
+      after(async () => {
+        try {
+          await pretranslateContent({
+            entityType: 'siteContent',
+            entityId: key,
+            fields: fieldsToTranslate,
+          });
+        } catch (err) {
+          console.warn('[HIA Pretranslate] SiteContent translation warning:', err);
+        }
+      });
+    }
 
     return NextResponse.json({ success: true, updated });
   } catch (error: any) {

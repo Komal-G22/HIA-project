@@ -1,14 +1,47 @@
 {
-    "navigation":  {
-                       "industries":  "Industries",
-                       "members":  "Members",
-                       "apply":  "Apply Membership",
-                       "home":  "Home",
-                       "opportunities":  "Opportunities",
-                       "events":  "Events \u0026 Programs",
-                       "contact":  "Contact Us",
-                       "about":  "About Us",
-                       "login":  "Login / Sign Up",
-                       "resources":  "Resources"
-                   }
+  "navigation": {
+    "home": "Home",
+    "about": "About Us",
+    "overview": "Overview",
+    "officeBearers": "Office Bearers",
+    "managementCommittee": "Management Committee",
+    "charterMembers": "Charter Members",
+    "industries": "Industries",
+    "members": "Members Directory",
+    "events": "Events & Calendar",
+    "programs": "Programs & Training",
+    "resources": "Resources & Downloads",
+    "opportunities": "Opportunities (Jobs)",
+    "contact": "Contact Us",
+    "login": "Login / Sign Up",
+    "apply": "Apply for Membership",
+    "applicationStatus": "Track Application Status",
+    "adminDashboard": "Admin Dashboard",
+    "memberDashboard": "Member Dashboard",
+    "memberNetworking": "Member Networking",
+    "grievances": "Industrial Grievances",
+    "signOut": "Sign Out"
+  },
+  "home": {
+    "tagline": "Apex Industrial Body of Harohalli",
+    "heading": "Building a Stronger",
+    "headingHighlight": "Harohalli",
+    "headingEnd": "Industrial Community",
+    "description": "Harohalli Industrial Association (HIA) represents and empowers over 450 enterprises across KIADB Harohalli Phases 1, 2, and 3. We drive world-class infrastructure, policy advocacy, statutory compliance, sustainable power, and industrial synergy in Karnataka’s fastest-growing manufacturing corridor.",
+    "exploreMembers": "Explore Members",
+    "learnAbout": "Learn About HIA",
+    "applyMembership": "Apply for Membership"
+  },
+  "common": {
+    "loading": "Loading...",
+    "error": "An error occurred",
+    "retry": "Retry",
+    "close": "Close",
+    "confirm": "Confirm",
+    "cancel": "Cancel",
+    "save": "Save",
+    "search": "Search",
+    "back": "Back",
+    "submit": "Submit"
+  }
 }

@@ -1,6 +1,7 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import prisma from '@/backend/db';
 import { getCurrentUser } from '@/backend/auth';
+import { pretranslateContent } from '@/backend/services/translationService';
 
 export async function GET(req: Request) {
   try {
@@ -104,6 +105,23 @@ export async function POST(req: Request) {
         organizerInfo: organizerInfo || 'Harohalli Industrial Association (HIA)',
         isParticipantNamesPublic: Boolean(isParticipantNamesPublic),
       },
+    });
+
+    // Schedule durable background translation caching via Next.js 15 after()
+    after(async () => {
+      try {
+        await pretranslateContent({
+          entityType: 'event',
+          entityId: event.id,
+          fields: {
+            title: event.title,
+            description: event.description,
+            venue: event.venue,
+          },
+        });
+      } catch (err) {
+        console.warn('[HIA Pretranslate] Event translation warning:', err);
+      }
     });
 
     return NextResponse.json({ success: true, event });

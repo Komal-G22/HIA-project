@@ -312,3 +312,19 @@ model SiteContent {
   value     String // JSON string
   updatedAt DateTime @updatedAt
 }
+
+model Translation {
+  id             String   @id @default(cuid())
+  key            String
+  language       String
+  sourceText     String   @db.Text
+  translatedText String   @db.Text
+  sourceHash     String
+  model          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([key, language])
+  @@index([language])
+  @@index([sourceHash])
+}

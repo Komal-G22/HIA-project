@@ -1,6 +1,7 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import prisma from '@/backend/db';
 import { getCurrentUser } from '@/backend/auth';
+import { pretranslateContent } from '@/backend/services/translationService';
 
 export async function GET(req: Request) {
   try {
@@ -102,6 +103,24 @@ export async function POST(req: Request) {
       include: {
         company: true,
       },
+    });
+
+    // Schedule durable background translation caching via Next.js 15 after()
+    after(async () => {
+      try {
+        await pretranslateContent({
+          entityType: 'opportunity',
+          entityId: opportunity.id,
+          fields: {
+            title: opportunity.title,
+            description: opportunity.description,
+            responsibilities: opportunity.responsibilities || '',
+            qualifications: opportunity.qualifications || '',
+          },
+        });
+      } catch (err) {
+        console.warn('[HIA Pretranslate] Opportunity translation warning:', err);
+      }
     });
 
     return NextResponse.json({ success: true, opportunity });

@@ -1,12 +1,11 @@
-
+﻿
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname, useRouter, Link as LocaleLink } from '@/i18n/navigation';
 import {
-  Building2,
   ChevronDown,
   Menu,
   X,
@@ -16,8 +15,12 @@ import {
   LogOut,
   Bell,
   Users,
+  Building2,
   HelpCircle,
+  MapPin,
 } from 'lucide-react';
+import LanguageSwitcher from './LanguageSwitcher';
+import { useTranslations } from 'next-intl';
 
 interface AuthUser {
   id: string;
@@ -28,7 +31,15 @@ interface AuthUser {
   membershipNo?: string | null;
 }
 
+interface Notification {
+  id: string;
+  title: string;
+  message: string;
+  isRead: boolean;
+}
+
 export default function Navbar() {
+  const t = useTranslations('navigation');
   const pathname = usePathname();
   const router = useRouter();
 
@@ -36,128 +47,198 @@ export default function Navbar() {
   const [aboutDropdownOpen, setAboutDropdownOpen] = useState(false);
   const [eventsDropdownOpen, setEventsDropdownOpen] = useState(false);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [notifications, setNotifications] = useState<any[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
   const [notifDropdownOpen, setNotifDropdownOpen] = useState(false);
 
-  useEffect(() => {
-    fetchSession();
-  }, [pathname]);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
 
-  const fetchSession = async () => {
-    try {
-      const res = await fetch('/api/auth/me');
-      const data = await res.json();
-
-      if (data.user) {
-        setUser(data.user);
-        fetchNotifications();
-      } else {
-        setUser(null);
-      }
-    } catch {
-      setUser(null);
-    }
-  };
-
-  const fetchNotifications = async () => {
+  // Fetch notifications
+  const fetchNotifications = useCallback(async () => {
     try {
       const res = await fetch('/api/notifications');
+
+      if (!res.ok) return;
+
       const data = await res.json();
 
       if (data.notifications) {
         setNotifications(data.notifications);
         setUnreadCount(
-          data.notifications.filter((n: any) => !n.isRead).length
+          data.notifications.filter(
+            (n: Notification) => !n.isRead
+          ).length
         );
       }
-    } catch {}
-  };
+    } catch (error) {
+      console.error('Error fetching notifications:', error);
+    }
+  }, []);
 
+  // Fetch logged-in user
+  const fetchSession = useCallback(async () => {
+    try {
+      const res = await fetch('/api/auth/me');
+
+      if (!res.ok) {
+        setUser(null);
+        return;
+      }
+
+      const data = await res.json();
+
+      if (data.user) {
+        setUser(data.user);
+        await fetchNotifications();
+      } else {
+        setUser(null);
+        setNotifications([]);
+        setUnreadCount(0);
+      }
+    } catch (error) {
+      console.error('Session error:', error);
+      setUser(null);
+    }
+  }, [fetchNotifications]);
+
+  useEffect(() => {
+    fetchSession();
+  }, [fetchSession, pathname]);
+
+  // Logout
   const handleLogout = async () => {
     try {
       await fetch('/api/auth/logout', { method: 'POST' });
+
       setUser(null);
+      setNotifications([]);
+      setUnreadCount(0);
       setUserDropdownOpen(false);
+      setMobileMenuOpen(false);
+
       router.push('/');
       router.refresh();
-    } catch (err) {
-      console.error(err);
+    } catch (error) {
+      console.error('Logout error:', error);
     }
   };
 
+  // Mark notifications as read
   const markAllRead = async () => {
     try {
-      await fetch('/api/notifications', {
+      const res = await fetch('/api/notifications', {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+        },
         body: JSON.stringify({ id: 'all' }),
       });
 
+      if (!res.ok) return;
+
       setUnreadCount(0);
+
       setNotifications((prev) =>
         prev.map((n) => ({ ...n, isRead: true }))
       );
-    } catch {}
+    } catch (error) {
+      console.error('Notification update error:', error);
+    }
   };
 
+  // Active route
   const isActive = (path: string) => {
     if (path === '/') return pathname === '/';
     return pathname.startsWith(path);
   };
 
-  const closeMobileMenu = () => setMobileMenuOpen(false);
+  // Close mobile menu
+  const closeMobileMenu = () => {
+    setMobileMenuOpen(false);
+    setAboutDropdownOpen(false);
+    setEventsDropdownOpen(false);
+  };
+
+  // Navigation styles
+  const desktopLink = (path: string) =>
+    `flex items-center justify-center gap-1 px-3 py-3 text-sm font-semibold whitespace-nowrap rounded-md transition-colors ${
+      isActive(path)
+        ? 'text-royal-800 bg-royal-50'
+        : 'text-slate-700 hover:text-royal-800 hover:bg-slate-50'
+    }`;
+
+  const mobileLink = (path: string) =>
+    `block px-3 py-2.5 rounded-lg text-sm font-semibold ${
+      isActive(path)
+        ? 'bg-royal-50 text-royal-800'
+        : 'text-slate-700 hover:bg-slate-50'
+    }`;
 
   return (
-    <header className="sticky top-0 z-50 bg-white border-b border-slate-200 shadow-sm">
+    <header className="sticky top-0 z-50 w-full bg-white shadow-sm">
 
-      {/* Top Industrial Banner */}
-      <div className="bg-navy-900 text-slate-300 text-xs py-1.5 px-4 sm:px-6">
-        <div className="max-w-7xl mx-auto flex flex-wrap justify-between items-center gap-2">
+      {/* ================================================== */}
+      {/* TOP INDUSTRIAL INFORMATION BAR                     */}
+      {/* ================================================== */}
 
-          <div className="flex items-center gap-4">
-            <span className="flex items-center gap-1.5 font-medium text-slate-200">
-              <span className="w-2 h-2 rounded-full bg-lime animate-pulse" />
+      <div className="bg-navy-900 text-slate-300 text-xs py-1.5 px-4 sm:px-6 border-b border-navy-800">
+
+        <div className="max-w-[1920px] mx-auto flex justify-between items-center gap-3">
+
+          <div className="flex items-center gap-3 min-w-0">
+
+            <span className="flex items-center gap-1.5 font-medium text-slate-200 whitespace-nowrap text-[11px] sm:text-xs">
+              <span className="w-2 h-2 rounded-full bg-lime animate-pulse shrink-0" />
               Harohalli Industrial Area, Ramanagara Dist, Karnataka
             </span>
 
-            <span className="hidden md:inline text-slate-400">|</span>
+            <span className="hidden md:inline text-slate-500">|</span>
 
-            <span className="hidden md:flex items-center gap-1.5 text-slate-300">
-              <Phone className="w-3.5 h-3.5 text-lime" />
+            <span className="hidden md:flex items-center gap-1.5 text-[11px] sm:text-xs whitespace-nowrap">
+              <Phone className="w-3 h-3 text-lime" />
               Secretariat Desk: +91 80 2782 5000 / +91 98450 12345
             </span>
+
           </div>
 
-          <div className="flex items-center gap-3 ml-auto">
-            <Link
+          <div className="flex items-center gap-3 shrink-0">
+
+            <LocaleLink
               href="/application-status"
-              className="hover:text-lime text-slate-300 transition-colors flex items-center gap-1 whitespace-nowrap"
+              className="hover:text-lime transition-colors whitespace-nowrap text-[11px] sm:text-xs"
             >
-              Track Application Status
-            </Link>
+              {t('applicationStatus')}
+            </LocaleLink>
+
+            {/* Notifications */}
 
             {user && (
               <div className="relative">
+
                 <button
-                  onClick={() => setNotifDropdownOpen(!notifDropdownOpen)}
-                  className="relative p-1 text-slate-300 hover:text-white transition-colors"
+                  onClick={() => {
+                    setNotifDropdownOpen(!notifDropdownOpen);
+                    setUserDropdownOpen(false);
+                  }}
+                  className="relative p-1 hover:text-white"
                   title="Notifications"
+                  aria-label="Notifications"
+                  aria-expanded={notifDropdownOpen}
                 >
                   <Bell className="w-4 h-4" />
 
                   {unreadCount > 0 && (
-                    <span className="absolute -top-1 -right-1 bg-lime text-navy-900 font-bold text-[10px] w-4 h-4 rounded-full flex items-center justify-center">
-                      {unreadCount}
+                    <span className="absolute -top-1 -right-1 bg-lime text-navy-900 font-bold text-[9px] min-w-3.5 h-3.5 rounded-full flex items-center justify-center px-0.5">
+                      {unreadCount > 99 ? '99+' : unreadCount}
                     </span>
                   )}
                 </button>
 
                 {notifDropdownOpen && (
-                  <div className="absolute right-0 mt-2 w-80 bg-white text-slate-800 rounded-lg shadow-xl border border-slate-200 z-50 p-2">
+                  <div className="absolute right-0 top-full mt-2 w-[min(320px,calc(100vw-32px))] bg-white text-slate-800 rounded-xl shadow-xl border border-slate-200 z-[70] p-2">
 
                     <div className="flex justify-between items-center p-2 border-b border-slate-100">
+
                       <span className="font-semibold text-xs text-navy-900">
                         Notifications
                       </span>
@@ -170,527 +251,751 @@ export default function Navbar() {
                           Mark all read
                         </button>
                       )}
+
                     </div>
 
-                    <div className="max-h-60 overflow-y-auto divide-y divide-slate-100">
+                    <div className="max-h-64 overflow-y-auto divide-y divide-slate-100">
+
                       {notifications.length === 0 ? (
-                        <p className="text-xs text-slate-500 p-3 text-center">
+                        <p className="text-xs text-slate-500 p-4 text-center">
                           No notifications yet
                         </p>
                       ) : (
                         notifications.slice(0, 5).map((n) => (
                           <div
                             key={n.id}
-                            className={`p-2.5 text-xs hover:bg-slate-50 transition-colors ${
-                              !n.isRead ? 'bg-blue-50/50 font-medium' : ''
+                            className={`p-3 text-xs ${
+                              !n.isRead ? 'bg-blue-50/50' : ''
                             }`}
                           >
                             <p className="font-semibold text-navy-900">
                               {n.title}
                             </p>
-                            <p className="text-slate-600 mt-0.5 line-clamp-2">
+
+                            <p className="text-slate-600 mt-1 line-clamp-2">
                               {n.message}
                             </p>
                           </div>
                         ))
                       )}
+
                     </div>
                   </div>
                 )}
+
               </div>
             )}
+
           </div>
         </div>
       </div>
 
-      {/* Main Navigation Bar */}
-      <nav className="max-w-7xl mx-auto px-4 sm:px-6">
-        <div className="flex justify-between items-center h-20 gap-3">
 
-          {/* HIA Brand Logo & Title */}
-          <Link
-            href="/"
-            className="flex items-center gap-3 group shrink-0 whitespace-nowrap"
-          >
-            <div className="w-14 h-14 shrink-0 flex items-center justify-center">
-              <Image
-                src="/hia-logo.jpeg"
-                alt="Harohalli Industrial Association Logo"
-                width={112}
-                height={112}
-                priority
-                className="w-full h-full object-contain"
-              />
-            </div>
+      {/* ================================================== */}
+      {/* ROW 1: BRANDING + LANGUAGE + AUTH                   */}
+      {/* ================================================== */}
 
-            <div>
-              <div className="flex items-center gap-1.5">
-                <span className="text-xl sm:text-2xl font-black tracking-tight text-navy-900">
-                  HIA
-                </span>
+      <div className="w-full bg-white border-b border-slate-200">
 
-                <span className="bg-lime/20 text-lime-dark font-bold text-[11px] px-1.5 py-0.5 rounded tracking-wide border border-lime/30">
-                  ESTD 2008
-                </span>
+        <div className="max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8">
+
+          <div className="flex items-center justify-between min-h-[72px] py-2 gap-3">
+
+            {/* HIA BRANDING */}
+
+            <LocaleLink
+              href="/"
+              className="flex items-center gap-2.5 shrink-0"
+            >
+
+              <div className="w-10 h-10 sm:w-11 sm:h-11 shrink-0">
+                <Image
+                  src="/hia-logo.jpeg"
+                  alt="Harohalli Industrial Association Logo"
+                  width={80}
+                  height={80}
+                  priority
+                  className="w-full h-full object-contain"
+                />
               </div>
 
-              <p className="text-xs sm:text-sm font-semibold text-slate-700 leading-tight">
-                Harohalli Industrial Association
-              </p>
+              <div>
+
+                <div className="flex items-center gap-1.5">
+
+                  <span className="text-lg sm:text-xl font-black tracking-tight text-navy-900 leading-none">
+                    HIA
+                  </span>
+
+                  <span className="bg-lime/20 text-lime-dark font-bold text-[9px] px-1.5 py-0.5 rounded border border-lime/40 uppercase">
+                    ESTD 2008
+                  </span>
+
+                </div>
+
+                <p className="text-[10px] sm:text-xs font-semibold text-slate-600 mt-1 whitespace-nowrap">
+                  Harohalli Industrial Association
+                </p>
+
+              </div>
+
+            </LocaleLink>
+
+
+            {/* DESKTOP LANGUAGE + AUTH */}
+
+            <div className="hidden min-[1200px]:flex items-center gap-2 shrink-0">
+
+              <LanguageSwitcher
+                selectClassName="bg-white border border-slate-200 rounded-lg text-sm font-medium py-2 px-3 focus:ring-royal-700 text-slate-700 cursor-pointer"
+              />
+
+              {user ? (
+
+                <div className="relative">
+
+                  <button
+                    onClick={() => {
+                      setUserDropdownOpen(!userDropdownOpen);
+                      setNotifDropdownOpen(false);
+                    }}
+                    className="flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100"
+                    aria-expanded={userDropdownOpen}
+                  >
+
+                    <div className="w-8 h-8 rounded-full bg-navy-900 text-lime font-bold flex items-center justify-center">
+                      {user.name.charAt(0).toUpperCase()}
+                    </div>
+
+                    <span className="text-sm font-semibold text-navy-900 max-w-[130px] truncate">
+                      {user.name}
+                    </span>
+
+                    <ChevronDown className="w-4 h-4 text-slate-500" />
+
+                  </button>
+
+                  {userDropdownOpen && (
+                    <div className="absolute right-0 top-full mt-2 w-64 bg-white rounded-xl shadow-xl border border-slate-200 py-2 z-[70]">
+
+                      <div className="px-4 py-3 border-b border-slate-100">
+                        <p className="text-xs text-slate-500">Signed in as</p>
+                        <p className="text-sm font-bold text-navy-900 truncate">
+                          {user.name}
+                        </p>
+                        <p className="text-xs text-slate-500 truncate">
+                          {user.email}
+                        </p>
+                      </div>
+
+                      {user.role === 'ADMIN' ? (
+
+                        <Link
+                          href="/admin"
+                          onClick={() => setUserDropdownOpen(false)}
+                          className="flex items-center gap-2 px-4 py-2.5 text-sm font-bold hover:bg-royal-50"
+                        >
+                          <ShieldCheck className="w-4 h-4 text-royal-700" />
+                          Admin Dashboard
+                        </Link>
+
+                      ) : (
+
+                        <>
+                          <Link
+                            href="/member"
+                            onClick={() => setUserDropdownOpen(false)}
+                            className="flex items-center gap-2 px-4 py-2.5 text-sm font-bold hover:bg-royal-50"
+                          >
+                            <Building2 className="w-4 h-4 text-royal-700" />
+                            Member Dashboard
+                          </Link>
+
+                          <Link
+                            href="/member/networking"
+                            onClick={() => setUserDropdownOpen(false)}
+                            className="flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-royal-50"
+                          >
+                            <Users className="w-4 h-4 text-royal-700" />
+                            Member Networking (B2B)
+                          </Link>
+
+                          <Link
+                            href="/member/grievances"
+                            onClick={() => setUserDropdownOpen(false)}
+                            className="flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-royal-50"
+                          >
+                            <HelpCircle className="w-4 h-4 text-royal-700" />
+                            Industrial Grievances
+                          </Link>
+                        </>
+
+                      )}
+
+                      <div className="border-t border-slate-100 mt-2 pt-1">
+                        <button
+                          onClick={handleLogout}
+                          className="flex items-center gap-2 w-full px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 font-bold"
+                        >
+                          <LogOut className="w-4 h-4" />
+                          Sign Out
+                        </button>
+                      </div>
+
+                    </div>
+                  )}
+
+                </div>
+
+              ) : (
+
+                <>
+                  <Link
+                    href="/auth"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold text-navy-900 hover:bg-slate-100 border border-slate-300 whitespace-nowrap"
+                  >
+                    <User className="w-4 h-4 text-royal-700" />
+                    {t('login')}
+                  </Link>
+
+                  <LocaleLink
+                    href="/join"
+                    className="inline-flex items-center justify-center px-5 py-2 rounded-lg text-sm font-bold bg-lime hover:bg-lime-light text-navy-900 whitespace-nowrap"
+                  >
+                    {t('apply')}
+                  </LocaleLink>
+                </>
+
+              )}
+
             </div>
-          </Link>
 
-          {/* Desktop Navigation Links */}
-          <div className="hidden xl:flex items-center gap-0 flex-nowrap whitespace-nowrap">
 
-            {/* Home */}
-            <Link
+            {/* MOBILE LANGUAGE + HAMBURGER */}
+
+            <div className="flex min-[1200px]:hidden items-center gap-2 ml-auto shrink-0">
+
+              <LanguageSwitcher
+                selectClassName="bg-white border border-slate-200 rounded-lg text-xs font-medium py-1.5 px-2 text-slate-700 max-w-[100px]"
+              />
+
+              <button
+                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                className="p-2 rounded-lg text-slate-700 hover:bg-slate-100"
+                aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
+                aria-expanded={mobileMenuOpen}
+              >
+                {mobileMenuOpen ? (
+                  <X className="w-6 h-6" />
+                ) : (
+                  <Menu className="w-6 h-6" />
+                )}
+              </button>
+
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+
+      {/* ================================================== */}
+      {/* ROW 2: DESKTOP NAVIGATION - ALL 8 LINKS             */}
+      {/* ================================================== */}
+
+      <div className="hidden min-[1200px]:block w-full bg-white border-b border-slate-200">
+
+        <div className="max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8">
+
+          <nav
+            className="flex items-center justify-between gap-1 min-h-[48px]"
+            aria-label="Main navigation"
+          >
+
+            {/* HOME */}
+
+            <LocaleLink
               href="/"
-              className={`px-2 py-2 whitespace-nowrap rounded-md text-xs font-semibold transition-colors ${
-                isActive('/') && pathname === '/'
-                  ? 'text-royal-800 bg-royal-50 font-bold'
-                  : 'text-slate-700 hover:text-navy-900 hover:bg-slate-50'
-              }`}
+              className={desktopLink('/')}
             >
-              Home
-            </Link>
+              {t('home')}
+            </LocaleLink>
 
-            {/* About Us Dropdown */}
+
+            {/* ABOUT */}
+
             <div
               className="relative"
               onMouseEnter={() => setAboutDropdownOpen(true)}
               onMouseLeave={() => setAboutDropdownOpen(false)}
             >
-              <Link
-                href="/about"
-                className={`px-2 py-2 whitespace-nowrap rounded-md text-xs font-semibold flex items-center gap-1 transition-colors ${
-                  isActive('/about')
-                    ? 'text-royal-800 bg-royal-50 font-bold'
-                    : 'text-slate-700 hover:text-navy-900 hover:bg-slate-50'
-                }`}
-              >
-                About Us
-                <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
-              </Link>
+
+              <div className="flex items-center">
+
+                <LocaleLink
+                  href="/about"
+                  className={desktopLink('/about')}
+                >
+                  {t('about')}
+                </LocaleLink>
+
+                <button
+                  type="button"
+                  onClick={() => setAboutDropdownOpen(!aboutDropdownOpen)}
+                  className="p-1 text-slate-500 hover:text-royal-800"
+                  aria-label="Toggle About menu"
+                  aria-expanded={aboutDropdownOpen}
+                >
+                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${
+                    aboutDropdownOpen ? 'rotate-180' : ''
+                  }`} />
+                </button>
+
+              </div>
 
               {aboutDropdownOpen && (
-                <div className="absolute top-full left-0 w-64 bg-white rounded-lg shadow-lg border border-slate-200 py-2 z-50">
-                  <Link
-                    href="/about#overview"
-                    className="block px-4 py-2 text-sm text-slate-700 hover:bg-royal-50 hover:text-royal-800"
-                  >
-                    History, Vision & Mission
-                  </Link>
+                <div className="absolute top-full left-0 min-w-[230px] bg-white rounded-xl shadow-xl border border-slate-200 py-2 z-[60]">
 
-                  <Link
+                  <LocaleLink
+                    href="/about#overview"
+                    className="block px-4 py-2.5 text-xs text-slate-700 hover:bg-royal-50"
+                  >
+                    History, Vision &amp; Mission
+                  </LocaleLink>
+
+                  <LocaleLink
                     href="/about#office-bearers"
-                    className="block px-4 py-2 text-sm text-slate-700 hover:bg-royal-50 hover:text-royal-800"
+                    className="block px-4 py-2.5 text-xs text-slate-700 hover:bg-royal-50"
                   >
                     Office Bearers (2026–2028)
-                  </Link>
+                  </LocaleLink>
 
-                  <Link
+                  <LocaleLink
                     href="/about#management-committee"
-                    className="block px-4 py-2 text-sm text-slate-700 hover:bg-royal-50 hover:text-royal-800"
+                    className="block px-4 py-2.5 text-xs text-slate-700 hover:bg-royal-50"
                   >
                     Management Committee
-                  </Link>
+                  </LocaleLink>
 
-                  <Link
+                  <LocaleLink
                     href="/about#charter-members"
-                    className="block px-4 py-2 text-sm text-slate-700 hover:bg-royal-50 hover:text-royal-800"
+                    className="block px-4 py-2.5 text-xs text-slate-700 hover:bg-royal-50"
                   >
-                    Charter Members
-                  </Link>
+                    {t('charterMembers')}
+                  </LocaleLink>
+
                 </div>
               )}
+
             </div>
 
-            {/* Industries */}
-            <Link
+
+            {/* INDUSTRIES */}
+
+            <LocaleLink
               href="/industries"
-              className={`px-2 py-2 whitespace-nowrap rounded-md text-xs font-semibold transition-colors ${
-                isActive('/industries')
-                  ? 'text-royal-800 bg-royal-50 font-bold'
-                  : 'text-slate-700 hover:text-navy-900 hover:bg-slate-50'
-              }`}
+              className={desktopLink('/industries')}
             >
-              Industries
-            </Link>
+              {t('industries')}
+            </LocaleLink>
 
-            {/* Members Directory */}
-            <Link
+
+            {/* MEMBERS */}
+
+            <LocaleLink
               href="/members"
-              className={`px-2 py-2 whitespace-nowrap rounded-md text-xs font-semibold transition-colors ${
-                isActive('/members')
-                  ? 'text-royal-800 bg-royal-50 font-bold'
-                  : 'text-slate-700 hover:text-navy-900 hover:bg-slate-50'
-              }`}
+              className={desktopLink('/members')}
             >
-              Members
-            </Link>
+              {t('members')}
+            </LocaleLink>
 
-            {/* Events & Programs Dropdown */}
+
+            {/* EVENTS */}
+
             <div
               className="relative"
               onMouseEnter={() => setEventsDropdownOpen(true)}
               onMouseLeave={() => setEventsDropdownOpen(false)}
             >
+
+              <div className="flex items-center">
+
+                <LocaleLink
+                  href="/events"
+                  className={desktopLink('/events')}
+                >
+                  {t('events')}
+                </LocaleLink>
+
+                <button
+                  type="button"
+                  onClick={() => setEventsDropdownOpen(!eventsDropdownOpen)}
+                  className="p-1 text-slate-500 hover:text-royal-800"
+                  aria-label="Toggle Events menu"
+                  aria-expanded={eventsDropdownOpen}
+                >
+                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${
+                    eventsDropdownOpen ? 'rotate-180' : ''
+                  }`} />
+                </button>
+
+              </div>
+
+              {eventsDropdownOpen && (
+                <div className="absolute top-full left-0 min-w-[230px] bg-white rounded-xl shadow-xl border border-slate-200 py-2 z-[60]">
+
+                  <LocaleLink
+                    href="/events"
+                    className="block px-4 py-2.5 text-xs text-slate-700 hover:bg-royal-50"
+                  >
+                    <span className="font-bold block">{t('events')}</span>
+                    <span className="text-slate-500">Upcoming conclaves &amp; meetings</span>
+                  </LocaleLink>
+
+                  <LocaleLink
+                    href="/programs"
+                    className="block px-4 py-2.5 text-xs text-slate-700 hover:bg-royal-50"
+                  >
+                    <span className="font-bold block">{t('programs')}</span>
+                    <span className="text-slate-500">Safety, skilling &amp; certifications</span>
+                  </LocaleLink>
+
+                </div>
+              )}
+
+            </div>
+
+
+            {/* RESOURCES */}
+
+            <LocaleLink
+              href="/resources"
+              className={desktopLink('/resources')}
+            >
+              {t('resources')}
+            </LocaleLink>
+
+
+            {/* JOBS - EXISTING OPPORTUNITIES ROUTE */}
+
+            <LocaleLink
+              href="/opportunities"
+              className={desktopLink('/opportunities')}
+            >
+              Jobs
+            </LocaleLink>
+
+
+            {/* CONTACT */}
+
+            <LocaleLink
+              href="/contact"
+              className={desktopLink('/contact')}
+            >
+              {t('contact')}
+            </LocaleLink>
+
+          </nav>
+        </div>
+      </div>
+
+
+      {/* ================================================== */}
+      {/* MOBILE / TABLET NAVIGATION                          */}
+      {/* ================================================== */}
+
+      {mobileMenuOpen && (
+
+        <div className="min-[1200px]:hidden absolute top-full left-0 w-full bg-white border-t border-slate-200 shadow-xl px-4 sm:px-6 py-4 max-h-[85vh] overflow-y-auto z-50">
+
+          {/* Tagline */}
+
+          <div className="p-3 rounded-xl bg-gradient-to-r from-royal-50 via-blue-50 to-emerald-50 border border-royal-200 text-royal-900 text-xs font-bold mb-4 flex items-center gap-2">
+
+            <span className="w-2 h-2 rounded-full bg-lime" />
+
+            Connecting Industries. Building Growth.
+
+          </div>
+
+
+          {/* Navigation links */}
+
+          <nav className="space-y-1">
+
+            <LocaleLink
+              href="/"
+              onClick={closeMobileMenu}
+              className={mobileLink('/')}
+            >
+              {t('home')}
+            </LocaleLink>
+
+
+            {/* About dropdown */}
+
+            <div>
+
               <button
-                className={`px-2 py-2 whitespace-nowrap rounded-md text-xs font-semibold flex items-center gap-1 transition-colors ${
-                  isActive('/events') || isActive('/programs')
-                    ? 'text-royal-800 bg-royal-50 font-bold'
-                    : 'text-slate-700 hover:text-navy-900 hover:bg-slate-50'
-                }`}
+                onClick={() => setAboutDropdownOpen(!aboutDropdownOpen)}
+                className="w-full flex justify-between items-center px-3 py-2.5 rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-50"
               >
-                Events & Programs
-                <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+                {t('about')}
+
+                <ChevronDown className={`w-4 h-4 transition-transform ${
+                  aboutDropdownOpen ? 'rotate-180' : ''
+                }`} />
+              </button>
+
+              {aboutDropdownOpen && (
+                <div className="ml-4 pl-3 border-l-2 border-slate-200 space-y-1">
+
+                  <LocaleLink
+                    href="/about"
+                    onClick={closeMobileMenu}
+                    className="block px-3 py-2 text-xs text-slate-600"
+                  >
+                    About Overview
+                  </LocaleLink>
+
+                  <LocaleLink
+                    href="/about#overview"
+                    onClick={closeMobileMenu}
+                    className="block px-3 py-2 text-xs text-slate-600"
+                  >
+                    History, Vision &amp; Mission
+                  </LocaleLink>
+
+                  <LocaleLink
+                    href="/about#office-bearers"
+                    onClick={closeMobileMenu}
+                    className="block px-3 py-2 text-xs text-slate-600"
+                  >
+                    Office Bearers
+                  </LocaleLink>
+
+                  <LocaleLink
+                    href="/about#management-committee"
+                    onClick={closeMobileMenu}
+                    className="block px-3 py-2 text-xs text-slate-600"
+                  >
+                    Management Committee
+                  </LocaleLink>
+
+                  <LocaleLink
+                    href="/about#charter-members"
+                    onClick={closeMobileMenu}
+                    className="block px-3 py-2 text-xs text-slate-600"
+                  >
+                    {t('charterMembers')}
+                  </LocaleLink>
+
+                </div>
+              )}
+
+            </div>
+
+
+            <LocaleLink
+              href="/industries"
+              onClick={closeMobileMenu}
+              className={mobileLink('/industries')}
+            >
+              {t('industries')}
+            </LocaleLink>
+
+
+            <LocaleLink
+              href="/members"
+              onClick={closeMobileMenu}
+              className={mobileLink('/members')}
+            >
+              {t('members')}
+            </LocaleLink>
+
+
+            {/* Events dropdown */}
+
+            <div>
+
+              <button
+                onClick={() => setEventsDropdownOpen(!eventsDropdownOpen)}
+                className="w-full flex justify-between items-center px-3 py-2.5 rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                {t('events')}
+
+                <ChevronDown className={`w-4 h-4 transition-transform ${
+                  eventsDropdownOpen ? 'rotate-180' : ''
+                }`} />
               </button>
 
               {eventsDropdownOpen && (
-                <div className="absolute top-full left-0 w-60 bg-white rounded-lg shadow-lg border border-slate-200 py-2 z-50">
-                  <Link
-                    href="/events"
-                    className="block px-4 py-2 text-sm text-slate-700 hover:bg-royal-50 hover:text-royal-800"
-                  >
-                    <div className="font-medium">Events & Calendar</div>
-                    <div className="text-xs text-slate-500">
-                      Upcoming workshops & conclaves
-                    </div>
-                  </Link>
+                <div className="ml-4 pl-3 border-l-2 border-slate-200 space-y-1">
 
-                  <Link
-                    href="/programs"
-                    className="block px-4 py-2 text-sm text-slate-700 hover:bg-royal-50 hover:text-royal-800"
+                  <LocaleLink
+                    href="/events"
+                    onClick={closeMobileMenu}
+                    className="block px-3 py-2 text-xs text-slate-600"
                   >
-                    <div className="font-medium">Programs & Training</div>
-                    <div className="text-xs text-slate-500">
-                      Safety, skilling & certifications
-                    </div>
-                  </Link>
+                    {t('events')}
+                  </LocaleLink>
+
+                  <LocaleLink
+                    href="/programs"
+                    onClick={closeMobileMenu}
+                    className="block px-3 py-2 text-xs text-slate-600"
+                  >
+                    {t('programs')}
+                  </LocaleLink>
+
                 </div>
               )}
+
             </div>
 
-            {/* Resources */}
-            <Link
+
+            <LocaleLink
               href="/resources"
-              className={`px-2 py-2 whitespace-nowrap rounded-md text-xs font-semibold transition-colors ${
-                isActive('/resources')
-                  ? 'text-royal-800 bg-royal-50 font-bold'
-                  : 'text-slate-700 hover:text-navy-900 hover:bg-slate-50'
-              }`}
+              onClick={closeMobileMenu}
+              className={mobileLink('/resources')}
             >
-              Resources
-            </Link>
+              {t('resources')}
+            </LocaleLink>
 
-            {/* Opportunities */}
-            <Link
+
+            <LocaleLink
               href="/opportunities"
-              className={`px-2 py-2 whitespace-nowrap rounded-md text-xs font-semibold transition-colors ${
-                isActive('/opportunities')
-                  ? 'text-royal-800 bg-royal-50 font-bold'
-                  : 'text-slate-700 hover:text-navy-900 hover:bg-slate-50'
-              }`}
+              onClick={closeMobileMenu}
+              className={mobileLink('/opportunities')}
             >
-              Opportunities
-            </Link>
+              Jobs
+            </LocaleLink>
 
-            {/* Contact Us */}
-            <Link
+
+            <LocaleLink
               href="/contact"
-              className={`px-2 py-2 whitespace-nowrap rounded-md text-xs font-semibold transition-colors ${
-                isActive('/contact')
-                  ? 'text-royal-800 bg-royal-50 font-bold'
-                  : 'text-slate-700 hover:text-navy-900 hover:bg-slate-50'
-              }`}
+              onClick={closeMobileMenu}
+              className={mobileLink('/contact')}
             >
-              Contact Us
-            </Link>
-          </div>
+              {t('contact')}
+            </LocaleLink>
 
-          {/* User Authentication */}
-          <div className="hidden xl:flex items-center gap-2 shrink-0">
+            <LocaleLink
+              href="/application-status"
+              onClick={closeMobileMenu}
+              className={mobileLink('/application-status')}
+            >
+              {t('applicationStatus')}
+            </LocaleLink>
+
+          </nav>
+
+
+          {/* Mobile authentication */}
+
+          <div className="mt-4 pt-4 border-t border-slate-200">
+
             {user ? (
-              <div className="relative">
+
+              <div className="space-y-2">
+
+                <div className="p-3 bg-slate-100 rounded-xl">
+
+                  <p className="text-sm font-bold text-navy-900">
+                    {user.name}
+                  </p>
+
+                  <p className="text-xs text-slate-500">
+                    {user.role}
+                    {user.companyName ? ` • ${user.companyName}` : ''}
+                  </p>
+
+                </div>
+
+                {user.role === 'ADMIN' ? (
+
+                  <Link
+                    href="/admin"
+                    onClick={closeMobileMenu}
+                    className="block px-3 py-2 text-sm font-bold text-royal-700"
+                  >
+                    <ShieldCheck className="w-4 h-4 inline mr-2" />
+                    Admin Dashboard
+                  </Link>
+
+                ) : (
+
+                  <>
+                    <Link
+                      href="/member"
+                      onClick={closeMobileMenu}
+                      className="block px-3 py-2 text-sm font-bold text-royal-700"
+                    >
+                      <Building2 className="w-4 h-4 inline mr-2" />
+                      Member Dashboard
+                    </Link>
+
+                    <Link
+                      href="/member/networking"
+                      onClick={closeMobileMenu}
+                      className="block px-3 py-2 text-sm text-slate-700"
+                    >
+                      <Users className="w-4 h-4 inline mr-2" />
+                      Member Networking (B2B)
+                    </Link>
+
+                    <Link
+                      href="/member/grievances"
+                      onClick={closeMobileMenu}
+                      className="block px-3 py-2 text-sm text-slate-700"
+                    >
+                      <HelpCircle className="w-4 h-4 inline mr-2" />
+                      Industrial Grievances
+                    </Link>
+                  </>
+
+                )}
+
                 <button
-                  onClick={() => setUserDropdownOpen(!userDropdownOpen)}
-                  className="flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 transition-colors text-left whitespace-nowrap"
+                  onClick={handleLogout}
+                  className="flex items-center gap-2 w-full px-3 py-2.5 text-sm font-bold text-red-600 hover:bg-red-50 rounded-lg"
                 >
-                  <div className="w-8 h-8 rounded-full bg-navy-900 text-lime font-bold text-xs flex items-center justify-center">
-                    {user.name.charAt(0)}
-                  </div>
-
-                  <div>
-                    <p className="text-xs font-bold text-navy-900 leading-tight truncate max-w-[140px]">
-                      {user.companyName || user.name}
-                    </p>
-
-                    <p className="text-[10px] font-semibold text-royal-700 uppercase tracking-wider">
-                      {user.role} {user.membershipNo ? `• ${user.membershipNo}` : ''}
-                    </p>
-                  </div>
-
-                  <ChevronDown className="w-3.5 h-3.5 text-slate-500 ml-1" />
+                  <LogOut className="w-4 h-4" />
+                  Sign Out
                 </button>
 
-                {userDropdownOpen && (
-                  <div className="absolute right-0 mt-2 w-64 bg-white rounded-lg shadow-xl border border-slate-200 py-2 z-50">
-                    <div className="px-4 py-2 border-b border-slate-100">
-                      <p className="text-xs font-medium text-slate-500">
-                        Signed in as
-                      </p>
-                      <p className="text-sm font-bold text-navy-900 truncate">
-                        {user.name}
-                      </p>
-                      <p className="text-xs text-slate-500 truncate">
-                        {user.email}
-                      </p>
-                    </div>
-
-                    {user.role === 'ADMIN' ? (
-                      <Link
-                        href="/admin"
-                        onClick={() => setUserDropdownOpen(false)}
-                        className="flex items-center gap-2 px-4 py-2.5 text-sm text-navy-900 hover:bg-royal-50 hover:text-royal-800 font-medium"
-                      >
-                        <ShieldCheck className="w-4 h-4 text-royal-700" />
-                        Admin Dashboard
-                      </Link>
-                    ) : (
-                      <>
-                        <Link
-                          href="/member"
-                          onClick={() => setUserDropdownOpen(false)}
-                          className="flex items-center gap-2 px-4 py-2.5 text-sm text-navy-900 hover:bg-royal-50 hover:text-royal-800 font-medium"
-                        >
-                          <Building2 className="w-4 h-4 text-royal-700" />
-                          Member Dashboard
-                        </Link>
-
-                        <Link
-                          href="/member/networking"
-                          onClick={() => setUserDropdownOpen(false)}
-                          className="flex items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-royal-50 hover:text-royal-800"
-                        >
-                          <Users className="w-4 h-4 text-royal-700" />
-                          Member Networking (B2B)
-                        </Link>
-
-                        <Link
-                          href="/member/grievances"
-                          onClick={() => setUserDropdownOpen(false)}
-                          className="flex items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-royal-50 hover:text-royal-800"
-                        >
-                          <HelpCircle className="w-4 h-4 text-royal-700" />
-                          Industrial Grievances
-                        </Link>
-                      </>
-                    )}
-
-                    <div className="border-t border-slate-100 mt-2 pt-1">
-                      <button
-                        onClick={handleLogout}
-                        className="flex items-center gap-2 w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50"
-                      >
-                        <LogOut className="w-4 h-4" />
-                        Sign Out
-                      </button>
-                    </div>
-                  </div>
-                )}
               </div>
+
             ) : (
-              <div className="flex items-center gap-2">
+
+              <div className="space-y-2">
+
                 <Link
                   href="/auth"
-                  className="inline-flex items-center gap-2 px-3 py-2.5 whitespace-nowrap rounded-lg text-xs font-semibold bg-navy-900 text-white hover:bg-royal-900 transition-colors shadow-sm"
+                  onClick={closeMobileMenu}
+                  className="block w-full py-2.5 text-center text-sm font-bold rounded-lg border border-slate-300 text-navy-900 hover:bg-slate-50"
                 >
-                  <User className="w-4 h-4 text-lime" />
-                  Login / Sign Up
+                  {t('login')}
                 </Link>
 
-                <Link
+                <LocaleLink
                   href="/join"
-                  className="inline-flex items-center gap-1 px-2.5 py-2.5 whitespace-nowrap rounded-lg text-xs font-semibold bg-lime text-navy-900 hover:bg-lime-light transition-colors shadow-sm"
+                  onClick={closeMobileMenu}
+                  className="block w-full py-2.5 text-center text-sm font-bold rounded-lg bg-lime hover:bg-lime-light text-navy-900"
                 >
-                  Apply Membership
-                </Link>
+                  {t('apply')}
+                </LocaleLink>
+
               </div>
+
             )}
+
           </div>
 
-          {/* Mobile Menu Button */}
-          <div className="flex xl:hidden items-center gap-2">
-            <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 rounded-md text-slate-700 hover:text-navy-900 hover:bg-slate-100"
-              aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
-              aria-expanded={mobileMenuOpen}
-            >
-              {mobileMenuOpen ? (
-                <X className="w-6 h-6" />
-              ) : (
-                <Menu className="w-6 h-6" />
-              )}
-            </button>
-          </div>
         </div>
 
-        {/* Mobile Menu Dropdown */}
-        {mobileMenuOpen && (
-          <div className="xl:hidden border-t border-slate-200 py-4 space-y-2">
-            <Link
-              href="/"
-              onClick={closeMobileMenu}
-              className="block px-3 py-2 rounded-md text-base font-semibold text-slate-800 hover:bg-slate-50"
-            >
-              Home
-            </Link>
+      )}
 
-            <Link
-              href="/about"
-              onClick={closeMobileMenu}
-              className="block px-3 py-2 rounded-md text-base font-semibold text-slate-800 hover:bg-slate-50"
-            >
-              About Us
-            </Link>
-
-            <Link
-              href="/industries"
-              onClick={closeMobileMenu}
-              className="block px-3 py-2 rounded-md text-base font-semibold text-slate-800 hover:bg-slate-50"
-            >
-              Industries
-            </Link>
-
-            <Link
-              href="/members"
-              onClick={closeMobileMenu}
-              className="block px-3 py-2 rounded-md text-base font-semibold text-slate-800 hover:bg-slate-50"
-            >
-              Members Directory
-            </Link>
-
-            <Link
-              href="/events"
-              onClick={closeMobileMenu}
-              className="block px-3 py-2 rounded-md text-base font-semibold text-slate-800 hover:bg-slate-50"
-            >
-              Events & Calendar
-            </Link>
-
-            <Link
-              href="/programs"
-              onClick={closeMobileMenu}
-              className="block px-3 py-2 rounded-md text-base font-semibold text-slate-800 hover:bg-slate-50"
-            >
-              Programs & Training
-            </Link>
-
-            <Link
-              href="/resources"
-              onClick={closeMobileMenu}
-              className="block px-3 py-2 rounded-md text-base font-semibold text-slate-800 hover:bg-slate-50"
-            >
-              Resources & Downloads
-            </Link>
-
-            <Link
-              href="/opportunities"
-              onClick={closeMobileMenu}
-              className="block px-3 py-2 rounded-md text-base font-semibold text-slate-800 hover:bg-slate-50"
-            >
-              Opportunities (Jobs)
-            </Link>
-
-            <Link
-              href="/contact"
-              onClick={closeMobileMenu}
-              className="block px-3 py-2 rounded-md text-base font-semibold text-slate-800 hover:bg-slate-50"
-            >
-              Contact Us
-            </Link>
-
-            <div className="pt-3 border-t border-slate-200">
-              {user ? (
-                <div className="space-y-2 px-3">
-                  <div className="p-2 bg-slate-100 rounded-md">
-                    <p className="text-sm font-bold text-navy-900">
-                      {user.name}
-                    </p>
-                    <p className="text-xs text-slate-500">{user.role}</p>
-                  </div>
-
-                  {user.role === 'ADMIN' ? (
-                    <Link
-                      href="/admin"
-                      onClick={closeMobileMenu}
-                      className="block py-2 text-sm font-semibold text-royal-700"
-                    >
-                      Admin Dashboard
-                    </Link>
-                  ) : (
-                    <>
-                      <Link
-                        href="/member"
-                        onClick={closeMobileMenu}
-                        className="block py-2 text-sm font-semibold text-royal-700"
-                      >
-                        Member Dashboard
-                      </Link>
-
-                      <Link
-                        href="/member/networking"
-                        onClick={closeMobileMenu}
-                        className="block py-2 text-sm font-semibold text-slate-700"
-                      >
-                        Member Networking
-                      </Link>
-
-                      <Link
-                        href="/member/grievances"
-                        onClick={closeMobileMenu}
-                        className="block py-2 text-sm font-semibold text-slate-700"
-                      >
-                        Industrial Grievances
-                      </Link>
-                    </>
-                  )}
-
-                  <button
-                    onClick={() => {
-                      handleLogout();
-                      closeMobileMenu();
-                    }}
-                    className="block w-full text-left py-2 text-sm font-semibold text-red-600"
-                  >
-                    Sign Out
-                  </button>
-                </div>
-              ) : (
-                <div className="px-3 space-y-2">
-                  <Link
-                    href="/auth"
-                    onClick={closeMobileMenu}
-                    className="block w-full py-2.5 text-center text-sm font-semibold rounded-lg bg-navy-900 text-white"
-                  >
-                    Login / Sign Up
-                  </Link>
-
-                  <Link
-                    href="/join"
-                    onClick={closeMobileMenu}
-                    className="block w-full py-2.5 text-center text-sm font-semibold rounded-lg bg-lime text-navy-900"
-                  >
-                    Apply for Membership
-                  </Link>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-      </nav>
     </header>
   );
 }

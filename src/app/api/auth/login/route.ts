@@ -79,16 +79,6 @@ export async function POST(req: Request) {
       );
     }
 
-    // Applicants do not receive member portal access.
-    if (user.role === 'APPLICANT') {
-      return NextResponse.json(
-        {
-          error: 'Your membership application is not yet activated. Please contact the HIA Secretariat.',
-        },
-        { status: 403 }
-      );
-    }
-
     // Members must have an active company membership.
     if (
       user.role === 'MEMBER' &&

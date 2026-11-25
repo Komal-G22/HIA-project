@@ -15,6 +15,7 @@ import {
   ArrowLeft,
   LogOut,
 } from 'lucide-react';
+import LanguageSwitcher from '@/frontend/components/layout/LanguageSwitcher';
 
 export interface MemberSidebarProps {
   user: any;
@@ -89,6 +90,9 @@ export const MemberSidebar: React.FC<MemberSidebarProps> = ({
 
       {/* Bottom Actions */}
       <div className="pt-4 border-t border-navy-800 space-y-2">
+        <div className="hidden md:block px-1 py-1">
+          <LanguageSwitcher selectClassName="w-full text-xs py-1" />
+        </div>
         <Link
           href="/"
           className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-slate-400 hover:text-white hover:bg-navy-800 transition-colors"

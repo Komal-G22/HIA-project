@@ -1,6 +1,7 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import prisma from '@/backend/db';
 import { getCurrentUser } from '@/backend/auth';
+import { pretranslateContent } from '@/backend/services/translationService';
 
 export async function GET(req: Request) {
   try {
@@ -64,6 +65,23 @@ export async function POST(req: Request) {
         fileSize: fileSize || '1.5 MB',
         isMemberOnly: Boolean(isMemberOnly),
       },
+    });
+
+    // Schedule durable background translation caching via Next.js 15 after()
+    after(async () => {
+      try {
+        await pretranslateContent({
+          entityType: 'resource',
+          entityId: resource.id,
+          fields: {
+            title: resource.title,
+            description: resource.description || '',
+            category: resource.category,
+          },
+        });
+      } catch (err) {
+        console.warn('[HIA Pretranslate] Resource translation warning:', err);
+      }
     });
 
     return NextResponse.json({ success: true, resource });

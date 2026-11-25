@@ -825,43 +825,16 @@ async function main() {
   await prisma.siteContent.create({
     data: {
       key: 'office_bearers_2026_2028',
-      value: JSON.stringify([
-        {
-          name: 'Shri R. Chandrashekar',
-          designation: 'President',
-          company: 'Pragati Precision Gears Pvt. Ltd.',
-          image: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300&auto=format&fit=crop&q=80',
-          message: 'Fostering industrial synergy, sustainable manufacturing, and world-class infrastructure for Harohalli.',
-        },
-        {
-          name: 'Shri Vinod H. Gowda',
-          designation: 'Vice President',
-          company: 'Kaveri Hydraulics & Engineering',
-          image: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=300&auto=format&fit=crop&q=80',
-          message: 'Dedicated to bridging government dialogue and addressing MSME challenges proactively.',
-        },
-        {
-          name: 'Smt. Anitha Sundaram',
-          designation: 'General Secretary',
-          company: 'Sundaram Advanced Polymers Ltd.',
-          image: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=300&auto=format&fit=crop&q=80',
-          message: 'Driving digital initiatives, member engagement, and continuous skilling programs.',
-        },
-        {
-          name: 'Shri Manjunath V. Rao',
-          designation: 'Treasurer',
-          company: 'Rao Industrial Tooling Works',
-          image: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=300&auto=format&fit=crop&q=80',
-          message: 'Ensuring transparent financial governance and prudent resource allocation for association services.',
-        },
-        {
-          name: 'Shri K. S. Balasubramanian',
-          designation: 'Joint Secretary',
-          company: 'Southern Fasteners & Hardware',
-          image: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=300&auto=format&fit=crop&q=80',
-          message: 'Coordinating emergency response, security liaison, and statutory compliance assistance.',
-        },
-      ]),
+      value: JSON.stringify({
+        teamName: 'Team Sankalana',
+        tenure: '2026–2028',
+        officeBearers: [
+          { name: 'Mr. Ramesh Reddy', designation: 'President', image: '' },
+          { name: 'Mr. B.R. Guru', designation: 'Vice President', image: '' },
+          { name: 'B.S. Ramesh', designation: 'General Secretary', image: '' },
+          { name: 'E R Manjunath Gupta', designation: 'Treasurer', image: '' },
+        ],
+      }),
     },
   });
 
