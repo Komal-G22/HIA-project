@@ -4,6 +4,34 @@ import bcrypt from 'bcryptjs';
 import prisma from '@/backend/db';
 import { signToken, SESSION_COOKIE, SESSION_DURATION } from '@/backend/auth';
 
+function getSafeDatabaseTarget() {
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) {
+    return { host: 'unavailable', database: 'unavailable' };
+  }
+
+  try {
+    const url = new URL(connectionString);
+    return {
+      host: url.hostname,
+      database: url.pathname.replace(/^\/+/, '') || 'unknown',
+    };
+  } catch {
+    return { host: 'invalid', database: 'unknown' };
+  }
+}
+
+function logPreviewLoginDiagnostic(userFound: boolean) {
+  if (process.env.NODE_ENV === 'production' && process.env.VERCEL_ENV !== 'preview') {
+    return;
+  }
+
+  console.info('[LOGIN DIAGNOSTIC]', {
+    ...getSafeDatabaseTarget(),
+    userFound,
+  });
+}
+
 export async function POST(req: Request) {
   try {
     const body = await req.json();
@@ -51,7 +79,7 @@ export async function POST(req: Request) {
         },
       },
     });
-    console.log('[LOGIN DEBUG] User found:', !!user);
+    logPreviewLoginDiagnostic(!!user);
 
     if (!user) {
       return NextResponse.json(
@@ -64,8 +92,6 @@ export async function POST(req: Request) {
       password,
       user.passwordHash
     );
-    console.log('[LOGIN DEBUG] Password matched:', isMatch);
-
     if (!isMatch) {
       return NextResponse.json(
         { error: 'Invalid credentials.' },
@@ -122,7 +148,9 @@ export async function POST(req: Request) {
 
     return response;
   } catch (error) {
-    console.error('Login error:', error);
+    console.error('[LOGIN ERROR]', {
+      name: error instanceof Error ? error.name : 'UnknownError',
+    });
 
     return NextResponse.json(
       { error: 'Unable to process login. Please try again later.' },
