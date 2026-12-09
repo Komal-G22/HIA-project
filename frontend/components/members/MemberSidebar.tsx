@@ -46,11 +46,11 @@ export const MemberSidebar: React.FC<MemberSidebarProps> = ({
 
   return (
     <aside
-      className={`fixed md:sticky top-0 left-0 z-40 h-screen w-64 bg-navy-900 text-white flex flex-col justify-between p-4 shadow-xl transition-transform duration-200 ${
+      className={`fixed md:sticky top-0 left-0 z-40 h-screen w-64 bg-navy-900 text-white flex flex-col p-4 shadow-xl overflow-hidden transition-transform duration-200 ${
         isOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
       }`}
     >
-      <div>
+      <div className="flex-1 min-h-0 overflow-y-auto pr-1">
         {/* Company Identification Banner */}
         <div className="p-3 bg-navy-800 rounded-xl border border-navy-700 mb-6">
           <div className="flex items-center gap-3 mb-2">
@@ -71,7 +71,7 @@ export const MemberSidebar: React.FC<MemberSidebarProps> = ({
         </div>
 
         {/* Navigation Links */}
-        <nav className="space-y-1 text-xs">
+        <nav className="space-y-1 text-xs pb-4">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = pathname === item.href;
@@ -95,7 +95,7 @@ export const MemberSidebar: React.FC<MemberSidebarProps> = ({
       </div>
 
       {/* Bottom Actions */}
-      <div className="pt-4 border-t border-navy-800 space-y-2">
+      <div className="shrink-0 pt-4 border-t border-navy-800 space-y-2 bg-navy-900">
         <div className="hidden md:block px-1 py-1">
           <LanguageSwitcher selectClassName="w-full text-xs py-1" />
         </div>

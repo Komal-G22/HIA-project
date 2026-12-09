@@ -14,7 +14,8 @@ import {
   Globe,
   Trash2,
 } from 'lucide-react';
-import StructuredContentEditor from '@/frontend/components/admin/StructuredContentEditor';
+import StructuredContentEditor, { MediaLibraryProvider } from '@/frontend/components/admin/StructuredContentEditor';
+import { ABOUT_PPT_DRAFT } from '@/lib/cms/aboutPptDraft';
 import {
   ABOUT_PAGE_DEFAULTS,
   CONTACT_PAGE_DEFAULTS,
@@ -539,12 +540,36 @@ export default function AdminContentPage() {
               {cmsPublished ? 'Currently published' : 'Not published'}
             </span>
           </div>
+          {cmsKey === 'about_cms' && (
+            <div className="lg:col-span-2 flex flex-col gap-2 rounded-xl border border-royal-100 bg-royal-50 p-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-[11px] text-slate-700">
+                Content prepared from the HIA presentation is available for the description, images and history.
+                Loading it only changes this editor; nothing is saved until you choose Save Draft or Publish.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!window.confirm('Replace the description, images, introduction and history in this editor with the presentation content?')) return;
+                  const current = cmsStructuredValue && typeof cmsStructuredValue === 'object' ? cmsStructuredValue : {};
+                  setCmsValue(JSON.stringify({ ...ABOUT_PAGE_DEFAULTS, ...(current as object), ...ABOUT_PPT_DRAFT }, null, 2));
+                }}
+                className="shrink-0 rounded-lg bg-royal-700 px-3 py-2 text-[11px] font-bold text-white"
+              >
+                Load presentation content
+              </button>
+            </div>
+          )}
           <div className="lg:col-span-2">
-            <StructuredContentEditor
-              label="Page Content"
-              value={cmsStructuredValue}
-              onChange={(value) => setCmsValue(JSON.stringify(value, null, 2))}
-            />
+            <MediaLibraryProvider
+              assets={mediaAssets}
+              onUploaded={(asset) => setMediaAssets((current) => [asset, ...current])}
+            >
+              <StructuredContentEditor
+                label="Page Content"
+                value={cmsStructuredValue}
+                onChange={(value) => setCmsValue(JSON.stringify(value, null, 2))}
+              />
+            </MediaLibraryProvider>
           </div>
           <div className="lg:col-span-2 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-4">
             <button

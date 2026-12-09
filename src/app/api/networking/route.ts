@@ -97,6 +97,24 @@ export async function POST(req: Request) {
       );
     }
 
+    if (recipientCompanyId === senderCompanyId) {
+      return NextResponse.json(
+        { error: 'Cannot send a B2B inquiry to your own company.' },
+        { status: 400 }
+      );
+    }
+
+    const recipientCompany = await prisma.company.findFirst({
+      where: { id: recipientCompanyId, status: 'ACTIVE' },
+      select: { id: true },
+    });
+    if (!recipientCompany) {
+      return NextResponse.json(
+        { error: 'Recipient member company was not found.' },
+        { status: 404 }
+      );
+    }
+
     const inquiry = await prisma.networkingInquiry.create({
       data: {
         senderCompanyId: senderCompanyId!,
@@ -112,15 +130,21 @@ export async function POST(req: Request) {
       },
     });
 
-    // Notify recipient member
-    await prisma.notification.create({
-      data: {
-        recipientRole: 'MEMBER',
-        title: `New B2B Inquiry from ${inquiry.senderCompany.name}`,
-        message: `Subject: ${subject}`,
-        link: '/member/networking?tab=inbox',
-      },
+    // Notify only users belonging to the recipient company
+    const recipientUsers = await prisma.user.findMany({
+      where: { companyId: recipientCompanyId },
+      select: { id: true },
     });
+    if (recipientUsers.length > 0) {
+      await prisma.notification.createMany({
+        data: recipientUsers.map((recipient) => ({
+          userId: recipient.id,
+          title: `New B2B Inquiry from ${inquiry.senderCompany.name}`,
+          message: `Subject: ${subject}`,
+          link: '/member/networking?tab=inbox',
+        })),
+      });
+    }
 
     return NextResponse.json({
       success: true,

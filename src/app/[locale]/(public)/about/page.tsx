@@ -150,6 +150,32 @@ export default function AboutPage() {
               {aboutCms.introduction}
             </p>
           </div>
+          {Array.isArray(aboutCms.descriptionImages) &&
+            aboutCms.descriptionImages.some((image: any) => typeof image?.url === 'string' && image.url.trim()) && (
+              <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {aboutCms.descriptionImages
+                  .filter((image: any) => typeof image?.url === 'string' && image.url.trim())
+                  .map((image: any, index: number) => (
+                    <figure
+                      key={`${image.url}-${index}`}
+                      className="overflow-hidden rounded-2xl border border-navy-700 bg-navy-800 shadow-lg"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={image.url}
+                        alt={image.alt || image.caption || ''}
+                        loading="lazy"
+                        className="aspect-[16/9] w-full object-cover"
+                      />
+                      {image.caption && (
+                        <figcaption className="px-4 py-3 text-xs font-semibold text-slate-300">
+                          {image.caption}
+                        </figcaption>
+                      )}
+                    </figure>
+                  ))}
+              </div>
+            )}
         </div>
       </section>
 

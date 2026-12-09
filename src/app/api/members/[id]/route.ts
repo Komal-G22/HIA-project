@@ -39,6 +39,19 @@ export async function GET(
       return NextResponse.json({ error: 'Company not found' }, { status: 404 });
     }
 
+    if (!company.isPublic || company.status !== 'ACTIVE') {
+      const currentUser = await getCurrentUser();
+      const canViewPrivateCompany =
+        currentUser &&
+        (currentUser.role === 'ADMIN' ||
+          (currentUser.role === 'MEMBER' &&
+            Boolean(currentUser.companyId) &&
+            currentUser.companyId === company.id));
+      if (!canViewPrivateCompany) {
+        return NextResponse.json({ error: 'Company not found' }, { status: 404 });
+      }
+    }
+
     return NextResponse.json({
       company: {
         id: company.id,
@@ -74,11 +87,17 @@ export async function PATCH(
     }
 
     const { id } = await params;
-    const isOwner = user.companyId === id;
+    const isOwner =
+      user.role === 'MEMBER' &&
+      Boolean(user.companyId) &&
+      user.companyId === id;
     const isAdmin = user.role === 'ADMIN';
 
     if (!isOwner && !isAdmin) {
-      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      return NextResponse.json(
+        { error: 'Forbidden: you can only edit your own company profile.' },
+        { status: 403 }
+      );
     }
 
     const body: unknown = await req.json().catch(() => null);
@@ -158,11 +177,12 @@ export async function PATCH(
         updateData.validUntil = validUntil;
       }
     } else if (
+      body.membershipNo !== undefined ||
       body.isPublic !== undefined ||
       body.status !== undefined ||
       body.validUntil !== undefined
     ) {
-      return NextResponse.json({ error: 'Only administrators can change membership status.' }, { status: 403 });
+      return NextResponse.json({ error: 'Only administrators can change membership number or status.' }, { status: 403 });
     }
 
     if (Object.keys(updateData).length === 0) {
