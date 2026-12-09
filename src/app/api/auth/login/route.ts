@@ -1,7 +1,7 @@
 
 import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
-import prisma from '@/backend/db';
+import prisma, { isMissingColumnError } from '@/backend/db';
 import { signToken, SESSION_COOKIE, SESSION_DURATION } from '@/backend/auth';
 import { authRateLimit } from '@/backend/services/authRateLimit';
 import { isRecord, normalizeEmail } from '@/lib/shared/validation';
@@ -63,29 +63,85 @@ export async function POST(req: Request) {
       );
     }
 
-    const user = await prisma.user.findUnique({
-      where: { email },
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        passwordHash: true,
-        role: true,
-        phone: true,
-        profileImageUrl: true,
-        emailVerified: true,
-        passwordSetupComplete: true,
-        companyId: true,
-        company: {
-          select: {
-            id: true,
-            name: true,
-            membershipNo: true,
-            status: true,
+    let user: {
+      id: string;
+      email: string;
+      name: string;
+      passwordHash: string;
+      role: string;
+      phone: string | null;
+      profileImageUrl: string | null;
+      emailVerified: boolean;
+      passwordSetupComplete: boolean;
+      companyId: string | null;
+      company: {
+        id: string;
+        name: string;
+        membershipNo: string | null;
+        status: string;
+      } | null;
+    } | null = null;
+
+    try {
+      user = await prisma.user.findUnique({
+        where: { email },
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          passwordHash: true,
+          role: true,
+          phone: true,
+          profileImageUrl: true,
+          emailVerified: true,
+          passwordSetupComplete: true,
+          companyId: true,
+          company: {
+            select: {
+              id: true,
+              name: true,
+              membershipNo: true,
+              status: true,
+            },
           },
         },
-      },
-    });
+      });
+    } catch (lookupError: unknown) {
+      if (!isMissingColumnError(lookupError)) {
+        throw lookupError;
+      }
+      console.warn(
+        '[LOGIN] Pending User columns missing in database (P2022); using base User schema fallback until migrations are applied.'
+      );
+      const baseUser = await prisma.user.findUnique({
+        where: { email },
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          passwordHash: true,
+          role: true,
+          phone: true,
+          companyId: true,
+          company: {
+            select: {
+              id: true,
+              name: true,
+              membershipNo: true,
+              status: true,
+            },
+          },
+        },
+      });
+      if (baseUser) {
+        user = {
+          ...baseUser,
+          profileImageUrl: null,
+          emailVerified: true,
+          passwordSetupComplete: true,
+        };
+      }
+    }
     logPreviewLoginDiagnostic(!!user);
 
     if (!user) {

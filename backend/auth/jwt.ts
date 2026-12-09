@@ -3,7 +3,7 @@ import 'server-only';
 
 import jwt, { JwtPayload } from 'jsonwebtoken';
 import { cookies } from 'next/headers';
-import prisma from '../db/client';
+import prisma, { isMissingColumnError } from '../db/client';
 import { SessionUser } from '../../types/models';
 
 const SESSION_COOKIE = 'hia_session';
@@ -70,28 +70,79 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
 
     if (!payload?.id) return null;
 
-    const user = await prisma.user.findUnique({
-      where: { id: payload.id },
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        role: true,
-        phone: true,
-        profileImageUrl: true,
-        emailVerified: true,
-        passwordSetupComplete: true,
-        companyId: true,
-        company: {
-          select: {
-            id: true,
-            name: true,
-            membershipNo: true,
-            status: true,
+    let user: {
+      id: string;
+      email: string;
+      name: string;
+      role: string;
+      phone: string | null;
+      profileImageUrl: string | null;
+      emailVerified: boolean;
+      passwordSetupComplete: boolean;
+      companyId: string | null;
+      company: {
+        id: string;
+        name: string;
+        membershipNo: string | null;
+        status: string;
+      } | null;
+    } | null = null;
+
+    try {
+      user = await prisma.user.findUnique({
+        where: { id: payload.id },
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          role: true,
+          phone: true,
+          profileImageUrl: true,
+          emailVerified: true,
+          passwordSetupComplete: true,
+          companyId: true,
+          company: {
+            select: {
+              id: true,
+              name: true,
+              membershipNo: true,
+              status: true,
+            },
           },
         },
-      },
-    });
+      });
+    } catch (lookupError: unknown) {
+      if (!isMissingColumnError(lookupError)) {
+        throw lookupError;
+      }
+      const baseUser = await prisma.user.findUnique({
+        where: { id: payload.id },
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          role: true,
+          phone: true,
+          companyId: true,
+          company: {
+            select: {
+              id: true,
+              name: true,
+              membershipNo: true,
+              status: true,
+            },
+          },
+        },
+      });
+      if (baseUser) {
+        user = {
+          ...baseUser,
+          profileImageUrl: null,
+          emailVerified: true,
+          passwordSetupComplete: true,
+        };
+      }
+    }
 
     if (!user) return null;
 

@@ -1,6 +1,6 @@
 import { get, head } from '@vercel/blob';
 import { NextResponse } from 'next/server';
-import prisma from '@/backend/db';
+import prisma, { isMissingColumnError } from '@/backend/db';
 import { getCurrentUser } from '@/backend/auth';
 import {
   getPrivateBlobToken,
@@ -125,15 +125,50 @@ export async function GET(req: Request) {
 
     const { searchParams } = new URL(req.url);
     const status = searchParams.get('status');
-    const applications = await prisma.membershipApplication.findMany({
-      where: status && status !== 'ALL' ? { status } : undefined,
-      include: {
-        documents: {
-          select: { id: true, docType: true, fileName: true, fileSize: true, uploadedAt: true },
+    let applications;
+    try {
+      applications = await prisma.membershipApplication.findMany({
+        where: status && status !== 'ALL' ? { status } : undefined,
+        include: {
+          documents: {
+            select: { id: true, docType: true, fileName: true, fileSize: true, uploadedAt: true },
+          },
         },
-      },
-      orderBy: { createdAt: 'desc' },
-    });
+        orderBy: { createdAt: 'desc' },
+      });
+    } catch (lookupError: unknown) {
+      if (!isMissingColumnError(lookupError)) {
+        throw lookupError;
+      }
+      applications = await prisma.membershipApplication.findMany({
+        where: status && status !== 'ALL' ? { status } : undefined,
+        select: {
+          id: true,
+          referenceNo: true,
+          companyName: true,
+          companyAddress: true,
+          industryType: true,
+          registrationDetails: true,
+          representativeName: true,
+          representativeDesignation: true,
+          email: true,
+          phone: true,
+          businessDescription: true,
+          status: true,
+          adminRemarks: true,
+          paymentLink: true,
+          paymentStatus: true,
+          membershipFee: true,
+          companyId: true,
+          createdAt: true,
+          updatedAt: true,
+          documents: {
+            select: { id: true, docType: true, fileName: true, fileSize: true, uploadedAt: true },
+          },
+        },
+        orderBy: { createdAt: 'desc' },
+      });
+    }
     return NextResponse.json({ applications });
   } catch (error) {
     console.error('[APPLICATIONS] Failed to fetch applications:', error);

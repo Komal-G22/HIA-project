@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { del, put } from '@vercel/blob';
-import prisma from '@/backend/db';
+import prisma, { isMissingColumnError } from '@/backend/db';
 import { getCurrentUser } from '@/backend/auth';
 import { isRecord, normalizeIndianMobile, normalizeRequiredText } from '@/lib/shared/validation';
 
@@ -38,30 +38,62 @@ export async function GET() {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const user = await prisma.user.findUnique({
-    where: { id: session.id },
-    select: {
-      id: true,
-      email: true,
-      name: true,
-      role: true,
-      phone: true,
-      profileImageUrl: true,
-      profileImageAssetId: true,
-      companyId: true,
-      company: {
-        select: {
-          id: true,
-          name: true,
-          membershipNo: true,
-          sector: true,
-          status: true,
-          address: true,
-          validUntil: true,
+  let user;
+  try {
+    user = await prisma.user.findUnique({
+      where: { id: session.id },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        role: true,
+        phone: true,
+        profileImageUrl: true,
+        profileImageAssetId: true,
+        companyId: true,
+        company: {
+          select: {
+            id: true,
+            name: true,
+            membershipNo: true,
+            sector: true,
+            status: true,
+            address: true,
+            validUntil: true,
+          },
         },
       },
-    },
-  });
+    });
+  } catch (lookupError: unknown) {
+    if (!isMissingColumnError(lookupError)) {
+      throw lookupError;
+    }
+    const baseUser = await prisma.user.findUnique({
+      where: { id: session.id },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        role: true,
+        phone: true,
+        companyId: true,
+        company: {
+          select: {
+            id: true,
+            name: true,
+            membershipNo: true,
+            sector: true,
+            status: true,
+            address: true,
+            validUntil: true,
+          },
+        },
+      },
+    });
+    user = baseUser
+      ? { ...baseUser, profileImageUrl: null, profileImageAssetId: null }
+      : null;
+  }
 
   if (!user) {
     return NextResponse.json({ error: 'Profile not found' }, { status: 404 });
