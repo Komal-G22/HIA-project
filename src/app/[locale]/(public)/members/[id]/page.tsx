@@ -159,19 +159,20 @@ export default function CompanyProfilePage() {
                     'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?w=200&auto=format&fit=crop&q=80'
                   }
                   alt={company.name}
+                  data-no-translate="true"
                   className="w-full h-full object-cover"
                 />
               </div>
               <div>
                 <div className="flex items-center gap-2.5 mb-1.5">
-                  <span className="font-mono text-xs font-bold px-2.5 py-0.5 rounded bg-royal-50 text-royal-800 border border-royal-200">
+                  <span className="font-mono text-xs font-bold px-2.5 py-0.5 rounded bg-royal-50 text-royal-800 border border-royal-200" data-no-translate="true">
                     {company.membershipNo || 'HIA Member'}
                   </span>
                   <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
                     <ShieldCheck className="w-3 h-3 text-emerald-600" /> Verified Member
                   </span>
                 </div>
-                <h1 className="text-2xl sm:text-3xl font-black text-navy-900 leading-tight">
+                <h1 className="text-2xl sm:text-3xl font-black text-navy-900 leading-tight" data-no-translate="true">
                   {company.name}
                 </h1>
                 <p className="text-sm font-semibold text-royal-700 mt-1">{company.sector}</p>
@@ -257,7 +258,7 @@ export default function CompanyProfilePage() {
                   <MapPin className="w-4 h-4 text-royal-700 shrink-0 mt-0.5" />
                   <div>
                     <strong className="block text-navy-900 font-semibold mb-0.5">Factory Location:</strong>
-                    <span>{company.address}</span>
+                    <span data-no-translate="true">{company.address}</span>
                   </div>
                 </li>
 

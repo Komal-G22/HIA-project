@@ -4,6 +4,10 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import {
+  FieldValidationMessage,
+  useFieldValidation,
+} from '@/components/forms/validation';
+import {
   Calendar as CalendarIcon,
   Clock,
   MapPin,
@@ -43,6 +47,7 @@ interface EventDetail {
 }
 
 export default function EventDetailPage() {
+  const { errors: fieldErrors, validFields, validate, validateAll, getText } = useFieldValidation();
   const params = useParams();
   const router = useRouter();
   const id = params?.id as string;
@@ -113,6 +118,23 @@ export default function EventDetailPage() {
     e.preventDefault();
     setRegistering(true);
     setRegistrationError('');
+    const fields = {
+      p1Name: { value: p1Name, rule: 'name' as const },
+      p1Email: { value: p1Email, rule: 'email' as const },
+      p1Phone: { value: p1Phone, rule: 'mobile' as const },
+      ...(numParticipants === 2
+        ? {
+            p2Name: { value: p2Name, rule: 'name' as const },
+            p2Email: { value: p2Email, rule: 'email' as const },
+            p2Phone: { value: p2Phone, rule: 'mobile' as const },
+          }
+        : {}),
+    };
+    if (!validateAll(fields)) {
+      setRegistrationError(getText('correctFields'));
+      setRegistering(false);
+      return;
+    }
 
     const participantsPayload = [
       {
@@ -125,7 +147,7 @@ export default function EventDetailPage() {
 
     if (numParticipants === 2 && event && event.maxParticipantsPerCompany >= 2) {
       if (!p2Name || !p2Email || !p2Phone) {
-        setRegistrationError('Please provide all details for Participant 2.');
+        setRegistrationError(getText('requiredField'));
         setRegistering(false);
         return;
       }
@@ -611,11 +633,16 @@ export default function EventDetailPage() {
                         <input
                           type="text"
                           required
+                          minLength={2}
+                          maxLength={120}
                           value={p1Name}
-                          onChange={(e) => setP1Name(e.target.value)}
+                          onChange={(e) => { setP1Name(e.target.value); validate('p1Name', e.target.value, 'name'); }}
+                          onBlur={() => validate('p1Name', p1Name, 'name')}
+                          aria-invalid={Boolean(fieldErrors.p1Name)}
                           placeholder="e.g. Rajesh Kumar"
-                          className="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs focus:ring-2 focus:ring-royal-700"
+                          className={`w-full px-3 py-1.5 rounded-lg border text-xs focus:ring-2 focus:ring-royal-700 ${fieldErrors.p1Name ? 'border-red-500' : 'border-slate-300'}`}
                         />
+                        <FieldValidationMessage error={fieldErrors.p1Name} valid={validFields.p1Name} />
                       </div>
                       <div>
                         <label className="block text-[11px] font-semibold text-slate-700 mb-1">Designation</label>
@@ -634,22 +661,34 @@ export default function EventDetailPage() {
                         <input
                           type="email"
                           required
+                          maxLength={254}
+                          autoCapitalize="none"
+                          spellCheck={false}
                           value={p1Email}
-                          onChange={(e) => setP1Email(e.target.value)}
+                          onChange={(e) => { setP1Email(e.target.value); validate('p1Email', e.target.value, 'email'); }}
+                          onBlur={() => validate('p1Email', p1Email, 'email')}
+                          aria-invalid={Boolean(fieldErrors.p1Email)}
                           placeholder="p1@company.com"
-                          className="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs focus:ring-2 focus:ring-royal-700"
+                          className={`w-full px-3 py-1.5 rounded-lg border text-xs focus:ring-2 focus:ring-royal-700 ${fieldErrors.p1Email ? 'border-red-500' : 'border-slate-300'}`}
                         />
+                        <FieldValidationMessage error={fieldErrors.p1Email} valid={validFields.p1Email} />
                       </div>
                       <div>
                         <label className="block text-[11px] font-semibold text-slate-700 mb-1">Mobile Phone *</label>
                         <input
                           type="tel"
                           required
+                          inputMode="numeric"
+                          minLength={10}
+                          maxLength={16}
                           value={p1Phone}
-                          onChange={(e) => setP1Phone(e.target.value)}
+                          onChange={(e) => { setP1Phone(e.target.value); validate('p1Phone', e.target.value, 'mobile'); }}
+                          onBlur={() => validate('p1Phone', p1Phone, 'mobile')}
+                          aria-invalid={Boolean(fieldErrors.p1Phone)}
                           placeholder="+91 98450 00000"
-                          className="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs focus:ring-2 focus:ring-royal-700"
+                          className={`w-full px-3 py-1.5 rounded-lg border text-xs focus:ring-2 focus:ring-royal-700 ${fieldErrors.p1Phone ? 'border-red-500' : 'border-slate-300'}`}
                         />
+                        <FieldValidationMessage error={fieldErrors.p1Phone} valid={validFields.p1Phone} />
                       </div>
                     </div>
                   </div>
@@ -667,11 +706,16 @@ export default function EventDetailPage() {
                           <input
                             type="text"
                             required
+                            minLength={2}
+                            maxLength={120}
                             value={p2Name}
-                            onChange={(e) => setP2Name(e.target.value)}
+                            onChange={(e) => { setP2Name(e.target.value); validate('p2Name', e.target.value, 'name'); }}
+                            onBlur={() => validate('p2Name', p2Name, 'name')}
+                            aria-invalid={Boolean(fieldErrors.p2Name)}
                             placeholder="e.g. Suresh R."
-                            className="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs focus:ring-2 focus:ring-royal-700"
+                            className={`w-full px-3 py-1.5 rounded-lg border text-xs focus:ring-2 focus:ring-royal-700 ${fieldErrors.p2Name ? 'border-red-500' : 'border-slate-300'}`}
                           />
+                          <FieldValidationMessage error={fieldErrors.p2Name} valid={validFields.p2Name} />
                         </div>
                         <div>
                           <label className="block text-[11px] font-semibold text-slate-700 mb-1">Designation</label>
@@ -690,22 +734,34 @@ export default function EventDetailPage() {
                           <input
                             type="email"
                             required
+                            maxLength={254}
+                            autoCapitalize="none"
+                            spellCheck={false}
                             value={p2Email}
-                            onChange={(e) => setP2Email(e.target.value)}
+                            onChange={(e) => { setP2Email(e.target.value); validate('p2Email', e.target.value, 'email'); }}
+                            onBlur={() => validate('p2Email', p2Email, 'email')}
+                            aria-invalid={Boolean(fieldErrors.p2Email)}
                             placeholder="p2@company.com"
-                            className="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs focus:ring-2 focus:ring-royal-700"
+                            className={`w-full px-3 py-1.5 rounded-lg border text-xs focus:ring-2 focus:ring-royal-700 ${fieldErrors.p2Email ? 'border-red-500' : 'border-slate-300'}`}
                           />
+                          <FieldValidationMessage error={fieldErrors.p2Email} valid={validFields.p2Email} />
                         </div>
                         <div>
                           <label className="block text-[11px] font-semibold text-slate-700 mb-1">Mobile Phone *</label>
                           <input
                             type="tel"
                             required
+                            inputMode="numeric"
+                            minLength={10}
+                            maxLength={16}
                             value={p2Phone}
-                            onChange={(e) => setP2Phone(e.target.value)}
+                            onChange={(e) => { setP2Phone(e.target.value); validate('p2Phone', e.target.value, 'mobile'); }}
+                            onBlur={() => validate('p2Phone', p2Phone, 'mobile')}
+                            aria-invalid={Boolean(fieldErrors.p2Phone)}
                             placeholder="+91 98450 00000"
-                            className="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs focus:ring-2 focus:ring-royal-700"
+                            className={`w-full px-3 py-1.5 rounded-lg border text-xs focus:ring-2 focus:ring-royal-700 ${fieldErrors.p2Phone ? 'border-red-500' : 'border-slate-300'}`}
                           />
+                          <FieldValidationMessage error={fieldErrors.p2Phone} valid={validFields.p2Phone} />
                         </div>
                       </div>
                     </div>

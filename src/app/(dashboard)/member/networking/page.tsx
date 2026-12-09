@@ -213,7 +213,7 @@ export default function MemberNetworkingPage() {
             >
               <div>
                 <div className="flex items-center justify-between mb-3">
-                  <span className="font-mono text-xs font-bold text-royal-800 bg-royal-50 px-2.5 py-0.5 rounded border border-royal-200">
+                  <span className="font-mono text-xs font-bold text-royal-800 bg-royal-50 px-2.5 py-0.5 rounded border border-royal-200" data-no-translate="true">
                     {company.membershipNo}
                   </span>
                   <span className="text-xs font-medium text-slate-500 bg-slate-100 px-2 py-0.5 rounded truncate max-w-[130px]">
@@ -221,10 +221,10 @@ export default function MemberNetworkingPage() {
                   </span>
                 </div>
 
-                <h3 className="font-bold text-navy-900 text-base mb-1">{company.name}</h3>
+                <h3 className="font-bold text-navy-900 text-base mb-1" data-no-translate="true">{company.name}</h3>
                 <p className="text-xs text-slate-500 mb-3 flex items-center gap-1">
                   <MapPin className="w-3.5 h-3.5 text-royal-700 shrink-0" />
-                  <span className="truncate">{company.address}</span>
+                  <span className="truncate" data-no-translate="true">{company.address}</span>
                 </p>
 
                 <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-xs text-slate-600 mb-4">

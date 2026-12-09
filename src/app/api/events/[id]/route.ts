@@ -1,7 +1,20 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import prisma from '@/backend/db';
 import { getCurrentUser } from '@/backend/auth';
-import { deleteEntityTranslations } from '@/backend/services/translationService';
+import {
+  pretranslateContent,
+} from '@/backend/services/translationService';
+import { logAuditEvent } from '@/backend/utils/logger';
+
+function isSafeImageUrl(value: string) {
+  if (value.startsWith('/') && !value.startsWith('//')) return true;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' || url.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
 
 export async function GET(
   req: Request,
@@ -96,6 +109,116 @@ export async function GET(
   }
 }
 
+export async function PATCH(
+  req: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const user = await getCurrentUser();
+    if (!user || user.role !== 'ADMIN') {
+      return NextResponse.json({ error: 'Admin access required' }, { status: 403 });
+    }
+
+    const { id } = await params;
+    const body = await req.json();
+    const data: Record<string, any> = {};
+
+    for (const field of [
+      'title',
+      'description',
+      'date',
+      'startTime',
+      'endTime',
+      'venue',
+      'registrationFee',
+      'registrationClosingDate',
+      'maxCapacity',
+      'maxParticipantsPerCompany',
+      'highlights',
+      'organizerInfo',
+      'bannerImage',
+      'isPublicVisible',
+      'isParticipantNamesPublic',
+      'status',
+    ]) {
+      if (body[field] !== undefined) data[field] = body[field];
+    }
+
+    if (data.date) data.date = new Date(data.date);
+    if (data.registrationClosingDate) {
+      data.registrationClosingDate = new Date(data.registrationClosingDate);
+    }
+    if (data.registrationFee !== undefined) data.registrationFee = Number(data.registrationFee);
+    if (data.maxCapacity !== undefined) data.maxCapacity = Number(data.maxCapacity);
+    if (data.maxParticipantsPerCompany !== undefined) {
+      data.maxParticipantsPerCompany = Number(data.maxParticipantsPerCompany);
+    }
+
+    for (const field of ['date', 'registrationClosingDate'] as const) {
+      const value = data[field];
+      if (value !== undefined && (!(value instanceof Date) || Number.isNaN(value.getTime()))) {
+        return NextResponse.json({ error: `Invalid ${field}.` }, { status: 400 });
+      }
+    }
+    if (data.registrationFee !== undefined && (!Number.isFinite(data.registrationFee) || data.registrationFee < 0)) {
+      return NextResponse.json({ error: 'Registration fee must be zero or more.' }, { status: 400 });
+    }
+    for (const field of ['maxCapacity', 'maxParticipantsPerCompany'] as const) {
+      const value = data[field];
+      if (value !== undefined && (!Number.isInteger(value) || value < 1)) {
+        return NextResponse.json({ error: 'Capacity values must be positive whole numbers.' }, { status: 400 });
+      }
+    }
+    if (data.status !== undefined && !['UPCOMING', 'COMPLETED', 'CANCELLED'].includes(String(data.status))) {
+      return NextResponse.json({ error: 'Invalid event status.' }, { status: 400 });
+    }
+    for (const field of ['isPublicVisible', 'isParticipantNamesPublic'] as const) {
+      if (data[field] !== undefined && typeof data[field] !== 'boolean') {
+        return NextResponse.json({ error: `${field} must be a boolean value.` }, { status: 400 });
+      }
+    }
+    if (typeof data.bannerImage === 'string') {
+      data.bannerImage = data.bannerImage.trim();
+      if (!isSafeImageUrl(data.bannerImage)) {
+        return NextResponse.json({ error: 'Banner image must be a relative path or HTTP(S) URL.' }, { status: 400 });
+      }
+    }
+
+    if (Object.keys(data).length === 0) {
+      return NextResponse.json({ error: 'No fields to update.' }, { status: 400 });
+    }
+
+    const event = await prisma.event.update({ where: { id }, data });
+    await logAuditEvent({
+      action: 'UPDATE_EVENT',
+      performedBy: user.email,
+      details: { eventId: id, fields: Object.keys(data) },
+    });
+
+    after(async () => {
+      try {
+        await pretranslateContent({
+          entityType: 'event',
+          entityId: id,
+          fields: {
+            title: event.title,
+            description: event.description,
+            venue: event.venue,
+            organizerInfo: event.organizerInfo,
+          },
+        });
+      } catch (error) {
+        console.warn('[HIA Pretranslate] Event translation warning:', error);
+      }
+    });
+
+    return NextResponse.json({ success: true, event });
+  } catch (error: any) {
+    console.error('[EVENT] Update failed:', error);
+    return NextResponse.json({ error: 'Failed to update event' }, { status: 500 });
+  }
+}
+
 export async function DELETE(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -108,7 +231,11 @@ export async function DELETE(
 
     const { id } = await params;
     await prisma.event.delete({ where: { id } });
-    await deleteEntityTranslations('event', id);
+    await logAuditEvent({
+      action: 'DELETE_EVENT',
+      performedBy: user.email,
+      details: { eventId: id },
+    });
     return NextResponse.json({ success: true, message: 'Event deleted' });
   } catch (error: any) {
     return NextResponse.json({ error: 'Failed to delete event' }, { status: 500 });

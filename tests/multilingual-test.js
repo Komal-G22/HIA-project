@@ -29,8 +29,8 @@ async function runMultilingualVerification() {
   // 1.1 LanguageProvider
   const providerContent = fs.readFileSync(path.join(BASE_DIR, 'src/app/providers/LanguageProvider.tsx'), 'utf8');
   assert(
-    providerContent.includes("export const SUPPORTED_LANGUAGES: Language[] = ['en', 'kn', 'hi', 'ta', 'te']"),
-    'LanguageProvider exports SUPPORTED_LANGUAGES with all 5 languages (en, kn, hi, ta, te)'
+    providerContent.includes("export const SUPPORTED_LANGUAGES: Language[] = ['en', 'kn']"),
+    'LanguageProvider exports SUPPORTED_LANGUAGES with English and Kannada only'
   );
   assert(
     providerContent.includes('NEXT_LOCALE=') &&
@@ -47,12 +47,13 @@ async function runMultilingualVerification() {
   const switcherContent = fs.readFileSync(path.join(BASE_DIR, 'frontend/components/layout/LanguageSwitcher.tsx'), 'utf8');
   assert(
     switcherContent.includes("label: 'English'") &&
-    switcherContent.includes("label: 'Kannada'") &&
-    switcherContent.includes("label: 'Hindi'") &&
-    switcherContent.includes("label: 'Tamil'") &&
-    switcherContent.includes("label: 'Telugu'"),
-    'LanguageSwitcher labels are strictly displayed in English'
+    switcherContent.includes("label: 'ಕನ್ನಡ (Kannada)'") &&
+    !switcherContent.includes("label: 'Hindi'") &&
+    !switcherContent.includes("label: 'Tamil'") &&
+    !switcherContent.includes("label: 'Telugu'"),
+    'LanguageSwitcher displays only English and Kannada'
   );
+
   assert(
     switcherContent.includes('data-no-translate="true"'),
     'LanguageSwitcher options are protected with data-no-translate'
@@ -71,7 +72,7 @@ async function runMultilingualVerification() {
 
   // 1.4 messages/*.json validation (No BOM, clean JSON, required keys)
   console.log('\n--- 2. Testing Static Fallback Messages (No BOM & Structure) ---');
-  const languages = ['en', 'kn', 'hi', 'ta', 'te'];
+  const languages = ['en', 'kn'];
   for (const lang of languages) {
     const filePath = path.join(BASE_DIR, `messages/${lang}.json`);
     const buffer = fs.readFileSync(filePath);
@@ -121,7 +122,10 @@ async function runMultilingualVerification() {
   assert(autoTranslateContent.includes('inFlightRequests'), 'AutoTranslate contains in-flight request deduplication');
   assert(autoTranslateContent.includes('input[placeholder], textarea[placeholder]'), 'AutoTranslate collects input and textarea placeholders');
   assert(autoTranslateContent.includes("input.type === 'password'"), 'AutoTranslate excludes password fields');
-  assert(autoTranslateContent.includes('element.placeholder = original'), 'AutoTranslate restores original English placeholders when language changes to en');
+  assert(
+    autoTranslateContent.includes('element.setAttribute(attribute, original)'),
+    'AutoTranslate restores translated attributes when language changes to en'
+  );
 
   // --- 5. TRANSLATION SERVICE & SECURITY ---
   console.log('\n--- 5. Testing Translation Service & Security ---');
@@ -144,7 +148,7 @@ async function runMultilingualVerification() {
   assert(eventsRoute.includes('pretranslateContent'), 'Events API triggers pretranslateContent on event creation');
 
   const eventDetailRoute = fs.readFileSync(path.join(BASE_DIR, 'src/app/api/events/[id]/route.ts'), 'utf8');
-  assert(eventDetailRoute.includes('deleteEntityTranslations'), 'Events API calls deleteEntityTranslations on event deletion');
+  assert(!eventDetailRoute.includes('deleteEntityTranslations'), 'Events API preserves historical translations');
 
   const opportunitiesRoute = fs.readFileSync(path.join(BASE_DIR, 'src/app/api/opportunities/route.ts'), 'utf8');
   assert(opportunitiesRoute.includes('pretranslateContent'), 'Opportunities API triggers pretranslateContent on job posting');

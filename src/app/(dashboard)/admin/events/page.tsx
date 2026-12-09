@@ -15,6 +15,7 @@ import {
   Clock,
   MapPin,
   Tag,
+  Pencil,
 } from 'lucide-react';
 
 export default function AdminEventsPage() {
@@ -33,8 +34,13 @@ export default function AdminEventsPage() {
   const [maxCapacity, setMaxCapacity] = useState('100');
   const [maxParticipantsPerCompany, setMaxParticipantsPerCompany] = useState('2');
   const [description, setDescription] = useState('');
+  const [bannerImage, setBannerImage] = useState('');
   const [organizerInfo, setOrganizerInfo] = useState('Harohalli Industrial Association (HIA)');
   const [isParticipantNamesPublic, setIsParticipantNamesPublic] = useState(true);
+  const [isPublicVisible, setIsPublicVisible] = useState(true);
+  const [eventStatus, setEventStatus] = useState('UPCOMING');
+  const [highlights, setHighlights] = useState('');
+  const [editingEvent, setEditingEvent] = useState<any>(null);
   const [saving, setSaving] = useState(false);
 
   // Registrants View Modal
@@ -47,7 +53,7 @@ export default function AdminEventsPage() {
   const fetchEvents = async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/events');
+      const res = await fetch('/api/events?admin=true');
       const data = await res.json();
       if (data.events) {
         setEvents(data.events);
@@ -64,37 +70,89 @@ export default function AdminEventsPage() {
     setSaving(true);
 
     try {
-      const res = await fetch('/api/events', {
-        method: 'POST',
+      const payload = {
+        title,
+        date,
+        startTime,
+        endTime,
+        venue,
+        registrationFee: Number(registrationFee),
+        registrationClosingDate,
+        maxCapacity: Number(maxCapacity),
+        maxParticipantsPerCompany: Number(maxParticipantsPerCompany),
+        description,
+        organizerInfo,
+        bannerImage,
+        highlights,
+        isParticipantNamesPublic,
+        ...(editingEvent
+          ? {
+              isPublicVisible,
+              status: eventStatus,
+            }
+          : {}),
+      };
+      const res = await fetch(editingEvent ? `/api/events/${editingEvent.id}` : '/api/events', {
+        method: editingEvent ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title,
-          date,
-          startTime,
-          endTime,
-          venue,
-          registrationFee: parseFloat(registrationFee),
-          registrationClosingDate,
-          maxCapacity: parseInt(maxCapacity),
-          maxParticipantsPerCompany: parseInt(maxParticipantsPerCompany),
-          description,
-          organizerInfo,
-          isParticipantNamesPublic,
-        }),
+        body: JSON.stringify(payload),
       });
 
       const data = await res.json();
       if (res.ok && data.success) {
         setNewModalOpen(false);
+        setEditingEvent(null);
         fetchEvents();
       } else {
-        alert(data.error || 'Failed to create event');
+        alert(data.error || `Failed to ${editingEvent ? 'update' : 'create'} event`);
       }
     } catch (err: any) {
       alert(err.message || 'Error occurred');
     } finally {
       setSaving(false);
     }
+  };
+
+  const openCreateEvent = () => {
+    setEditingEvent(null);
+    setTitle('');
+    setDate('2026-11-20');
+    setStartTime('10:00 AM');
+    setEndTime('01:00 PM');
+    setVenue('HIA Conference Hall, Harohalli 2nd Phase');
+    setRegistrationFee('1000');
+    setRegistrationClosingDate('2026-11-19');
+    setMaxCapacity('100');
+    setMaxParticipantsPerCompany('2');
+    setDescription('');
+    setBannerImage('');
+    setOrganizerInfo('Harohalli Industrial Association (HIA)');
+    setIsParticipantNamesPublic(true);
+    setIsPublicVisible(true);
+    setEventStatus('UPCOMING');
+    setHighlights('');
+    setNewModalOpen(true);
+  };
+
+  const openEditEvent = (event: any) => {
+    setEditingEvent(event);
+    setTitle(event.title || '');
+    setDate(new Date(event.date).toISOString().slice(0, 10));
+    setStartTime(event.startTime || '');
+    setEndTime(event.endTime || '');
+    setVenue(event.venue || '');
+    setRegistrationFee(String(event.registrationFee ?? 0));
+    setRegistrationClosingDate(new Date(event.registrationClosingDate).toISOString().slice(0, 10));
+    setMaxCapacity(String(event.maxCapacity ?? 100));
+    setMaxParticipantsPerCompany(String(event.maxParticipantsPerCompany ?? 2));
+    setDescription(event.description || '');
+    setBannerImage(event.bannerImage || '');
+    setOrganizerInfo(event.organizerInfo || '');
+    setIsParticipantNamesPublic(Boolean(event.isParticipantNamesPublic));
+    setIsPublicVisible(Boolean(event.isPublicVisible));
+    setEventStatus(event.status || 'UPCOMING');
+    setHighlights(typeof event.highlights === 'string' ? event.highlights : '');
+    setNewModalOpen(true);
   };
 
   const toggleNamesVisibility = async (eventId: string, currentVal: boolean) => {
@@ -155,7 +213,7 @@ export default function AdminEventsPage() {
         </div>
 
         <button
-          onClick={() => setNewModalOpen(true)}
+          onClick={openCreateEvent}
           className="px-5 py-2.5 bg-navy-900 hover:bg-royal-900 text-white font-bold text-xs rounded-xl shadow flex items-center gap-2 shrink-0"
         >
           <Plus className="w-4 h-4 text-lime" />
@@ -254,6 +312,13 @@ export default function AdminEventsPage() {
                           <Download className="w-4 h-4" />
                         </button>
                         <button
+                          onClick={() => openEditEvent(evt)}
+                          className="p-1.5 bg-royal-50 hover:bg-royal-100 text-royal-700 rounded-lg"
+                          title="Edit Event"
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </button>
+                        <button
                           onClick={() => handleDeleteEvent(evt.id)}
                           className="p-1.5 bg-red-50 hover:bg-red-100 text-red-600 rounded-lg"
                           title="Delete Event"
@@ -282,7 +347,7 @@ export default function AdminEventsPage() {
             </button>
 
             <h3 className="text-xl font-black text-navy-900 mb-4 pb-2 border-b border-slate-100">
-              Create New Industrial Event
+              {editingEvent ? 'Edit Industrial Event' : 'Create New Industrial Event'}
             </h3>
 
             <form onSubmit={handleCreateEvent} className="space-y-4 text-xs">
@@ -386,6 +451,24 @@ export default function AdminEventsPage() {
               </div>
 
               <div>
+                <label className="block font-bold text-slate-700 mb-1">Banner Image URL</label>
+                <input
+                  type="url"
+                  value={bannerImage}
+                  onChange={(e) => setBannerImage(e.target.value)}
+                  placeholder="https://..."
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+                />
+                {bannerImage && (
+                  <img
+                    src={bannerImage}
+                    alt="Event banner preview"
+                    className="mt-3 w-full h-40 object-cover rounded-xl border border-slate-200"
+                  />
+                )}
+              </div>
+
+              <div>
                 <label className="block font-bold text-slate-700 mb-1">Description & Agenda</label>
                 <textarea
                   rows={4}
@@ -395,6 +478,52 @@ export default function AdminEventsPage() {
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg"
                 ></textarea>
               </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Highlights</label>
+                <textarea
+                  rows={3}
+                  value={highlights}
+                  onChange={(e) => setHighlights(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Organizer Information</label>
+                <input
+                  type="text"
+                  value={organizerInfo}
+                  onChange={(e) => setOrganizerInfo(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+                />
+              </div>
+
+              {editingEvent && (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="flex items-center gap-2 font-semibold text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={isPublicVisible}
+                      onChange={(e) => setIsPublicVisible(e.target.checked)}
+                      className="h-4 w-4 rounded border-slate-300 text-royal-700"
+                    />
+                    Visible on the public website
+                  </label>
+                  <label className="flex items-center gap-2 font-semibold text-slate-700">
+                    Event status
+                    <select
+                      value={eventStatus}
+                      onChange={(e) => setEventStatus(e.target.value)}
+                      className="rounded-lg border border-slate-300 px-2 py-1"
+                    >
+                      <option value="UPCOMING">Upcoming</option>
+                      <option value="COMPLETED">Completed</option>
+                      <option value="CANCELLED">Cancelled</option>
+                    </select>
+                  </label>
+                </div>
+              )}
 
               <div className="flex items-center gap-2 pt-2">
                 <input
@@ -422,7 +551,7 @@ export default function AdminEventsPage() {
                   disabled={saving}
                   className="px-6 py-2.5 bg-navy-900 hover:bg-royal-900 text-white font-bold text-xs rounded-xl shadow disabled:opacity-50"
                 >
-                  {saving ? 'Publishing...' : 'Publish Event'}
+                  {saving ? (editingEvent ? 'Saving...' : 'Publishing...') : editingEvent ? 'Save Changes' : 'Publish Event'}
                 </button>
               </div>
             </form>

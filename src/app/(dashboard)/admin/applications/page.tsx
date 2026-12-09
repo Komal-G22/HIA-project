@@ -159,12 +159,12 @@ export default function AdminApplicationsPage() {
                 {applications.map((app) => (
                   <tr key={app.id} className="hover:bg-slate-50/60 transition-colors">
                     <td className="py-3.5 px-4 font-mono font-bold text-royal-800">{app.referenceNo}</td>
-                    <td className="py-3.5 px-4 font-bold text-navy-900">
+                    <td className="py-3.5 px-4 font-bold text-navy-900" data-no-translate="true">
                       <div>{app.companyName}</div>
                       <span className="text-[10px] text-slate-400 font-normal">{app.companyAddress}</span>
                     </td>
                     <td className="py-3.5 px-4">
-                      <div className="font-semibold text-navy-900">{app.representativeName}</div>
+                      <div className="font-semibold text-navy-900" data-no-translate="true">{app.representativeName}</div>
                       <span className="text-[10px] text-slate-500">{app.email} • {app.phone}</span>
                     </td>
                     <td className="py-3.5 px-4 text-slate-600">{app.industryType}</td>
@@ -219,11 +219,11 @@ export default function AdminApplicationsPage() {
             </button>
 
             <div className="mb-6 pb-4 border-b border-slate-100">
-              <span className="font-mono text-xs font-bold text-royal-700 block mb-1">
+              <span className="font-mono text-xs font-bold text-royal-700 block mb-1" data-no-translate="true">
                 Ref: {selectedApp.referenceNo}
               </span>
-              <h3 className="text-xl font-black text-navy-900">{selectedApp.companyName}</h3>
-              <p className="text-xs text-slate-500 mt-1">{selectedApp.companyAddress}</p>
+              <h3 className="text-xl font-black text-navy-900" data-no-translate="true">{selectedApp.companyName}</h3>
+              <p className="text-xs text-slate-500 mt-1" data-no-translate="true">{selectedApp.companyAddress}</p>
             </div>
 
             {/* Submitted Information */}
@@ -231,7 +231,7 @@ export default function AdminApplicationsPage() {
               <div className="grid grid-cols-2 gap-3 p-3 bg-slate-50 rounded-xl">
                 <div>
                   <span className="text-slate-400 block">Representative:</span>
-                  <strong className="text-navy-900">{selectedApp.representativeName} ({selectedApp.representativeDesignation})</strong>
+                  <strong className="text-navy-900" data-no-translate="true">{selectedApp.representativeName} ({selectedApp.representativeDesignation})</strong>
                 </div>
                 <div>
                   <span className="text-slate-400 block">Contact Info:</span>
@@ -265,9 +265,14 @@ export default function AdminApplicationsPage() {
                           <span className="text-[10px] text-slate-400 uppercase">{doc.docType.replace('_', ' ')}</span>
                         </div>
                       </div>
-                      <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">
-                        ✓ Verified Format
-                      </span>
+                      <a
+                        href={`/api/applications/documents/${encodeURIComponent(doc.id)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[11px] font-bold text-royal-700 hover:underline"
+                      >
+                        Secure download
+                      </a>
                     </div>
                   ))}
                 </div>

@@ -2,50 +2,192 @@ import { NextResponse, after } from 'next/server';
 import prisma from '@/backend/db';
 import { getCurrentUser } from '@/backend/auth';
 import { pretranslateContent } from '@/backend/services/translationService';
+import {
+  isRecord,
+  normalizeEmail,
+  normalizeIndianContactPhone,
+} from '@/lib/shared/validation';
 
-function extractTextStrings(val: any, prefix = ''): Record<string, string> {
+const MAX_CONTENT_LENGTH = 1024 * 1024;
+const CONTENT_ACTIONS = ['draft', 'publish', 'unpublish', 'restore'] as const;
+type ContentAction = (typeof CONTENT_ACTIONS)[number];
+
+function normalizeContactContent(value: unknown, field = ''): unknown {
+  if (Array.isArray(value)) {
+    return value.map((item) => normalizeContactContent(item, field));
+  }
+  if (isRecord(value)) {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [
+        key,
+        normalizeContactContent(item, key),
+      ])
+    );
+  }
+  if (typeof value !== 'string' || !value.trim()) return value;
+
+  const normalizedField = field.replace(/[^a-z]/gi, '').toLowerCase();
+  if (/(url|href|link|image|banner|logo)$/.test(normalizedField)) {
+    const url = value.trim();
+    if (url.startsWith('/') && !url.startsWith('//')) return url;
+    if (url.startsWith('#')) return url;
+    let parsed: URL;
+    try {
+      parsed = new URL(url);
+    } catch {
+      throw new Error('Links and image URLs must use a supported web address.');
+    }
+    const allowedProtocols = /href|link/.test(normalizedField)
+      ? ['http:', 'https:', 'mailto:', 'tel:']
+      : ['http:', 'https:'];
+    if (allowedProtocols.includes(parsed.protocol)) return url;
+    throw new Error('Links and image URLs must use a supported web address.');
+  }
+  if (['email', 'contactemail', 'emailaddress', 'contactemailaddress'].includes(normalizedField)) {
+    const email = normalizeEmail(value);
+    if (!email) throw new Error('Please enter a valid contact email address.');
+    return email;
+  }
+  if (
+    ['phone', 'mobile', 'telephone', 'tel', 'contactphone', 'contactmobile', 'contacttelephone']
+      .includes(normalizedField)
+  ) {
+    const numbers = value.split(/\s*[/,;|]\s*/);
+    const normalized = numbers.map(normalizeIndianContactPhone);
+    if (normalized.some((number) => !number)) {
+      throw new Error('Enter valid Indian contact phone numbers.');
+    }
+    return normalized.join(' / ');
+  }
+  return value;
+}
+
+function extractTextStrings(
+  val: unknown,
+  prefix = '',
+  fieldName = ''
+): Record<string, string> {
   const result: Record<string, string> = {};
-  if (typeof val === 'string' && val.trim().length > 1) {
+  if (
+    typeof val === 'string' &&
+    val.trim().length > 1 &&
+    !/^(id|.*id|key|.*key|icon|target|url|.*url|image|.*image|pathname|filetype|filesize)$/i.test(fieldName)
+  ) {
     result[prefix || 'text'] = val.trim();
   } else if (Array.isArray(val)) {
     val.forEach((item, index) => {
-      Object.assign(result, extractTextStrings(item, `${prefix}_${index}`));
+      Object.assign(result, extractTextStrings(item, `${prefix}_${index}`, fieldName));
     });
   } else if (val && typeof val === 'object') {
-    for (const [k, v] of Object.entries(val)) {
-      Object.assign(result, extractTextStrings(v, `${prefix}_${k}`));
+    for (const [key, nestedValue] of Object.entries(val)) {
+      Object.assign(result, extractTextStrings(nestedValue, `${prefix}_${key}`, key));
     }
   }
   return result;
+}
+
+function parseContentValue(value: string): unknown {
+  try {
+    return JSON.parse(value);
+  } catch {
+    return value;
+  }
+}
+
+function revisionResponse(revision: {
+  id: string;
+  key: string;
+  value: string;
+  title: string | null;
+  section: string;
+  action: string;
+  editedBy: string | null;
+  createdAt: Date;
+}) {
+  return { ...revision, value: parseContentValue(revision.value) };
 }
 
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
     const key = searchParams.get('key');
+    const showAll = searchParams.get('all') === 'true';
+    const includeHistory = searchParams.get('history') === 'true';
+    const previewId = searchParams.get('previewId');
+    const adminRequested = showAll || includeHistory || Boolean(previewId);
+    const user = adminRequested ? await getCurrentUser() : null;
+
+    if (adminRequested && (!user || user.role !== 'ADMIN')) {
+      return NextResponse.json({ error: 'Admin access required' }, { status: 403 });
+    }
+
+    if ((includeHistory || previewId) && !key) {
+      return NextResponse.json({ error: 'A content key is required.' }, { status: 400 });
+    }
 
     if (key) {
-      const content = await prisma.siteContent.findUnique({
-        where: { key },
-      });
-      return NextResponse.json({
-        content: content ? JSON.parse(content.value) : null,
-      });
-    }
-
-    const allContents = await prisma.siteContent.findMany();
-    const result: Record<string, any> = {};
-    for (const item of allContents) {
-      try {
-        result[item.key] = JSON.parse(item.value);
-      } catch {
-        result[item.key] = item.value;
+      const content = await prisma.siteContent.findUnique({ where: { key } });
+      if (!adminRequested && content && !content.isPublished) {
+        return NextResponse.json({ content: null });
       }
+
+      if (includeHistory || previewId) {
+        const [revisions, preview] = await Promise.all([
+          includeHistory
+            ? prisma.siteContentRevision.findMany({
+                where: { key },
+                orderBy: { createdAt: 'desc' },
+                take: 100,
+              })
+            : Promise.resolve([]),
+          previewId
+            ? prisma.siteContentRevision.findFirst({
+                where: { id: previewId, key },
+              })
+            : Promise.resolve(null),
+        ]);
+        if (previewId && !preview) {
+          return NextResponse.json({ error: 'Content revision not found.' }, { status: 404 });
+        }
+        return NextResponse.json({
+          content: content ? parseContentValue(content.value) : null,
+          current: content,
+          revisions: revisions.map(revisionResponse),
+          preview: preview ? revisionResponse(preview) : null,
+        });
+      }
+
+      return NextResponse.json({
+        content: content ? parseContentValue(content.value) : null,
+      });
     }
 
-    return NextResponse.json({ contents: result });
-  } catch (error: any) {
-    return NextResponse.json({ error: 'Failed to fetch content' }, { status: 500 });
+    const allContents = await prisma.siteContent.findMany({
+      where: showAll ? undefined : { isPublished: true },
+      orderBy: { updatedAt: 'desc' },
+    });
+    const contents: Record<string, unknown> = {};
+    for (const item of allContents) {
+      contents[item.key] = parseContentValue(item.value);
+    }
+
+    return NextResponse.json({
+      contents,
+      ...(showAll
+        ? {
+            entries: allContents.map((item) => ({
+              key: item.key,
+              title: item.title,
+              section: item.section,
+              isPublished: item.isPublished,
+              updatedAt: item.updatedAt,
+            })),
+          }
+        : {}),
+    });
+  } catch (error) {
+    console.error('[CMS] Failed to fetch site content:', error);
+    return NextResponse.json({ error: 'Failed to fetch content.' }, { status: 500 });
   }
 }
 
@@ -56,39 +198,212 @@ export async function PUT(req: Request) {
       return NextResponse.json({ error: 'Admin access required' }, { status: 403 });
     }
 
-    const body = await req.json();
-    const { key, value } = body;
-
-    if (!key) {
-      return NextResponse.json({ error: 'Content key required' }, { status: 400 });
+    const body: unknown = await req.json().catch(() => null);
+    if (!isRecord(body)) {
+      return NextResponse.json({ error: 'Please provide valid content details.' }, { status: 400 });
     }
 
-    const stringValue = typeof value === 'string' ? value : JSON.stringify(value);
+    const key = typeof body.key === 'string' ? body.key.trim() : '';
+    if (!key || key.length > 120) {
+      return NextResponse.json({ error: 'A valid content key is required.' }, { status: 400 });
+    }
 
-    const updated = await prisma.siteContent.upsert({
-      where: { key },
-      update: { value: stringValue },
-      create: { key, value: stringValue },
+    let action: ContentAction;
+    if (typeof body.action === 'string') {
+      if (!CONTENT_ACTIONS.includes(body.action as ContentAction)) {
+        return NextResponse.json({ error: 'Invalid content action.' }, { status: 400 });
+      }
+      action = body.action as ContentAction;
+    } else {
+      action = body.isPublished === false ? 'unpublish' : 'publish';
+    }
+
+    if (
+      body.title !== undefined &&
+      body.title !== null &&
+      (typeof body.title !== 'string' || body.title.length > 200)
+    ) {
+      return NextResponse.json({ error: 'Title must be 200 characters or fewer.' }, { status: 400 });
+    }
+    if (
+      body.section !== undefined &&
+      (typeof body.section !== 'string' || body.section.length > 120)
+    ) {
+      return NextResponse.json({ error: 'Section must be 120 characters or fewer.' }, { status: 400 });
+    }
+
+    if (action === 'restore' && typeof body.revisionId !== 'string') {
+      return NextResponse.json({ error: 'A revision must be selected to restore content.' }, { status: 400 });
+    }
+    if (action !== 'unpublish' && action !== 'restore' && body.value === undefined) {
+      return NextResponse.json({ error: 'Content value is required.' }, { status: 400 });
+    }
+
+    let serializedValue: string | undefined;
+    if (body.value !== undefined) {
+      let normalizedValue: unknown;
+      try {
+        normalizedValue = normalizeContactContent(body.value);
+      } catch (error) {
+        return NextResponse.json(
+          { error: error instanceof Error ? error.message : 'Invalid contact information.' },
+          { status: 400 }
+        );
+      }
+      serializedValue =
+        typeof normalizedValue === 'string'
+          ? normalizedValue
+          : JSON.stringify(normalizedValue);
+      if (serializedValue.length > MAX_CONTENT_LENGTH) {
+        return NextResponse.json({ error: 'Content exceeds the 1 MB limit.' }, { status: 413 });
+      }
+    }
+
+    const outcome = await prisma.$transaction(async (tx) => {
+      const current = await tx.siteContent.findUnique({ where: { key } });
+      const restoreSource =
+        action === 'restore'
+          ? await tx.siteContentRevision.findFirst({
+              where: { id: body.revisionId as string, key },
+            })
+          : null;
+
+      if (action === 'restore' && !restoreSource) {
+        return { error: 'Content revision not found.', status: 404 as const };
+      }
+      if (action === 'unpublish' && !current) {
+        return { error: 'Published content was not found.', status: 404 as const };
+      }
+
+      const value =
+        action === 'restore' && restoreSource
+          ? restoreSource.value
+          : action === 'unpublish'
+            ? current!.value
+            : serializedValue!;
+      const title =
+        action === 'restore' && restoreSource
+          ? restoreSource.title
+          : typeof body.title === 'string'
+            ? body.title
+            : current?.title ?? key;
+      const section =
+        action === 'restore' && restoreSource
+          ? restoreSource.section
+          : typeof body.section === 'string'
+            ? body.section
+            : current?.section ?? 'GENERAL';
+
+      if (action === 'draft') {
+        const revision = await tx.siteContentRevision.create({
+          data: { key, value, title, section, action: 'DRAFT', editedBy: user.email },
+        });
+        await tx.auditLog.create({
+          data: {
+            action: 'SITE_CONTENT_DRAFT_SAVED',
+            performedBy: user.email,
+            details: JSON.stringify({ key, revisionId: revision.id }),
+          },
+        });
+        return { revision, content: current, published: false };
+      }
+
+      if (current) {
+        await tx.siteContentRevision.create({
+          data: {
+            key,
+            value: current.value,
+            title: current.title,
+            section: current.section,
+            action: 'PREVIOUS',
+            editedBy: user.email,
+          },
+        });
+      }
+
+      const updated =
+        action === 'unpublish'
+          ? await tx.siteContent.update({
+              where: { key },
+              data: { isPublished: false, updatedBy: user.email },
+            })
+          : await tx.siteContent.upsert({
+              where: { key },
+              update: {
+                value,
+                title,
+                section,
+                isPublished: true,
+                updatedBy: user.email,
+              },
+              create: {
+                key,
+                value,
+                title,
+                section,
+                isPublished: true,
+                updatedBy: user.email,
+              },
+            });
+
+      const revision = await tx.siteContentRevision.create({
+        data: {
+          key,
+          value: updated.value,
+          title: updated.title,
+          section: updated.section,
+          action: action.toUpperCase(),
+          editedBy: user.email,
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          action: `SITE_CONTENT_${{
+            publish: 'PUBLISHED',
+            unpublish: 'UNPUBLISHED',
+            restore: 'RESTORED',
+            draft: 'DRAFT_SAVED',
+          }[action]}`,
+          performedBy: user.email,
+          details: JSON.stringify({ key, revisionId: revision.id }),
+        },
+      });
+
+      return { revision, content: updated, published: action !== 'unpublish' };
     });
 
-    const fieldsToTranslate = extractTextStrings(value, key);
-    if (Object.keys(fieldsToTranslate).length > 0) {
-      // Schedule durable background translation caching via Next.js 15 after()
-      after(async () => {
-        try {
-          await pretranslateContent({
-            entityType: 'siteContent',
-            entityId: key,
-            fields: fieldsToTranslate,
-          });
-        } catch (err) {
-          console.warn('[HIA Pretranslate] SiteContent translation warning:', err);
-        }
-      });
+    if ('error' in outcome) {
+      return NextResponse.json({ error: outcome.error }, { status: outcome.status });
     }
 
-    return NextResponse.json({ success: true, updated });
-  } catch (error: any) {
-    return NextResponse.json({ error: 'Failed to update content: ' + error.message }, { status: 500 });
+    if (outcome.published && outcome.content && key !== 'website_messages') {
+      const fieldsToTranslate = extractTextStrings(
+        parseContentValue(outcome.content.value),
+        key
+      );
+      if (Object.keys(fieldsToTranslate).length > 0) {
+        after(async () => {
+          try {
+            await pretranslateContent({
+              entityType: 'siteContent',
+              entityId: key,
+              fields: fieldsToTranslate,
+            });
+          } catch (error) {
+            console.warn('[HIA Pretranslate] SiteContent translation warning:', error);
+          }
+        });
+      }
+    }
+
+    return NextResponse.json({
+      success: true,
+      updated: outcome.content,
+      revision: revisionResponse(outcome.revision),
+      published: outcome.published,
+    });
+  } catch (error) {
+    console.error('[CMS] Failed to update site content:', error);
+    return NextResponse.json({ error: 'Failed to update content.' }, { status: 500 });
   }
 }

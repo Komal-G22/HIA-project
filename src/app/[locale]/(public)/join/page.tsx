@@ -3,6 +3,12 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { upload } from '@vercel/blob/client';
+import {
+  FieldValidationMessage,
+  useFieldValidation,
+  type FieldRule,
+} from '@/components/forms/validation';
 import {
   Building2,
   FileText,
@@ -16,14 +22,30 @@ import {
   HelpCircle,
 } from 'lucide-react';
 
+type DocumentErrorKey = '' | 'requiredDocument' | 'invalidDocument';
+type ValidationSummaryItem = {
+  fieldId: string;
+  label: string;
+  message: string;
+};
+
 export default function JoinHIAPage() {
   const router = useRouter();
+  const {
+    errors: fieldErrors,
+    validFields,
+    validate,
+    validateAll,
+    getError,
+    getText,
+  } = useFieldValidation();
 
   // Form State
   const [companyName, setCompanyName] = useState('');
   const [companyAddress, setCompanyAddress] = useState('');
   const [industryType, setIndustryType] = useState('Manufacturing & Heavy Machinery');
   const [registrationDetails, setRegistrationDetails] = useState('');
+  const [gstin, setGstin] = useState('');
   const [representativeName, setRepresentativeName] = useState('');
   const [representativeDesignation, setRepresentativeDesignation] = useState('');
   const [email, setEmail] = useState('');
@@ -39,40 +61,149 @@ export default function JoinHIAPage() {
   const [docOther, setDocOther] = useState<File | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
   const [error, setError] = useState('');
   const [successResult, setSuccessResult] = useState<any>(null);
+  const [documentErrors, setDocumentErrors] = useState<Record<string, DocumentErrorKey>>({});
+  const [termsError, setTermsError] = useState('');
+  const [validationItems, setValidationItems] = useState<ValidationSummaryItem[]>([]);
+  const [validationPopupOpen, setValidationPopupOpen] = useState(false);
 
   const handleFileChange = (
     e: React.ChangeEvent<HTMLInputElement>,
+    field: string,
     setter: (file: File | null) => void
   ) => {
-    if (e.target.files && e.target.files[0]) {
-      const file = e.target.files[0];
-      if (file.size > 5 * 1024 * 1024) {
-        alert('File size exceeds the 5MB limit. Please upload a smaller file.');
-        return;
-      }
-      setter(file);
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (
+      !['application/pdf', 'image/jpeg', 'image/png'].includes(file.type) ||
+      file.size < 1 ||
+      file.size > 5 * 1024 * 1024
+    ) {
+      setDocumentErrors((current) => ({
+        ...current,
+        [field]: 'invalidDocument',
+      }));
+      e.target.value = '';
+      return;
     }
+    setter(file);
+    setDocumentErrors((current) => ({ ...current, [field]: '' }));
+  };
+
+  const reviewAndCorrect = () => {
+    const firstInvalidField = validationItems[0]?.fieldId;
+    setValidationPopupOpen(false);
+    if (!firstInvalidField) return;
+
+    window.requestAnimationFrame(() => {
+      const element = document.getElementById(firstInvalidField);
+      if (!(element instanceof HTMLElement)) return;
+      element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      element.focus({ preventScroll: true });
+    });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
-    if (!termsAccepted) {
-      setError('Please accept the terms and conditions before submitting.');
+    const fields: Array<{
+      key: string;
+      fieldId: string;
+      label: string;
+      value: unknown;
+      rule: FieldRule;
+    }> = [
+      { key: 'companyName', fieldId: 'companyName', label: getText('companyNameLabel'), value: companyName, rule: 'company' },
+      { key: 'companyAddress', fieldId: 'companyAddress', label: getText('companyAddressLabel'), value: companyAddress, rule: 'address' },
+      { key: 'industryType', fieldId: 'industryType', label: getText('industryTypeLabel'), value: industryType, rule: 'required' },
+      { key: 'representativeName', fieldId: 'representativeName', label: getText('representativeNameLabel'), value: representativeName, rule: 'name' },
+      { key: 'representativeDesignation', fieldId: 'representativeDesignation', label: getText('representativeDesignationLabel'), value: representativeDesignation, rule: 'name' },
+      { key: 'email', fieldId: 'email', label: getText('emailLabel'), value: email, rule: 'email' },
+      { key: 'phone', fieldId: 'phone', label: getText('phoneLabel'), value: phone, rule: 'mobile' },
+      { key: 'gstin', fieldId: 'gstin', label: getText('gstinLabel'), value: gstin, rule: 'gstinOptional' },
+    ];
+    const fieldsToValidate: Record<string, { value: unknown; rule: FieldRule }> = {};
+    for (const field of fields) {
+      fieldsToValidate[field.key] = { value: field.value, rule: field.rule };
+    }
+    const fieldsValid = validateAll(fieldsToValidate);
+    const nextValidationItems: ValidationSummaryItem[] = fields.flatMap((field) => {
+      const message = getError(field.value, field.rule);
+      return message ? [{ fieldId: field.fieldId, label: field.label, message }] : [];
+    });
+
+    const nextTermsError = termsAccepted ? '' : getText('requiredField');
+    setTermsError(nextTermsError);
+    if (nextTermsError) {
+      nextValidationItems.push({
+        fieldId: 'termsAccepted',
+        label: getText('termsAcceptanceLabel'),
+        message: nextTermsError,
+      });
+    }
+
+    const fileEntries = [
+      ['COMPANY_REGISTRATION', docCompanyReg, 'companyRegistration', 'companyRegistrationDocumentLabel'],
+      ['GST_CERTIFICATE', docGST, 'gstCertificate', 'gstCertificateDocumentLabel'],
+      ['REP_ID_PROOF', docRepID, 'representativeId', 'representativeIdDocumentLabel'],
+      ['COMPANY_PROFILE', docBrochure, 'companyProfile', 'companyProfileDocumentLabel'],
+    ] as const;
+    const nextDocumentErrors: Record<string, DocumentErrorKey> = {};
+    for (const [, file, key, labelKey] of fileEntries) {
+      const documentError = !file
+        ? 'requiredDocument'
+        : documentErrors[key] || '';
+      nextDocumentErrors[key] = documentError;
+      if (documentError) {
+        nextValidationItems.push({
+          fieldId: key,
+          label: getText(labelKey),
+          message: getText(documentError),
+        });
+      }
+    }
+    setDocumentErrors(nextDocumentErrors);
+
+    if (!fieldsValid || nextValidationItems.length > 0) {
+      setValidationItems(nextValidationItems);
+      setValidationPopupOpen(true);
       return;
     }
 
+    setValidationItems([]);
+    setValidationPopupOpen(false);
     setSubmitting(true);
     try {
-      const documents = [
-        docCompanyReg && { docType: 'COMPANY_REGISTRATION', fileName: docCompanyReg.name, fileUrl: '', fileSize: docCompanyReg.size },
-        docGST && { docType: 'GST_CERTIFICATE', fileName: docGST.name, fileUrl: '', fileSize: docGST.size },
-        docRepID && { docType: 'REP_ID_PROOF', fileName: docRepID.name, fileUrl: '', fileSize: docRepID.size },
-        docBrochure && { docType: 'COMPANY_PROFILE', fileName: docBrochure.name, fileUrl: '', fileSize: docBrochure.size },
-      ].filter(Boolean);
+      const files = fileEntries;
+      const documents = [];
+      for (let index = 0; index < files.length; index += 1) {
+        const [docType, file, field] = files[index];
+        if (!file) continue;
+        const safeName = file.name.replace(/[^A-Za-z0-9._-]/g, '-').slice(-160);
+        const blob = await upload(
+          `hia-membership-documents/${crypto.randomUUID()}/${docType}-${safeName}`,
+          file,
+          {
+            access: 'private',
+            handleUploadUrl: '/api/applications/documents/upload',
+            contentType: file.type,
+            clientPayload: JSON.stringify({ email: email.trim().toLowerCase(), docType }),
+            onUploadProgress: ({ percentage }) => {
+              setUploadProgress(Math.round(((index + percentage / 100) / files.length) * 100));
+            },
+          }
+        );
+        documents.push({
+          docType,
+          fileName: file.name,
+          fileUrl: blob.url,
+          fileSize: file.size,
+        });
+        setDocumentErrors((current) => ({ ...current, [field]: '' }));
+      }
 
       const res = await fetch('/api/applications', {
         method: 'POST',
@@ -82,11 +213,13 @@ export default function JoinHIAPage() {
           companyAddress,
           industryType,
           registrationDetails,
+          gstin: gstin.trim().toUpperCase(),
           representativeName,
           representativeDesignation,
           email,
           phone,
           businessDescription,
+          termsAccepted,
           documents,
         }),
       });
@@ -94,9 +227,16 @@ export default function JoinHIAPage() {
       if (!res.ok) throw new Error(data.error || 'Failed to submit membership application.');
       setSuccessResult(data);
     } catch (err: any) {
-      setError(err.message || 'Unable to submit membership application.');
+      const message =
+        typeof err?.message === 'string' ? err.message : '';
+      setError(
+        /failed to\s+retrieve the client token/i.test(message)
+          ? getText('privateUploadUnavailable')
+          : message || 'Unable to submit membership application.'
+      );
     } finally {
       setSubmitting(false);
+      setUploadProgress(0);
     }
   };
 
@@ -162,13 +302,13 @@ export default function JoinHIAPage() {
               <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-4">
                 <CheckCircle2 className="w-10 h-10" />
               </div>
-              <h2 className="text-2xl font-black text-navy-900 mb-2">Membership Application Submitted!</h2>
+              <h2 className="text-2xl font-black text-navy-900 mb-2">{getText('applicationSubmitted')}</h2>
               <p className="text-xs text-slate-600 max-w-md mx-auto mb-6 leading-relaxed">
-                Your application has been received and registered under status <strong>Pending Review</strong>.
-                Please save your unique Reference Number below to check progress:
+                {getText('applicationSuccessDescription')}
               </p>
 
               <div className="inline-block px-6 py-3 rounded-xl bg-slate-100 border border-slate-200 font-mono text-lg font-black text-royal-800 mb-8">
+                <span className="sr-only">{getText('applicationReferenceLabel')}: </span>
                 {successResult.referenceNo}
               </div>
 
@@ -188,7 +328,50 @@ export default function JoinHIAPage() {
               </div>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-8">
+            <>
+            {validationPopupOpen && validationItems.length > 0 && (
+              <div className="fixed inset-0 z-[100] flex items-center justify-center bg-navy-900/60 p-4">
+                <section
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="membership-validation-title"
+                  aria-describedby="membership-validation-description"
+                  className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl"
+                >
+                  <h2
+                    id="membership-validation-title"
+                    className="text-lg font-black text-navy-900"
+                  >
+                    {getText('validationSummaryTitle')}
+                  </h2>
+                  <p
+                    id="membership-validation-description"
+                    className="mt-2 text-sm text-slate-600"
+                  >
+                    {getText('validationSummaryDescription')}
+                  </p>
+                  <ul className="mt-4 max-h-[50vh] space-y-3 overflow-y-auto">
+                    {validationItems.map((item) => (
+                      <li
+                        key={item.fieldId}
+                        className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm"
+                      >
+                        <p className="font-bold text-red-900">{item.label}</p>
+                        <p className="mt-1 text-red-800">{item.message}</p>
+                      </li>
+                    ))}
+                  </ul>
+                  <button
+                    type="button"
+                    onClick={reviewAndCorrect}
+                    className="mt-5 w-full rounded-lg bg-royal-700 px-4 py-3 text-sm font-bold text-white hover:bg-royal-800 focus:outline-none focus:ring-2 focus:ring-royal-700 focus:ring-offset-2"
+                  >
+                    {getText('reviewAndCorrect')}
+                  </button>
+                </section>
+              </div>
+            )}
+            <form noValidate onSubmit={handleSubmit} className="space-y-8">
               {error && (
                 <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-start gap-2.5">
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -208,21 +391,33 @@ export default function JoinHIAPage() {
                     <div>
                       <label className="block text-xs font-bold text-slate-700 mb-1">Company / Industry Name *</label>
                       <input
+                        id="companyName"
                         type="text"
                         required
+                        minLength={2}
+                        maxLength={200}
                         value={companyName}
-                        onChange={(e) => setCompanyName(e.target.value)}
+                        onChange={(e) => {
+                          setCompanyName(e.target.value);
+                          validate('companyName', e.target.value, 'company');
+                        }}
+                        onBlur={() => validate('companyName', companyName, 'company')}
+                        aria-invalid={Boolean(fieldErrors.companyName)}
                         placeholder="e.g. Apex Precision Engineering Pvt. Ltd."
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs focus:ring-2 focus:ring-royal-700"
+                        className={`w-full px-3 py-2 rounded-lg border text-xs focus:ring-2 focus:ring-royal-700 ${fieldErrors.companyName ? 'border-red-500' : 'border-slate-300'}`}
                       />
+                      <FieldValidationMessage error={fieldErrors.companyName} valid={validFields.companyName} />
                     </div>
 
                     <div>
                       <label className="block text-xs font-bold text-slate-700 mb-1">Industry Sector *</label>
                       <select
+                        id="industryType"
+                        required
                         value={industryType}
                         onChange={(e) => setIndustryType(e.target.value)}
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs focus:ring-2 focus:ring-royal-700 bg-white"
+                        aria-invalid={Boolean(fieldErrors.industryType)}
+                        className={`w-full px-3 py-2 rounded-lg border text-xs focus:ring-2 focus:ring-royal-700 bg-white ${fieldErrors.industryType ? 'border-red-500' : 'border-slate-300'}`}
                       >
                         <option value="Manufacturing & Heavy Machinery">Manufacturing & Heavy Machinery</option>
                         <option value="Engineering & Fabrication">Engineering & Fabrication</option>
@@ -232,6 +427,7 @@ export default function JoinHIAPage() {
                         <option value="IT, Telecom & Digital">IT, Telecom & Digital</option>
                         <option value="Chemicals & Packaging">Chemicals & Packaging</option>
                       </select>
+                      <FieldValidationMessage error={fieldErrors.industryType} valid={validFields.industryType} />
                     </div>
                   </div>
 
@@ -240,13 +436,21 @@ export default function JoinHIAPage() {
                       Factory Address in KIADB Harohalli * (Include Plot No. & Phase)
                     </label>
                     <input
+                      id="companyAddress"
                       type="text"
                       required
+                      maxLength={1000}
                       value={companyAddress}
-                      onChange={(e) => setCompanyAddress(e.target.value)}
+                      onChange={(e) => {
+                        setCompanyAddress(e.target.value);
+                        validate('companyAddress', e.target.value, 'address');
+                      }}
+                      onBlur={() => validate('companyAddress', companyAddress, 'address')}
+                      aria-invalid={Boolean(fieldErrors.companyAddress)}
                       placeholder="e.g. Plot No. 84, 2nd Phase, KIADB Harohalli Industrial Area, Ramanagara - 562112"
-                      className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs focus:ring-2 focus:ring-royal-700"
+                      className={`w-full px-3 py-2 rounded-lg border text-xs focus:ring-2 focus:ring-royal-700 ${fieldErrors.companyAddress ? 'border-red-500' : 'border-slate-300'}`}
                     />
+                    <FieldValidationMessage error={fieldErrors.companyAddress} valid={validFields.companyAddress} />
                   </div>
 
                   <div>
@@ -254,12 +458,34 @@ export default function JoinHIAPage() {
                       Statutory Registration Details (CIN / LLPIN / Udyam MSME Number)
                     </label>
                     <input
+                      id="registrationDetails"
                       type="text"
+                      maxLength={200}
                       value={registrationDetails}
                       onChange={(e) => setRegistrationDetails(e.target.value)}
                       placeholder="e.g. CIN: U28100KA2024PTC123456 or UDYAM-KR-03-0012345"
                       className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs focus:ring-2 focus:ring-royal-700"
                     />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">GSTIN (if applicable)</label>
+                    <input
+                      id="gstin"
+                      type="text"
+                      value={gstin}
+                      maxLength={15}
+                      autoCapitalize="characters"
+                      onChange={(e) => {
+                        const value = e.target.value.toUpperCase();
+                        setGstin(value);
+                        validate('gstin', value, 'gstinOptional');
+                      }}
+                      onBlur={() => validate('gstin', gstin, 'gstinOptional')}
+                      aria-invalid={Boolean(fieldErrors.gstin)}
+                      placeholder="15-character GSTIN"
+                      className={`w-full px-3 py-2 rounded-lg border text-xs focus:ring-2 focus:ring-royal-700 ${fieldErrors.gstin ? 'border-red-500' : 'border-slate-300'}`}
+                    />
+                    <FieldValidationMessage error={fieldErrors.gstin} valid={validFields.gstin} />
                   </div>
                 </div>
               </div>
@@ -275,49 +501,87 @@ export default function JoinHIAPage() {
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">Representative Full Name *</label>
                     <input
+                      id="representativeName"
                       type="text"
                       required
+                      minLength={2}
+                      maxLength={120}
                       value={representativeName}
-                      onChange={(e) => setRepresentativeName(e.target.value)}
+                      onChange={(e) => {
+                        setRepresentativeName(e.target.value);
+                        validate('representativeName', e.target.value, 'name');
+                      }}
+                      onBlur={() => validate('representativeName', representativeName, 'name')}
+                      aria-invalid={Boolean(fieldErrors.representativeName)}
                       placeholder="e.g. Suresh Gowda"
-                      className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs focus:ring-2 focus:ring-royal-700"
+                      className={`w-full px-3 py-2 rounded-lg border text-xs focus:ring-2 focus:ring-royal-700 ${fieldErrors.representativeName ? 'border-red-500' : 'border-slate-300'}`}
                     />
+                    <FieldValidationMessage error={fieldErrors.representativeName} valid={validFields.representativeName} />
                   </div>
 
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">Designation *</label>
                     <input
+                      id="representativeDesignation"
                       type="text"
                       required
+                      minLength={2}
+                      maxLength={120}
                       value={representativeDesignation}
-                      onChange={(e) => setRepresentativeDesignation(e.target.value)}
+                      onChange={(e) => {
+                        setRepresentativeDesignation(e.target.value);
+                        validate('representativeDesignation', e.target.value, 'name');
+                      }}
+                      onBlur={() => validate('representativeDesignation', representativeDesignation, 'name')}
+                      aria-invalid={Boolean(fieldErrors.representativeDesignation)}
                       placeholder="e.g. Managing Director / Partner / Plant Head"
-                      className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs focus:ring-2 focus:ring-royal-700"
+                      className={`w-full px-3 py-2 rounded-lg border text-xs focus:ring-2 focus:ring-royal-700 ${fieldErrors.representativeDesignation ? 'border-red-500' : 'border-slate-300'}`}
                     />
+                    <FieldValidationMessage error={fieldErrors.representativeDesignation} valid={validFields.representativeDesignation} />
                   </div>
 
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">Official Email Address *</label>
                     <input
+                      id="email"
                       type="email"
                       required
+                      maxLength={254}
+                      autoCapitalize="none"
+                      spellCheck={false}
                       value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+                      onChange={(e) => {
+                        setEmail(e.target.value);
+                        validate('email', e.target.value, 'email');
+                      }}
+                      onBlur={() => validate('email', email, 'email')}
+                      aria-invalid={Boolean(fieldErrors.email)}
                       placeholder="contact@company.com"
-                      className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs focus:ring-2 focus:ring-royal-700"
+                      className={`w-full px-3 py-2 rounded-lg border text-xs focus:ring-2 focus:ring-royal-700 ${fieldErrors.email ? 'border-red-500' : 'border-slate-300'}`}
                     />
+                    <FieldValidationMessage error={fieldErrors.email} valid={validFields.email} />
                   </div>
 
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">Official Mobile / Direct Phone *</label>
                     <input
+                      id="phone"
                       type="tel"
                       required
+                      inputMode="numeric"
+                      minLength={10}
+                      maxLength={16}
                       value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
+                      onChange={(e) => {
+                        setPhone(e.target.value);
+                        validate('phone', e.target.value, 'mobile');
+                      }}
+                      onBlur={() => validate('phone', phone, 'mobile')}
+                      aria-invalid={Boolean(fieldErrors.phone)}
                       placeholder="+91 98450 00000"
-                      className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs focus:ring-2 focus:ring-royal-700"
+                      className={`w-full px-3 py-2 rounded-lg border text-xs focus:ring-2 focus:ring-royal-700 ${fieldErrors.phone ? 'border-red-500' : 'border-slate-300'}`}
                     />
+                    <FieldValidationMessage error={fieldErrors.phone} valid={validFields.phone} />
                   </div>
                 </div>
 
@@ -341,13 +605,13 @@ export default function JoinHIAPage() {
                     Required Documents
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Upload official statutory files. Formats: PDF, JPG, PNG (Max 5MB each).
+                    All four documents are mandatory. Formats: PDF, JPG, PNG (Max 5MB each).
                   </p>
                 </div>
 
                 <div className="space-y-4">
                   {/* Doc 1: Company Registration Certificate */}
-                  <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                  <div className={`p-4 rounded-xl border bg-slate-50/70 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${documentErrors.companyRegistration ? 'border-red-500' : 'border-slate-200'}`}>
                     <div>
                       <span className="font-bold text-xs text-navy-900 block">
                         1. Company Registration Certificate * (Mandatory)
@@ -359,22 +623,32 @@ export default function JoinHIAPage() {
                         </p>
                       )}
                     </div>
-                    <label className="cursor-pointer px-4 py-2 bg-white hover:bg-slate-100 text-navy-900 text-xs font-semibold rounded-lg border border-slate-300 shrink-0">
-                      <span>Choose File</span>
+                    <label className={`cursor-pointer px-4 py-2 bg-white hover:bg-slate-100 text-navy-900 text-xs font-semibold rounded-lg border shrink-0 ${documentErrors.companyRegistration ? 'border-red-500' : 'border-slate-300'}`}>
+                      <span>{getText(docCompanyReg ? 'replaceFile' : 'chooseFile')}</span>
                       <input
+                        id="companyRegistration"
                         type="file"
+                        required
                         accept=".pdf,.jpg,.jpeg,.png"
-                        onChange={(e) => handleFileChange(e, setDocCompanyReg)}
-                        className="hidden"
+                        aria-invalid={Boolean(documentErrors.companyRegistration)}
+                        aria-describedby="companyRegistration-error"
+                        onChange={(e) => handleFileChange(e, 'companyRegistration', setDocCompanyReg)}
+                        className="sr-only"
                       />
                     </label>
+                    <div id="companyRegistration-error">
+                      <FieldValidationMessage
+                        error={documentErrors.companyRegistration ? getText(documentErrors.companyRegistration) : ''}
+                        valid={Boolean(docCompanyReg)}
+                      />
+                    </div>
                   </div>
 
                   {/* Doc 2: GST Registration */}
-                  <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                  <div className={`p-4 rounded-xl border bg-slate-50/70 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${documentErrors.gstCertificate ? 'border-red-500' : 'border-slate-200'}`}>
                     <div>
                       <span className="font-bold text-xs text-navy-900 block">
-                        2. GST Registration Certificate (GSTIN)
+                        2. GST Registration Certificate (GSTIN) * (Mandatory)
                       </span>
                       <p className="text-[11px] text-slate-500">Government GST certificate copy showing Harohalli principal address.</p>
                       {docGST && (
@@ -383,22 +657,32 @@ export default function JoinHIAPage() {
                         </p>
                       )}
                     </div>
-                    <label className="cursor-pointer px-4 py-2 bg-white hover:bg-slate-100 text-navy-900 text-xs font-semibold rounded-lg border border-slate-300 shrink-0">
-                      <span>Choose File</span>
+                    <label className={`cursor-pointer px-4 py-2 bg-white hover:bg-slate-100 text-navy-900 text-xs font-semibold rounded-lg border shrink-0 ${documentErrors.gstCertificate ? 'border-red-500' : 'border-slate-300'}`}>
+                      <span>{getText(docGST ? 'replaceFile' : 'chooseFile')}</span>
                       <input
+                        id="gstCertificate"
                         type="file"
+                        required
                         accept=".pdf,.jpg,.jpeg,.png"
-                        onChange={(e) => handleFileChange(e, setDocGST)}
-                        className="hidden"
+                        aria-invalid={Boolean(documentErrors.gstCertificate)}
+                        aria-describedby="gstCertificate-error"
+                        onChange={(e) => handleFileChange(e, 'gstCertificate', setDocGST)}
+                        className="sr-only"
                       />
                     </label>
+                    <div id="gstCertificate-error">
+                      <FieldValidationMessage
+                        error={documentErrors.gstCertificate ? getText(documentErrors.gstCertificate) : ''}
+                        valid={Boolean(docGST)}
+                      />
+                    </div>
                   </div>
 
                   {/* Doc 3: Representative ID Proof */}
-                  <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                  <div className={`p-4 rounded-xl border bg-slate-50/70 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${documentErrors.representativeId ? 'border-red-500' : 'border-slate-200'}`}>
                     <div>
                       <span className="font-bold text-xs text-navy-900 block">
-                        3. Authorised Representative ID Proof
+                        3. Authorised Representative ID Proof * (Mandatory)
                       </span>
                       <p className="text-[11px] text-slate-500">Aadhaar Card, Passport, or PAN card of director / authorized signatory.</p>
                       {docRepID && (
@@ -407,22 +691,32 @@ export default function JoinHIAPage() {
                         </p>
                       )}
                     </div>
-                    <label className="cursor-pointer px-4 py-2 bg-white hover:bg-slate-100 text-navy-900 text-xs font-semibold rounded-lg border border-slate-300 shrink-0">
-                      <span>Choose File</span>
+                    <label className={`cursor-pointer px-4 py-2 bg-white hover:bg-slate-100 text-navy-900 text-xs font-semibold rounded-lg border shrink-0 ${documentErrors.representativeId ? 'border-red-500' : 'border-slate-300'}`}>
+                      <span>{getText(docRepID ? 'replaceFile' : 'chooseFile')}</span>
                       <input
+                        id="representativeId"
                         type="file"
+                        required
                         accept=".pdf,.jpg,.jpeg,.png"
-                        onChange={(e) => handleFileChange(e, setDocRepID)}
-                        className="hidden"
+                        aria-invalid={Boolean(documentErrors.representativeId)}
+                        aria-describedby="representativeId-error"
+                        onChange={(e) => handleFileChange(e, 'representativeId', setDocRepID)}
+                        className="sr-only"
                       />
                     </label>
+                    <div id="representativeId-error">
+                      <FieldValidationMessage
+                        error={documentErrors.representativeId ? getText(documentErrors.representativeId) : ''}
+                        valid={Boolean(docRepID)}
+                      />
+                    </div>
                   </div>
 
                   {/* Doc 4: Company Profile / Brochure */}
-                  <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                  <div className={`p-4 rounded-xl border bg-slate-50/70 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${documentErrors.companyProfile ? 'border-red-500' : 'border-slate-200'}`}>
                     <div>
                       <span className="font-bold text-xs text-navy-900 block">
-                        4. Company Profile / Capabilities Brochure
+                        4. Company Profile / Capabilities Brochure * (Mandatory)
                       </span>
                       <p className="text-[11px] text-slate-500">Corporate deck or product catalogue for the HIA Members Directory.</p>
                       {docBrochure && (
@@ -431,15 +725,25 @@ export default function JoinHIAPage() {
                         </p>
                       )}
                     </div>
-                    <label className="cursor-pointer px-4 py-2 bg-white hover:bg-slate-100 text-navy-900 text-xs font-semibold rounded-lg border border-slate-300 shrink-0">
-                      <span>Choose File</span>
+                    <label className={`cursor-pointer px-4 py-2 bg-white hover:bg-slate-100 text-navy-900 text-xs font-semibold rounded-lg border shrink-0 ${documentErrors.companyProfile ? 'border-red-500' : 'border-slate-300'}`}>
+                      <span>{getText(docBrochure ? 'replaceFile' : 'chooseFile')}</span>
                       <input
+                        id="companyProfile"
                         type="file"
+                        required
                         accept=".pdf,.jpg,.jpeg,.png"
-                        onChange={(e) => handleFileChange(e, setDocBrochure)}
-                        className="hidden"
+                        aria-invalid={Boolean(documentErrors.companyProfile)}
+                        aria-describedby="companyProfile-error"
+                        onChange={(e) => handleFileChange(e, 'companyProfile', setDocBrochure)}
+                        className="sr-only"
                       />
                     </label>
+                    <div id="companyProfile-error">
+                      <FieldValidationMessage
+                        error={documentErrors.companyProfile ? getText(documentErrors.companyProfile) : ''}
+                        valid={Boolean(docBrochure)}
+                      />
+                    </div>
                   </div>
                 </div>
               </div>
@@ -448,21 +752,36 @@ export default function JoinHIAPage() {
               <div className="pt-4 border-t border-slate-200">
                 <label className="flex items-start gap-3 cursor-pointer">
                   <input
+                    id="termsAccepted"
                     type="checkbox"
+                    required
                     checked={termsAccepted}
-                    onChange={(e) => setTermsAccepted(e.target.checked)}
-                    className="mt-1 h-4 w-4 rounded border-slate-300 text-royal-700 focus:ring-royal-700"
+                    aria-invalid={Boolean(termsError)}
+                    aria-describedby={termsError ? 'termsAccepted-error' : undefined}
+                    onChange={(e) => {
+                      setTermsAccepted(e.target.checked);
+                      if (e.target.checked) setTermsError('');
+                    }}
+                    className={`mt-1 h-4 w-4 rounded border-slate-300 text-royal-700 focus:ring-royal-700 ${termsError ? 'ring-2 ring-red-500' : ''}`}
                   />
-                  <span className="text-xs text-slate-700 leading-relaxed">
-                    I hereby certify that all information submitted is accurate and represents an active enterprise operating in KIADB Harohalli.
+                  <span className={`text-xs leading-relaxed ${termsError ? 'text-red-700' : 'text-slate-700'}`}>
+                    I hereby certify that all information submitted is accurate and represents an active enterprise operating in KIADB Harohalli. *
                     I agree to abide by the bylaws, rules, and circulars of Harohalli Industrial Association (HIA).
                     I acknowledge that membership approval is subject to Secretariat scrutiny and verification of annual membership dues.
                   </span>
                 </label>
+                <div id="termsAccepted-error">
+                  <FieldValidationMessage error={termsError} />
+                </div>
               </div>
 
               {/* SUBMIT BUTTON */}
               <div>
+                {submitting && (
+                  <p className="mb-3 text-center text-xs text-royal-700">
+                    Uploading private documents: {uploadProgress}%
+                  </p>
+                )}
                 <button
                   type="submit"
                   disabled={submitting}
@@ -473,6 +792,7 @@ export default function JoinHIAPage() {
                 </button>
               </div>
             </form>
+            </>
           )}
         </div>
       </div>

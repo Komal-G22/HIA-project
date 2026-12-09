@@ -176,7 +176,7 @@ export default function OpportunitiesPage() {
 
                   <div className="flex items-center gap-2 mb-3">
                     <Building2 className="w-3.5 h-3.5 text-royal-700 shrink-0" />
-                    <span className="text-xs font-bold text-royal-700">{opp.company.name}</span>
+                    <span className="text-xs font-bold text-royal-700" data-no-translate="true">{opp.company.name}</span>
                   </div>
 
                   <p className="text-xs text-slate-600 line-clamp-3 mb-4 leading-relaxed">

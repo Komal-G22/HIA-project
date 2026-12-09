@@ -1,5 +1,11 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/backend/db';
+import {
+  isRecord,
+  normalizeEmail,
+  normalizeIndianMobile,
+  normalizeRequiredText,
+} from '@/lib/shared/validation';
 
 export async function POST(
   req: Request,
@@ -7,7 +13,10 @@ export async function POST(
 ) {
   try {
     const { id } = await params;
-    const body = await req.json();
+    const body: unknown = await req.json().catch(() => null);
+    if (!isRecord(body)) {
+      return NextResponse.json({ error: 'Please provide valid application details.' }, { status: 400 });
+    }
     const {
       applicantName,
       email,
@@ -18,11 +27,27 @@ export async function POST(
       additionalInfo,
     } = body;
 
-    if (!applicantName || !email || !phone) {
+    const normalizedName = normalizeRequiredText(applicantName, 2, 120);
+    const normalizedEmail = normalizeEmail(email);
+    const normalizedPhone = normalizeIndianMobile(phone);
+    if (!normalizedName || !normalizedEmail || !normalizedPhone) {
       return NextResponse.json(
-        { error: 'Name, email, and phone number are required' },
+        { error: 'Enter a valid name, email address, and 10-digit Indian mobile number.' },
         { status: 400 }
       );
+    }
+    if (
+      experienceYears !== undefined &&
+      experienceYears !== '' &&
+      (!/^\d{1,2}$/.test(String(experienceYears)) || Number(experienceYears) > 60)
+    ) {
+      return NextResponse.json({ error: 'Enter a valid number of years of experience.' }, { status: 400 });
+    }
+    if (
+      (qualifications !== undefined && (typeof qualifications !== 'string' || qualifications.length > 2000)) ||
+      (additionalInfo !== undefined && (typeof additionalInfo !== 'string' || additionalInfo.length > 5000))
+    ) {
+      return NextResponse.json({ error: 'Application details exceed the allowed length.' }, { status: 400 });
     }
 
     const opportunity = await prisma.opportunity.findUnique({
@@ -45,13 +70,13 @@ export async function POST(
     const application = await prisma.jobApplication.create({
       data: {
         opportunityId: id,
-        applicantName: applicantName.trim(),
-        email: email.toLowerCase().trim(),
-        phone: phone.trim(),
-        experienceYears: experienceYears || '',
-        qualifications: qualifications || '',
-        resumeUrl: resumeUrl || '/resumes/sample_resume.pdf',
-        additionalInfo: additionalInfo || '',
+        applicantName: normalizedName,
+        email: normalizedEmail,
+        phone: normalizedPhone,
+        experienceYears: experienceYears === undefined ? '' : String(experienceYears),
+        qualifications: typeof qualifications === 'string' ? qualifications.trim() : '',
+        resumeUrl: typeof resumeUrl === 'string' ? resumeUrl : '',
+        additionalInfo: typeof additionalInfo === 'string' ? additionalInfo.trim() : '',
         status: 'SUBMITTED',
       },
     });
@@ -61,7 +86,7 @@ export async function POST(
       data: {
         recipientRole: 'MEMBER',
         title: `New Job Application: ${opportunity.title}`,
-        message: `${applicantName} submitted an application for ${opportunity.title}.`,
+        message: `${normalizedName} submitted an application for ${opportunity.title}.`,
         link: '/member/opportunities',
       },
     });

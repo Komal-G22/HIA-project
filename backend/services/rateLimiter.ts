@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import prisma from '../db/client';
 
 export interface RateLimitResult {
@@ -9,6 +10,17 @@ export interface RateLimitResult {
 const IN_MEMORY_FALLBACK = new Map<string, { count: number; resetAt: number }>();
 const MAX_REQUESTS = 60; // 60 requests per minute
 const WINDOW_MS = 60 * 1000;
+
+export function getTrustedClientIp(request: Pick<Request, 'headers'>): string {
+  // Vercel overwrites x-forwarded-for; other runtimes expose no trusted peer IP here.
+  if (process.env.VERCEL !== '1') return 'unknown';
+
+  const forwarded = request.headers.get('x-forwarded-for')?.trim();
+  if (!forwarded || forwarded.includes(',') || !isIP(forwarded)) {
+    return 'unknown';
+  }
+  return forwarded.toLowerCase();
+}
 
 /**
  * Distributed rate limiter backed by Neon PostgreSQL atomic upsert.
@@ -62,9 +74,10 @@ export async function checkDistributedRateLimit(
 
   // Resilient fallback to local process memory if database is temporarily unreachable
   const now = Date.now();
-  const mem = IN_MEMORY_FALLBACK.get(ip);
+  const fallbackKey = `${endpoint}:${ip}`;
+  const mem = IN_MEMORY_FALLBACK.get(fallbackKey);
   if (!mem || mem.resetAt < now) {
-    IN_MEMORY_FALLBACK.set(ip, { count: 1, resetAt: now + WINDOW_MS });
+    IN_MEMORY_FALLBACK.set(fallbackKey, { count: 1, resetAt: now + WINDOW_MS });
     return { allowed: true, count: 1 };
   }
   if (mem.count >= MAX_REQUESTS) {

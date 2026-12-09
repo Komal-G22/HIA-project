@@ -5,21 +5,13 @@ import {
   translateBatch,
   isSupportedLanguage,
 } from '@/backend/services/translationService';
-import { checkDistributedRateLimit } from '@/backend/services/rateLimiter';
+import {
+  checkDistributedRateLimit,
+  getTrustedClientIp,
+} from '@/backend/services/rateLimiter';
+import { shouldSkipTranslation } from '@/lib/shared/translationPrivacy';
 
 export const runtime = 'nodejs';
-
-function getClientIp(request: NextRequest): string {
-  const forwarded = request.headers.get('x-forwarded-for');
-  if (forwarded) {
-    return forwarded.split(',')[0].trim();
-  }
-  const realIp = request.headers.get('x-real-ip');
-  if (realIp) {
-    return realIp.trim();
-  }
-  return '127.0.0.1';
-}
 
 function isValidOrigin(request: NextRequest): boolean {
   const origin = request.headers.get('origin');
@@ -47,7 +39,7 @@ export async function POST(request: NextRequest) {
     }
 
     // 2. Distributed IP-based rate limiting (Neon PostgreSQL backed)
-    const clientIp = getClientIp(request);
+    const clientIp = getTrustedClientIp(request);
     const rateCheck = await checkDistributedRateLimit(clientIp, 'translate');
     if (!rateCheck.allowed) {
       return NextResponse.json(
@@ -74,12 +66,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!isSupportedLanguage(language)) {
-      return NextResponse.json(
-        { error: 'Unsupported language.' },
-        { status: 400 }
-      );
-    }
+    const normalizedLanguage = isSupportedLanguage(language) ? language : 'en';
 
     if (items.length === 0 || items.length > 50) {
       return NextResponse.json(
@@ -126,13 +113,24 @@ export async function POST(request: NextRequest) {
 
     const translations = await translateBatch({
       items,
-      language,
+      language: normalizedLanguage,
     });
+    const failedKeys =
+      normalizedLanguage === 'kn'
+        ? items
+            .filter(
+              (item: { key: string; text: string }) =>
+                !shouldSkipTranslation(item.text) &&
+                translations[item.key] === item.text
+            )
+            .map((item: { key: string }) => item.key)
+        : [];
 
     return NextResponse.json({
       success: true,
-      language,
+      language: normalizedLanguage,
       translations,
+      failedKeys,
     });
   } catch (error) {
     console.error('Translation API error:', error);

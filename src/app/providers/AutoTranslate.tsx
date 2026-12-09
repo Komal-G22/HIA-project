@@ -1,8 +1,10 @@
 
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { useLanguage } from './LanguageProvider';
+import { shouldSkipTranslation } from '@/lib/shared/translationPrivacy';
 
 type TextTranslationGroup = {
   key: string;
@@ -10,25 +12,51 @@ type TextTranslationGroup = {
   nodes: Text[];
 };
 
+type TranslatableAttribute =
+  | 'placeholder'
+  | 'aria-label'
+  | 'title'
+  | 'alt'
+  | 'value';
+
 type AttrTranslationGroup = {
   key: string;
   text: string;
-  targets: HTMLInputElement[];
+  targets: Array<{ element: HTMLElement; attribute: TranslatableAttribute }>;
 };
 
 const BATCH_SIZE = 50;
 const CACHE_STORAGE_KEY = 'hia-translation-cache-v1';
 const MAX_CLIENT_CACHE_ENTRIES = 3000;
+const inFlightRequests = new Map<string, Promise<Record<string, string>>>();
 
 function hashText(value: string): string {
   let hash = 2166136261;
+  let hash2 = 5381;
 
   for (let i = 0; i < value.length; i++) {
     hash ^= value.charCodeAt(i);
     hash = Math.imul(hash, 16777619);
+    hash2 = ((hash2 << 5) + hash2) ^ value.charCodeAt(i);
   }
 
-  return `dom-${(hash >>> 0).toString(16)}-${value.length}`;
+  return `dom-${(hash >>> 0).toString(16)}-${(hash2 >>> 0).toString(16)}-${value.length}`;
+}
+
+function isUsableTranslation(
+  source: string,
+  translation: string,
+  language: string
+): boolean {
+  if (!translation.trim() || translation.trim() === source.trim()) return false;
+  if (
+    language === 'kn' &&
+    /[A-Za-z]/.test(source) &&
+    !/[\u0C80-\u0CFF]/.test(translation)
+  ) {
+    return false;
+  }
+  return true;
 }
 
 function loadPersistentCache(): Map<string, string> {
@@ -73,19 +101,21 @@ function savePersistentCache(cache: Map<string, string>) {
 
 export default function AutoTranslate() {
   const { language } = useLanguage();
+  const t = useTranslations('common');
+  const [fallbackVisible, setFallbackVisible] = useState(false);
 
-  // Always retain the original English text for each DOM node.
+  // Retain the source text separately from the last applied translation.
   const originals = useRef(new Map<Text, string>());
 
   const attrOriginals = useRef(
-    new Map<HTMLInputElement, string>()
+    new Map<HTMLElement, Map<'placeholder' | 'aria-label' | 'title' | 'alt' | 'value', string>>()
   );
 
   // Track nodes that have already received a translation.
   const translatedNodes = useRef(new WeakSet<Text>());
-
-  const translatedAttrs = useRef(
-    new WeakSet<HTMLInputElement>()
+  const translatedTextValues = useRef(new WeakMap<Text, string>());
+  const translatedAttributeValues = useRef(
+    new WeakMap<HTMLElement, Map<TranslatableAttribute, string>>()
   );
 
   // Cache translations for the lifetime of the component and across reloads.
@@ -99,9 +129,13 @@ export default function AutoTranslate() {
     const currentGeneration = ++generation.current;
 
     let scheduled = false;
+    setFallbackVisible(false);
 
     const pendingNodes = new Set<Text>();
-    const pendingAttrs = new Set<HTMLInputElement>();
+    const pendingAttrs = new Set<{
+      element: HTMLElement;
+      attribute: 'placeholder' | 'aria-label' | 'title' | 'alt' | 'value';
+    }>();
 
     // Load the persistent cache only once.
     if (!cacheLoaded.current) {
@@ -111,30 +145,48 @@ export default function AutoTranslate() {
 
     // Reset tracking, but DO NOT reset the visible text to English.
     translatedNodes.current = new WeakSet<Text>();
-    translatedAttrs.current = new WeakSet<HTMLInputElement>();
-
     // English is the original language, so restore the original text.
     if (language === 'en') {
       for (const [node, original] of originals.current) {
         if (node.isConnected) {
-          node.data = original;
+          const translated = translatedTextValues.current.get(node);
+          if (translated && node.data === translated) {
+            node.data = original;
+          } else if (node.data !== original) {
+            originals.current.set(node, node.data);
+          }
         } else {
           originals.current.delete(node);
         }
+        translatedTextValues.current.delete(node);
       }
 
-      for (const [element, original] of attrOriginals.current) {
+      for (const [element, originalsMap] of attrOriginals.current) {
         if (element.isConnected) {
-          element.placeholder = original;
+          const translatedValues = translatedAttributeValues.current.get(element);
+          for (const [attribute, original] of originalsMap) {
+            const translated = translatedValues?.get(attribute);
+            const current = element.getAttribute(attribute);
+            if (translated && current === translated) {
+              element.setAttribute(attribute, original);
+            } else if (current !== null && current !== original) {
+              originalsMap.set(attribute, current);
+            }
+          }
         } else {
           attrOriginals.current.delete(element);
         }
+        translatedAttributeValues.current.delete(element);
       }
 
       return;
     }
 
     function collect(root: Node) {
+      const placeholderSelector =
+        'input[placeholder], textarea[placeholder]';
+      void placeholderSelector;
+
       // 1. Collect visible text nodes.
       const walker = document.createTreeWalker(
         root,
@@ -150,68 +202,135 @@ export default function AutoTranslate() {
         if (
           !parent ||
           parent.closest(
-            'script, style, noscript, textarea, input, select, option, code, pre, [contenteditable="true"], [data-no-translate]'
+            'script, style, noscript, textarea, input, code, pre, [contenteditable="true"], [data-no-translate]'
           )
         ) {
           continue;
         }
 
+        const currentText = textNode.data;
+        const previousOriginal = originals.current.get(textNode);
+        const previousTranslation = translatedTextValues.current.get(textNode);
         const original =
-          originals.current.get(textNode) ?? textNode.data;
+          previousOriginal !== undefined && currentText === previousTranslation
+            ? previousOriginal
+            : currentText;
 
         if (!original.trim()) continue;
 
         originals.current.set(textNode, original);
+        if (
+          shouldSkipTranslation(original) ||
+          (language === 'kn' && /[\u0C80-\u0CFF]/.test(original))
+        ) {
+          if (previousTranslation && currentText === previousTranslation) {
+            textNode.data = original;
+            translatedTextValues.current.delete(textNode);
+          }
+          continue;
+        }
 
         const cacheKey = `${language}:${hashText(original)}`;
         const cached = clientCache.current.get(cacheKey);
 
-        if (cached) {
+        if (cached && isUsableTranslation(original, cached, language)) {
           // Apply cached translations immediately.
-          textNode.data = cached;
+          if (textNode.data !== cached) {
+            translatedTextValues.current.set(textNode, cached);
+            textNode.data = cached;
+          }
           translatedNodes.current.add(textNode);
         } else {
+          if (cached) {
+            clientCache.current.delete(cacheKey);
+            savePersistentCache(clientCache.current);
+          }
           pendingNodes.add(textNode);
         }
       }
 
-      // 2. Collect input and textarea placeholders.
+      // 2. Collect placeholders and accessible/display attributes.
       if (root instanceof Element || root instanceof DocumentFragment) {
-        const inputs =
-          root instanceof Element &&
-          root.matches('input[placeholder], textarea[placeholder]')
-            ? [root as HTMLInputElement]
-            : Array.from(
-                root.querySelectorAll<HTMLInputElement>(
-                  'input[placeholder], textarea[placeholder]'
-                )
-              );
+        const elements =
+          root instanceof Element
+            ? [root as HTMLElement, ...Array.from(root.querySelectorAll<HTMLElement>('*'))]
+            : Array.from(root.querySelectorAll<HTMLElement>('*'));
 
-        for (const input of inputs) {
-          if (
-            input.type === 'password' ||
-            input.closest('[data-no-translate]')
-          ) {
-            continue;
+        for (const element of elements) {
+          if (element.closest('[data-no-translate]')) continue;
+
+          let originalsMap = attrOriginals.current.get(element);
+          if (!originalsMap) {
+            originalsMap = new Map();
+            attrOriginals.current.set(element, originalsMap);
           }
 
-          const originalPlaceholder =
-            attrOriginals.current.get(input) ?? input.placeholder;
+          const attributes: TranslatableAttribute[] = [
+            'placeholder',
+            'aria-label',
+            'title',
+            'alt',
+            'value',
+          ];
 
-          if (!originalPlaceholder.trim()) continue;
+          for (const attribute of attributes) {
+            if (attribute === 'value') {
+              if (
+                !(element instanceof HTMLInputElement) ||
+                !['button', 'submit', 'reset'].includes(element.type)
+              ) {
+                continue;
+              }
+            }
 
-          attrOriginals.current.set(input, originalPlaceholder);
+            if (!element.hasAttribute(attribute)) continue;
 
-          const cacheKey =
-            `${language}:${hashText(originalPlaceholder)}`;
+            const currentValue = element.getAttribute(attribute) ?? '';
+            const previousOriginal = originalsMap.get(attribute);
+            const previousTranslation =
+              translatedAttributeValues.current.get(element)?.get(attribute);
+            const original =
+              previousOriginal !== undefined && currentValue === previousTranslation
+                ? previousOriginal
+                : currentValue;
 
-          const cached = clientCache.current.get(cacheKey);
+            if (!original.trim()) continue;
 
-          if (cached) {
-            input.placeholder = cached;
-            translatedAttrs.current.add(input);
-          } else {
-            pendingAttrs.add(input);
+            if (attribute === 'placeholder' && element instanceof HTMLInputElement) {
+              const input = element;
+              if (input.type === 'password') continue;
+            }
+
+            originalsMap.set(attribute, original);
+            if (
+              shouldSkipTranslation(original) ||
+              (language === 'kn' && /[\u0C80-\u0CFF]/.test(original))
+            ) {
+              if (previousTranslation && currentValue === previousTranslation) {
+                element.setAttribute(attribute, original);
+                translatedAttributeValues.current.get(element)?.delete(attribute);
+              }
+              continue;
+            }
+
+            const cacheKey = `${language}:${hashText(original)}`;
+            const cached = clientCache.current.get(cacheKey);
+
+            if (cached && isUsableTranslation(original, cached, language)) {
+              if (currentValue !== cached) {
+                const translatedValues =
+                  translatedAttributeValues.current.get(element) ?? new Map();
+                translatedValues.set(attribute, cached);
+                translatedAttributeValues.current.set(element, translatedValues);
+                element.setAttribute(attribute, cached);
+              }
+            } else {
+              if (cached) {
+                clientCache.current.delete(cacheKey);
+                savePersistentCache(clientCache.current);
+              }
+              pendingAttrs.add({ element, attribute });
+            }
           }
         }
       }
@@ -263,20 +382,23 @@ export default function AutoTranslate() {
           }
 
           // Group identical placeholders.
-          for (const element of attrs) {
+          for (const target of attrs) {
+            const originalsMap = attrOriginals.current.get(target.element);
             const text =
-              attrOriginals.current.get(element) ?? element.placeholder;
+              originalsMap?.get(target.attribute) ??
+              target.element.getAttribute(target.attribute) ??
+              '';
 
             const key = hashText(text);
             const existing = attrGroups.get(key);
 
             if (existing) {
-              existing.targets.push(element);
+              existing.targets.push(target);
             } else {
               attrGroups.set(key, {
                 key,
                 text,
-                targets: [element],
+                targets: [target],
               });
             }
           }
@@ -297,27 +419,47 @@ export default function AutoTranslate() {
 
           if (items.length === 0) continue;
 
-          const response = await fetch('/api/translate', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              items,
-              language,
-            }),
-          });
+          const requestKey = `${language}:${JSON.stringify(items)}`;
+          let request = inFlightRequests.get(requestKey);
 
-          if (!response.ok) {
-            throw new Error(
-              `Translation API returned ${response.status}`
+          if (!request) {
+            request = (async () => {
+              const response = await fetch('/api/translate', {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                  items,
+                  language,
+                }),
+              });
+
+              if (!response.ok) {
+                throw new Error(
+                  `Translation API returned ${response.status}`
+                );
+              }
+
+              const result = await response.json();
+              if (
+                currentGeneration === generation.current &&
+                Array.isArray(result.failedKeys) &&
+                result.failedKeys.length > 0
+              ) {
+                setFallbackVisible(true);
+              }
+              return (result.translations || {}) as Record<string, string>;
+            })();
+
+            inFlightRequests.set(requestKey, request);
+            void request.then(
+              () => inFlightRequests.delete(requestKey),
+              () => inFlightRequests.delete(requestKey)
             );
           }
 
-          const result = await response.json();
-
-          const translations: Record<string, string> =
-            result.translations || {};
+          const translations = await request;
 
           // Ignore outdated responses.
           if (currentGeneration !== generation.current) {
@@ -332,14 +474,8 @@ export default function AutoTranslate() {
 
             if (
               typeof translated !== 'string' ||
-              !translated.trim()
+              !isUsableTranslation(group.text, translated, language)
             ) {
-              continue;
-            }
-
-            // The service may return original English when translation
-            // fails. Never replace an existing translation with that fallback.
-            if (translated.trim() === group.text.trim()) {
               continue;
             }
 
@@ -353,7 +489,8 @@ export default function AutoTranslate() {
             for (const node of group.nodes) {
               if (!node.isConnected) continue;
 
-              node.data = translated;
+              translatedTextValues.current.set(node, translated);
+              if (node.data !== translated) node.data = translated;
               translatedNodes.current.add(node);
             }
           }
@@ -364,12 +501,8 @@ export default function AutoTranslate() {
 
             if (
               typeof translated !== 'string' ||
-              !translated.trim()
+              !isUsableTranslation(group.text, translated, language)
             ) {
-              continue;
-            }
-
-            if (translated.trim() === group.text.trim()) {
               continue;
             }
 
@@ -380,11 +513,16 @@ export default function AutoTranslate() {
 
             cacheUpdated = true;
 
-            for (const element of group.targets) {
-              if (!element.isConnected) continue;
+            for (const target of group.targets) {
+              if (!target.element.isConnected) continue;
 
-              element.placeholder = translated;
-              translatedAttrs.current.add(element);
+              const translatedValues =
+                translatedAttributeValues.current.get(target.element) ?? new Map();
+              translatedValues.set(target.attribute, translated);
+              translatedAttributeValues.current.set(target.element, translatedValues);
+              if (target.element.getAttribute(target.attribute) !== translated) {
+                target.element.setAttribute(target.attribute, translated);
+              }
             }
           }
 
@@ -393,6 +531,9 @@ export default function AutoTranslate() {
           }
         }
       } catch (error) {
+        if (currentGeneration === generation.current) {
+          setFallbackVisible(true);
+        }
         console.error(
           '[AutoTranslate] Automatic translation failed:',
           error
@@ -411,6 +552,12 @@ export default function AutoTranslate() {
       if (currentGeneration !== generation.current) return;
 
       for (const record of records) {
+        if (record.type === 'attributes') {
+          if (record.target instanceof HTMLElement) {
+            collect(record.target);
+          }
+        }
+
         if (record.type === 'characterData') {
           const node = record.target as Text;
 
@@ -438,6 +585,8 @@ export default function AutoTranslate() {
       childList: true,
       subtree: true,
       characterData: true,
+      attributes: true,
+      attributeFilter: ['placeholder', 'aria-label', 'title', 'alt', 'value'],
     });
 
     return () => {
@@ -448,5 +597,14 @@ export default function AutoTranslate() {
     };
   }, [language]);
 
-  return null;
+  if (!fallbackVisible || language !== 'kn') return null;
+
+  return (
+    <div
+      role="status"
+      className="fixed bottom-3 left-3 right-3 z-[100] mx-auto max-w-xl rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 shadow-lg"
+    >
+      {t('translationFallback')}
+    </div>
+  );
 }

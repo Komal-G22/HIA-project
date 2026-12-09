@@ -1,6 +1,13 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/backend/db';
 import { getCurrentUser } from '@/backend/auth';
+import { Prisma } from '@prisma/client';
+import {
+  isRecord,
+  normalizeEmail,
+  normalizeIndianContactPhone,
+  normalizeRequiredText,
+} from '@/lib/shared/validation';
 
 export async function GET(
   req: Request,
@@ -74,40 +81,93 @@ export async function PATCH(
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
-    const body = await req.json();
-    const {
-      name,
-      sector,
-      address,
-      website,
-      contactEmail,
-      contactPhone,
-      productsServices,
-      description,
-      logo,
-      isPublic,
-      status,
-      validUntil,
-    } = body;
+    const body: unknown = await req.json().catch(() => null);
+    if (!isRecord(body)) {
+      return NextResponse.json({ error: 'Please provide valid company details.' }, { status: 400 });
+    }
 
-    const updateData: any = {};
-    if (name) updateData.name = name;
-    if (sector) updateData.sector = sector;
-    if (address) updateData.address = address;
-    if (website !== undefined) updateData.website = website;
-    if (contactEmail) updateData.contactEmail = contactEmail;
-    if (contactPhone) updateData.contactPhone = contactPhone;
-    if (productsServices) updateData.productsServices = productsServices;
-    if (description) updateData.description = description;
-    if (logo) updateData.logo = logo;
+    const updateData: Prisma.CompanyUpdateInput = {};
+    for (const [field, maxLength] of [
+      ['name', 200],
+      ['sector', 120],
+      ['address', 1000],
+      ['productsServices', 3000],
+      ['description', 5000],
+      ['logo', 1000],
+    ] as const) {
+      if (body[field] === undefined) continue;
+      const value = normalizeRequiredText(body[field], 1, maxLength);
+      if (!value) {
+        return NextResponse.json({ error: `${field} is required and must be valid.` }, { status: 400 });
+      }
+      updateData[field] = value;
+    }
+
+    if (body.website !== undefined) {
+      if (body.website === '') updateData.website = null;
+      else if (typeof body.website !== 'string') {
+        return NextResponse.json({ error: 'Enter a valid company website.' }, { status: 400 });
+      } else {
+        try {
+          const website = new URL(body.website.trim());
+          if (!['http:', 'https:'].includes(website.protocol) || !website.hostname.includes('.')) {
+            throw new Error('Invalid URL');
+          }
+          updateData.website = website.toString();
+        } catch {
+          return NextResponse.json({ error: 'Enter a valid company website.' }, { status: 400 });
+        }
+      }
+    }
+
+    if (body.contactEmail !== undefined) {
+      const contactEmail = normalizeEmail(body.contactEmail);
+      if (!contactEmail) {
+        return NextResponse.json({ error: 'Please enter a valid contact email address.' }, { status: 400 });
+      }
+      updateData.contactEmail = contactEmail;
+    }
+
+    if (body.contactPhone !== undefined) {
+      const contactPhone = normalizeIndianContactPhone(body.contactPhone);
+      if (!contactPhone) {
+        return NextResponse.json({ error: 'Enter a valid Indian contact number.' }, { status: 400 });
+      }
+      updateData.contactPhone = contactPhone;
+    }
 
     // Admin only fields
     if (isAdmin) {
-      if (isPublic !== undefined) updateData.isPublic = isPublic;
-      if (status !== undefined) updateData.status = status;
-      if (validUntil !== undefined) updateData.validUntil = new Date(validUntil);
+      if (body.isPublic !== undefined) {
+        if (typeof body.isPublic !== 'boolean') {
+          return NextResponse.json({ error: 'Public visibility must be true or false.' }, { status: 400 });
+        }
+        updateData.isPublic = body.isPublic;
+      }
+      if (body.status !== undefined) {
+        if (typeof body.status !== 'string' || !['ACTIVE', 'SUSPENDED', 'PENDING'].includes(body.status)) {
+          return NextResponse.json({ error: 'Invalid company status.' }, { status: 400 });
+        }
+        updateData.status = body.status;
+      }
+      if (body.validUntil !== undefined) {
+        const validUntil = new Date(String(body.validUntil));
+        if (!Number.isFinite(validUntil.getTime())) {
+          return NextResponse.json({ error: 'Enter a valid membership expiry date.' }, { status: 400 });
+        }
+        updateData.validUntil = validUntil;
+      }
+    } else if (
+      body.isPublic !== undefined ||
+      body.status !== undefined ||
+      body.validUntil !== undefined
+    ) {
+      return NextResponse.json({ error: 'Only administrators can change membership status.' }, { status: 403 });
     }
 
+    if (Object.keys(updateData).length === 0) {
+      return NextResponse.json({ error: 'No valid company details were provided.' }, { status: 400 });
+    }
     const updated = await prisma.company.update({
       where: { id },
       data: updateData,

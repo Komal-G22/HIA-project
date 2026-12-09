@@ -6,6 +6,8 @@ export type SessionUser = {
   companyId: string | null;
   companyName: string | null;
   membershipNo: string | null;
+  phone: string | null;
+  profileImageUrl: string | null;
 };
 
 export type ParticipantInput = {

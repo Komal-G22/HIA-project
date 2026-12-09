@@ -217,7 +217,7 @@ export default function MembersDirectoryPage() {
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-4">
-                    <span className="text-xs font-bold text-royal-800 bg-royal-50 px-2.5 py-0.5 rounded border border-royal-200 font-mono">
+                    <span className="text-xs font-bold text-royal-800 bg-royal-50 px-2.5 py-0.5 rounded border border-royal-200 font-mono" data-no-translate="true">
                       {company.membershipNo || 'HIA Member'}
                     </span>
                     <span className="text-xs font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded truncate max-w-[140px]">
@@ -233,16 +233,17 @@ export default function MembersDirectoryPage() {
                           'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?w=100&auto=format&fit=crop&q=80'
                         }
                         alt={company.name}
+                        data-no-translate="true"
                         className="w-full h-full object-cover"
                       />
                     </div>
                     <div>
-                      <h3 className="font-bold text-navy-900 text-base leading-snug">
+                      <h3 className="font-bold text-navy-900 text-base leading-snug" data-no-translate="true">
                         {company.name}
                       </h3>
                       <p className="text-xs text-slate-500 flex items-center gap-1 mt-1">
                         <MapPin className="w-3.5 h-3.5 text-royal-700 shrink-0" />
-                        <span className="truncate max-w-[200px]">{company.address}</span>
+                        <span className="truncate max-w-[200px]" data-no-translate="true">{company.address}</span>
                       </p>
                     </div>
                   </div>
@@ -286,10 +287,10 @@ export default function MembersDirectoryPage() {
                   {companies.map((company) => (
                     <tr key={company.id} className="hover:bg-slate-50/80 transition-colors">
                       <td className="py-3 px-4 font-mono font-bold text-xs text-royal-800 whitespace-nowrap">
-                        {company.membershipNo}
+                        <span data-no-translate="true">{company.membershipNo}</span>
                       </td>
                       <td className="py-3 px-4 font-bold text-navy-900">
-                        {company.name}
+                        <span data-no-translate="true">{company.name}</span>
                       </td>
                       <td className="py-3 px-4 text-xs">
                         <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-medium">
@@ -300,7 +301,7 @@ export default function MembersDirectoryPage() {
                         {company.productsServices}
                       </td>
                       <td className="py-3 px-4 text-xs text-slate-500 max-w-xs truncate">
-                        {company.address}
+                        <span data-no-translate="true">{company.address}</span>
                       </td>
                       <td className="py-3 px-4 text-right whitespace-nowrap">
                         <Link

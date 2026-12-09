@@ -1,6 +1,7 @@
 
 import React from 'react';
 import Link from 'next/link';
+import { getTranslations } from 'next-intl/server';
 import {
   Building2,
   MapPin,
@@ -9,7 +10,9 @@ import {
   Clock,
 } from 'lucide-react';
 
-export default function Footer() {
+export default async function Footer() {
+  const t = await getTranslations('footer');
+
   return (
     <footer className="bg-navy-900 text-slate-300 pt-16 pb-8 border-t border-navy-800">
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
@@ -32,62 +35,60 @@ export default function Footer() {
             </div>
 
             <p className="text-sm text-slate-300 leading-relaxed mb-5">
-              The apex representative body representing 450+ micro,
-              small, medium, and heavy industries in KIADB Harohalli
-              Industrial Area, Ramanagara District.
+              {t('associationDescription')}
             </p>
 
             <div className="flex items-center gap-2 text-xs text-slate-400">
               <span className="w-2 h-2 rounded-full bg-lime"></span>
-              <span>Building a Stronger Harohalli Industrial Community</span>
+              <span>{t('tagline')}</span>
             </div>
           </div>
 
           {/* Column 2: Quick Links */}
           <div>
             <h3 className="text-sm font-bold text-white uppercase tracking-wider mb-4 border-l-2 border-lime pl-2.5">
-              Quick Navigation
+              {t('quickNavigation')}
             </h3>
 
             <ul className="space-y-2 text-sm">
               <li>
                 <Link href="/about" className="hover:text-lime transition-colors">
-                  About HIA & Governance
+                  {t('aboutGovernance')}
                 </Link>
               </li>
               <li>
                 <Link href="/about#office-bearers" className="hover:text-lime transition-colors">
-                  Office Bearers (2026–2028)
+                  {t('officeBearersTerm')}
                 </Link>
               </li>
               <li>
                 <Link href="/members" className="hover:text-lime transition-colors">
-                  Members Directory
+                  {t('membersDirectory')}
                 </Link>
               </li>
               <li>
                 <Link href="/industries" className="hover:text-lime transition-colors">
-                  Industrial Sectors & Map
+                  {t('industrialSectorsMap')}
                 </Link>
               </li>
               <li>
                 <Link href="/events" className="hover:text-lime transition-colors">
-                  Events & Conclaves
+                  {t('eventsConclaves')}
                 </Link>
               </li>
               <li>
                 <Link href="/programs" className="hover:text-lime transition-colors">
-                  Safety & Skilling Programs
+                  {t('safetySkillingPrograms')}
                 </Link>
               </li>
               <li>
                 <Link href="/opportunities" className="hover:text-lime transition-colors">
-                  Industrial Job Vacancies
+                  {t('industrialJobVacancies')}
                 </Link>
               </li>
               <li>
                 <Link href="/resources" className="hover:text-lime transition-colors">
-                  Policies & Downloads
+                  {t('policiesDownloads')}
                 </Link>
               </li>
             </ul>
@@ -96,38 +97,38 @@ export default function Footer() {
           {/* Column 3: Membership & Support */}
           <div>
             <h3 className="text-sm font-bold text-white uppercase tracking-wider mb-4 border-l-2 border-lime pl-2.5">
-              Membership & Helpdesk
+              {t('membershipSupport')}
             </h3>
 
             <ul className="space-y-2 text-sm">
               <li>
                 <Link href="/join" className="text-lime hover:underline font-medium">
-                  Apply for HIA Membership
+                  {t('applyMembership')}
                 </Link>
               </li>
               <li>
                 <Link href="/application-status" className="hover:text-lime transition-colors">
-                  Check Application Status
+                  {t('checkApplicationStatus')}
                 </Link>
               </li>
               <li>
                 <Link href="/auth" className="hover:text-lime transition-colors">
-                  Member Portal Login
+                  {t('memberPortalLogin')}
                 </Link>
               </li>
               <li>
                 <Link href="/contact" className="hover:text-lime transition-colors">
-                  Grievance & Support Desk
+                  {t('grievanceSupport')}
                 </Link>
               </li>
               <li>
                 <Link href="/resources" className="hover:text-lime transition-colors">
-                  KIADB Land Guidelines
+                  {t('kiadbLandGuidelines')}
                 </Link>
               </li>
               <li>
                 <Link href="/resources" className="hover:text-lime transition-colors">
-                  KSPCB Effluent Standards
+                  {t('kspcbStandards')}
                 </Link>
               </li>
             </ul>
@@ -136,7 +137,7 @@ export default function Footer() {
           {/* Column 4: Secretariat Contact */}
           <div>
             <h3 className="text-sm font-bold text-white uppercase tracking-wider mb-4 border-l-2 border-lime pl-2.5">
-              HIA Secretariat Office
+              {t('secretariatOffice')}
             </h3>
 
             <ul className="space-y-4 text-sm text-slate-300">
@@ -149,12 +150,10 @@ export default function Footer() {
                   target="_blank"
                   rel="noopener noreferrer"
                   className="hover:text-lime transition-colors hover:underline"
-                  aria-label="Open HIA office address in Google Maps"
+                  aria-label={t('openMap')}
+                  data-no-translate="true"
                 >
-                  HIA Administrative Centre, Plot No. 1,
-                  2nd Phase Main Spine Road, KIADB Harohalli
-                  Industrial Area, Ramanagara District,
-                  Karnataka – 562112
+                  {t('administrativeAddress')}
                 </a>
               </li>
 
@@ -165,7 +164,7 @@ export default function Footer() {
                   <a
                     href="tel:+918027825000"
                     className="hover:text-lime transition-colors hover:underline"
-                    aria-label="Call HIA Secretariat at 080 2782 5000"
+                    aria-label={t('callSecretariat080')}
                   >
                     +91 80 2782 5000
                   </a>
@@ -173,7 +172,7 @@ export default function Footer() {
                   <a
                     href="tel:+919845012345"
                     className="hover:text-lime transition-colors hover:underline"
-                    aria-label="Call HIA Secretariat at 98450 12345"
+                    aria-label={t('callSecretariat984')}
                   >
                     +91 98450 12345
                   </a>
@@ -204,7 +203,7 @@ export default function Footer() {
               <li className="flex items-start gap-2.5">
                 <Clock className="w-4 h-4 text-lime shrink-0 mt-1" />
                 <span>
-                  Mon – Sat: 9:30 AM – 5:30 PM (2nd Sat Holiday)
+                  {t('officeHours')}
                 </span>
               </li>
 
@@ -216,21 +215,21 @@ export default function Footer() {
         <div className="pt-8 flex flex-col md:flex-row justify-between items-center gap-4 text-xs text-slate-400">
           <p>
             © {new Date().getFullYear()} Harohalli Industrial Association (HIA).
-            All rights reserved.
+            {t('allRightsReserved')}
           </p>
 
           <div className="flex items-center gap-6 flex-wrap justify-center">
             <Link href="/about" className="hover:text-slate-200">
-              Governance & Bylaws
+              {t('governanceBylaws')}
             </Link>
             <Link href="/contact" className="hover:text-slate-200">
-              Privacy Policy
+              {t('privacyPolicy')}
             </Link>
             <Link href="/contact" className="hover:text-slate-200">
-              Terms of Service
+              {t('termsOfService')}
             </Link>
             <Link href="/auth" className="text-lime hover:underline">
-              Officer Login
+              {t('officerLogin')}
             </Link>
           </div>
         </div>

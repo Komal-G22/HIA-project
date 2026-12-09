@@ -8,15 +8,9 @@ import React, {
   useState,
 } from 'react';
 
-export type Language = 'en' | 'kn' | 'hi' | 'ta' | 'te';
+export type Language = 'en' | 'kn';
 
-export const SUPPORTED_LANGUAGES: Language[] = [
-  'en',
-  'kn',
-  'hi',
-  'ta',
-  'te',
-];
+export const SUPPORTED_LANGUAGES: Language[] = ['en', 'kn'];
 
 interface LanguageContextType {
   language: Language;
@@ -51,6 +45,15 @@ export function LanguageProvider({
   const [language, setLanguageState] = useState<Language>(
     isSupportedLanguage(initialLanguage) ? initialLanguage : 'en'
   );
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('hia-language', initialLanguage);
+    } catch (error) {
+      console.warn('[LanguageProvider] Local storage unavailable:', error);
+    }
+    setLocaleCookie(initialLanguage);
+  }, [initialLanguage]);
 
   // Synchronize the document with the server-provided language.
   useEffect(() => {

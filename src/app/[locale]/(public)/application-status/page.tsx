@@ -8,30 +8,21 @@ import {
   CheckCircle2,
   Clock,
   AlertCircle,
-  CreditCard,
   Building2,
   FileText,
   ShieldCheck,
-  X,
   ArrowRight,
-  Info,
 } from 'lucide-react';
 
 function ApplicationStatusContent() {
   const searchParams = useSearchParams();
   const initialRef = searchParams.get('ref') || '';
-  const triggerPay = searchParams.get('pay') === 'true';
 
   const [query, setQuery] = useState(initialRef);
   const [application, setApplication] = useState<any>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-
-  // Payment Modal State
-  const [payModalOpen, setPayModalOpen] = useState(triggerPay);
-  const [paymentMethod, setPaymentMethod] = useState('UPI / Net Banking (Sandbox)');
-  const [paying, setPaying] = useState(false);
-  const [payResult, setPayResult] = useState<any>(null);
+  const [requiresSignIn, setRequiresSignIn] = useState(false);
 
   useEffect(() => {
     if (initialRef) {
@@ -41,42 +32,21 @@ function ApplicationStatusContent() {
 
   const searchApplication = async (refNo: string) => {
     setApplication(null);
-    setPayResult(null);
     setLoading(true);
     setError('');
+    setRequiresSignIn(false);
     try {
       const res = await fetch(`/api/applications/status?ref=${encodeURIComponent(refNo.trim())}`);
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Application not found.');
+      if (!res.ok) {
+        setRequiresSignIn(res.status === 401);
+        throw new Error(data.error || 'Application not found.');
+      }
       setApplication(data.application);
     } catch (err: any) {
       setError(err.message || 'Unable to load application status.');
     } finally {
       setLoading(false);
-    }
-  };
-
-  const handleProcessPayment = async () => {
-    if (!application) return;
-    setPaying(true);
-    setError('');
-    try {
-      const res = await fetch(`/api/applications/${encodeURIComponent(application.id)}/pay`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          paymentMethod,
-          transactionRef: `TXN-HIA-${Date.now()}`,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Payment could not be verified.');
-      setPayResult(data);
-      setApplication((current: any) => current ? { ...current, status: 'ACTIVE_MEMBER', paymentStatus: 'PAID' } : current);
-    } catch (err: any) {
-      setError(err.message || 'Payment verification failed.');
-    } finally {
-      setPaying(false);
     }
   };
 
@@ -115,7 +85,7 @@ function ApplicationStatusContent() {
               Application Status Tracking
             </h1>
             <p className="text-slate-300 text-base leading-relaxed">
-              Search by reference number to review your application stage, Secretariat remarks, and membership fee status.
+              Sign in with the email used for your application, then search by reference number to review its status.
             </p>
           </div>
         </div>
@@ -134,7 +104,7 @@ function ApplicationStatusContent() {
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="e.g. APP-2026-1042 or APP-2026-1043"
+                placeholder="e.g. APP-YYYY-XXXX"
                 className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 text-sm font-mono focus:ring-2 focus:ring-royal-700 bg-white"
               />
             </div>
@@ -147,9 +117,9 @@ function ApplicationStatusContent() {
             </button>
           </div>
 
-          <div className="mt-3 flex items-center gap-2 text-[11px] text-slate-500">
-            <Info className="w-3.5 h-3.5 text-royal-700 shrink-0" />
-            <span>Try demo application: <button onClick={() => { setQuery('APP-2026-1042'); searchApplication('APP-2026-1042'); }} className="text-royal-700 font-mono font-bold hover:underline">APP-2026-1042</button> (Approved awaiting payment) or <button onClick={() => { setQuery('APP-2026-1043'); searchApplication('APP-2026-1043'); }} className="text-royal-700 font-mono font-bold hover:underline">APP-2026-1043</button> (Pending review)</span>
+          <div className="mt-3 flex flex-wrap items-center gap-3 text-[11px] text-slate-500">
+            <Link href="/auth" className="text-royal-700 font-bold hover:underline">Sign in</Link>
+            <Link href="/auth/register" className="text-royal-700 font-bold hover:underline">Create a portal account</Link>
           </div>
         </div>
 
@@ -157,6 +127,19 @@ function ApplicationStatusContent() {
           <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 mb-8 flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
+            {requiresSignIn && (
+              <span className="ml-auto flex shrink-0 gap-3">
+                <Link
+                  href={`/auth?redirect=${encodeURIComponent(`/application-status?ref=${query.trim()}`)}`}
+                  className="font-bold underline"
+                >
+                  Sign in
+                </Link>
+                <Link href="/auth/register" className="font-bold underline">
+                  Register
+                </Link>
+              </span>
+            )}
           </div>
         )}
 
@@ -167,9 +150,9 @@ function ApplicationStatusContent() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200">
               <div>
                 <span className="font-mono text-xs font-bold text-slate-400 block mb-1">
-                  Reference: {application.referenceNo}
+                  Reference: <span data-no-translate="true">{application.referenceNo}</span>
                 </span>
-                <h2 className="text-2xl font-black text-navy-900 leading-tight">
+                <h2 className="text-2xl font-black text-navy-900 leading-tight" data-no-translate="true">
                   {application.companyName}
                 </h2>
                 <p className="text-xs text-slate-500 mt-1">{application.industryType}</p>
@@ -197,7 +180,7 @@ function ApplicationStatusContent() {
               </div>
             )}
 
-            {/* ACTION FOR APPROVED - AWAITING PAYMENT (Payment Gateway Integration) */}
+            {/* Payment confirmation and activation remain an administrator workflow. */}
             {application.status === 'APPROVED_AWAITING_PAYMENT' && (
               <div className="p-6 rounded-2xl bg-gradient-to-r from-navy-900 to-royal-900 text-white shadow-lg flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
                 <div>
@@ -208,17 +191,15 @@ function ApplicationStatusContent() {
                     Your Application is Approved!
                   </h3>
                   <p className="text-xs text-slate-300 mt-1">
-                    Please complete payment of the Annual Membership Fee (₹{application.membershipFee || 15000}) to generate your official HIA Membership Number.
+                    The Secretariat will provide payment instructions and confirm payment before activating your membership.
                   </p>
                 </div>
-
-                <button
-                  onClick={() => setPayModalOpen(true)}
-                  className="px-6 py-3 rounded-xl bg-lime hover:bg-lime-light text-navy-900 font-black text-xs transition-colors shadow-md flex items-center gap-2 shrink-0"
+                <Link
+                  href="/contact"
+                  className="px-6 py-3 rounded-xl bg-lime hover:bg-lime-light text-navy-900 font-black text-xs transition-colors shadow-md shrink-0"
                 >
-                  <CreditCard className="w-4 h-4" />
-                  Pay Membership Fee (₹{application.membershipFee || 15000})
-                </button>
+                  Contact the Secretariat
+                </Link>
               </div>
             )}
 
@@ -249,11 +230,11 @@ function ApplicationStatusContent() {
               <div className="space-y-3">
                 <div className="p-3 bg-slate-50 rounded-lg">
                   <span className="text-slate-400 block mb-0.5">Plant / Factory Location:</span>
-                  <span className="font-semibold text-navy-900">{application.companyAddress}</span>
+                  <span className="font-semibold text-navy-900" data-no-translate="true">{application.companyAddress}</span>
                 </div>
                 <div className="p-3 bg-slate-50 rounded-lg">
                   <span className="text-slate-400 block mb-0.5">Authorized Representative:</span>
-                  <span className="font-semibold text-navy-900">
+                  <span className="font-semibold text-navy-900" data-no-translate="true">
                     {application.representativeName} ({application.representativeDesignation})
                   </span>
                 </div>
@@ -313,108 +294,6 @@ function ApplicationStatusContent() {
         )}
       </div>
 
-      {/* PAYMENT GATEWAY MODAL (Sandbox integration) */}
-      {payModalOpen && application && (
-        <div className="fixed inset-0 z-50 bg-navy-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-200 relative">
-            <button
-              onClick={() => setPayModalOpen(false)}
-              className="absolute top-4 right-4 text-slate-400 hover:text-slate-600"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            {payResult ? (
-              <div className="text-center py-6">
-                <div className="w-14 h-14 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <CheckCircle2 className="w-8 h-8" />
-                </div>
-                <h3 className="text-xl font-bold text-navy-900 mb-2">Payment Verified!</h3>
-                <p className="text-xs text-slate-600 mb-4">
-                  Welcome to Harohalli Industrial Association. Your company is now an Active Member.
-                </p>
-                <div className="p-4 rounded-xl bg-slate-100 font-mono text-sm font-bold text-royal-800 mb-6">
-                  Membership No: {payResult.membershipNo}
-                </div>
-                <Link
-                  href="/auth"
-                  className="w-full py-3 bg-navy-900 text-white rounded-xl text-xs font-bold block"
-                >
-                  Proceed to Member Portal Login
-                </Link>
-              </div>
-            ) : (
-              <div>
-                <div className="mb-6">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-royal-700 bg-royal-50 px-2 py-0.5 rounded">
-                    Secure Payment Gateway (Sandbox Mode)
-                  </span>
-                  <h3 className="text-xl font-black text-navy-900 mt-1">
-                    Annual Membership Fee
-                  </h3>
-                  <p className="text-xs text-slate-500 mt-1">
-                    Entity: <strong className="text-navy-900">{application.companyName}</strong>
-                  </p>
-                </div>
-
-                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 mb-6 text-xs text-slate-700 space-y-2">
-                  <div className="flex justify-between">
-                    <span>Annual Membership Dues:</span>
-                    <strong className="font-mono">₹{application.membershipFee || 15000}</strong>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>GST (Statutory Exempt):</span>
-                    <strong className="font-mono">₹0</strong>
-                  </div>
-                  <div className="flex justify-between pt-2 border-t border-slate-200 text-sm font-black text-navy-900">
-                    <span>Total Amount Payable:</span>
-                    <span className="font-mono">₹{application.membershipFee || 15000}</span>
-                  </div>
-                </div>
-
-                <div className="space-y-3 mb-6">
-                  <label className="block text-xs font-bold text-slate-700">Select Test Payment Mode</label>
-                  <label className="flex items-center gap-3 p-3 rounded-lg border border-royal-200 bg-royal-50/50 cursor-pointer text-xs">
-                    <input
-                      type="radio"
-                      name="paymode"
-                      defaultChecked
-                      onChange={() => setPaymentMethod('HDFC Corporate Net Banking (Sandbox)')}
-                    />
-                    <span className="font-semibold text-navy-900">Corporate Net Banking / NEFT Simulation</span>
-                  </label>
-                  <label className="flex items-center gap-3 p-3 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs">
-                    <input
-                      type="radio"
-                      name="paymode"
-                      onChange={() => setPaymentMethod('Corporate UPI Gateway (Sandbox)')}
-                    />
-                    <span className="font-semibold text-slate-700">UPI / QR Code Simulation</span>
-                  </label>
-                </div>
-
-                <div className="flex justify-end gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setPayModalOpen(false)}
-                    className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    disabled={paying}
-                    onClick={handleProcessPayment}
-                    className="px-6 py-2.5 bg-lime hover:bg-lime-light text-navy-900 font-bold text-xs rounded-xl shadow disabled:opacity-50 flex items-center gap-2"
-                  >
-                    {paying ? 'Verifying Transaction...' : `Pay ₹${application.membershipFee || 15000} & Activate`}
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

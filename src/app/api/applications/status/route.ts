@@ -1,11 +1,20 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/backend/db';
 import { getCurrentUser } from '@/backend/auth';
+import { getApplicationAccessDenial } from '@/backend/services/applicationAccess';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: Request) {
   const user = await getCurrentUser();
+  const authenticationDenial = getApplicationAccessDenial(user);
+  if (authenticationDenial) {
+    return NextResponse.json(
+      { error: authenticationDenial.error },
+      { status: authenticationDenial.status }
+    );
+  }
+
   const { searchParams } = new URL(req.url);
   const ref = searchParams.get('ref')?.trim();
 
@@ -17,18 +26,23 @@ export async function GET(req: Request) {
     where: {
       OR: [{ referenceNo: ref }, { id: ref }],
     },
-    include: { documents: true },
+    include: {
+      documents: {
+        select: { id: true, docType: true, fileName: true, fileSize: true, uploadedAt: true },
+      },
+    },
   });
 
   if (!application) {
     return NextResponse.json({ error: 'Application not found.' }, { status: 404 });
   }
 
-  if (
-    user?.role === 'APPLICANT' &&
-    application.email.toLowerCase() !== user.email.toLowerCase()
-  ) {
-    return NextResponse.json({ error: 'You can only view your own application.' }, { status: 403 });
+  const ownershipDenial = getApplicationAccessDenial(user, application.email);
+  if (ownershipDenial) {
+    return NextResponse.json(
+      { error: ownershipDenial.error },
+      { status: ownershipDenial.status }
+    );
   }
 
   return NextResponse.json({
@@ -43,6 +57,7 @@ export async function GET(req: Request) {
       email: application.email,
       phone: application.phone,
       registrationDetails: application.registrationDetails,
+      gstin: application.gstin,
       status: application.status,
       adminRemarks: application.adminRemarks,
       paymentStatus: application.paymentStatus,

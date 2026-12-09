@@ -1,6 +1,12 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/backend/db';
 import { getCurrentUser } from '@/backend/auth';
+import {
+  isRecord,
+  normalizeEmail,
+  normalizeIndianMobile,
+  normalizeRequiredText,
+} from '@/lib/shared/validation';
 
 export async function GET(req: Request) {
   try {
@@ -31,24 +37,58 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
-    const {
-      fullName,
-      companyName,
-      userType,
-      email,
-      phone,
-      category,
-      subject,
-      message,
-      attachmentUrl,
-    } = body;
+    const body: unknown = await req.json().catch(() => null);
+    if (!isRecord(body)) {
+      return NextResponse.json({ error: 'Please provide valid inquiry details.' }, { status: 400 });
+    }
+
+    const fullName = normalizeRequiredText(body.fullName, 2, 120);
+    const companyName = body.companyName === undefined || body.companyName === ''
+      ? null
+      : normalizeRequiredText(body.companyName, 1, 200);
+    const email = normalizeEmail(body.email);
+    const phone = normalizeIndianMobile(body.phone);
+    const category = normalizeRequiredText(body.category, 1, 80);
+    const subject = normalizeRequiredText(body.subject, 3, 200);
+    const message = normalizeRequiredText(body.message, 10, 5000);
+    const userType =
+      body.userType === undefined ? 'Non-member' : body.userType;
+    const allowedCategories = [
+      'General Inquiry',
+      'Membership Inquiry',
+      'Events & Programs',
+      'Business Support',
+      'Grievance / Support',
+    ];
 
     if (!fullName || !email || !phone || !category || !subject || !message) {
       return NextResponse.json(
-        { error: 'Please fill in all mandatory fields.' },
+        { error: 'Please provide a valid name, email, 10-digit mobile number, subject, and message.' },
         { status: 400 }
       );
+    }
+    if (companyName === null && body.companyName !== undefined && body.companyName !== '') {
+      return NextResponse.json({ error: 'Enter a valid company name.' }, { status: 400 });
+    }
+    if (!allowedCategories.includes(category)) {
+      return NextResponse.json({ error: 'Select a valid inquiry category.' }, { status: 400 });
+    }
+    if (
+      typeof userType !== 'string' ||
+      !['HIA Member', 'Non-member', 'Business Organisation'].includes(userType)
+    ) {
+      return NextResponse.json({ error: 'Select a valid user type.' }, { status: 400 });
+    }
+    const attachmentUrl =
+      body.attachmentUrl === undefined || body.attachmentUrl === null || body.attachmentUrl === ''
+        ? null
+        : typeof body.attachmentUrl === 'string' &&
+            body.attachmentUrl.length <= 2048 &&
+            body.attachmentUrl.startsWith('/uploads/inquiries/')
+          ? body.attachmentUrl
+          : null;
+    if (body.attachmentUrl && !attachmentUrl) {
+      return NextResponse.json({ error: 'Invalid inquiry attachment.' }, { status: 400 });
     }
 
     const count = await prisma.contactInquiry.count();
@@ -57,15 +97,15 @@ export async function POST(req: Request) {
     const inquiry = await prisma.contactInquiry.create({
       data: {
         inquiryNo,
-        fullName: fullName.trim(),
-        companyName: companyName?.trim() || 'N/A',
-        userType: userType || 'Non-member',
-        email: email.toLowerCase().trim(),
-        phone: phone.trim(),
+        fullName,
+        companyName: companyName || 'N/A',
+        userType,
+        email,
+        phone,
         category,
-        subject: subject.trim(),
-        message: message.trim(),
-        attachmentUrl: attachmentUrl || null,
+        subject,
+        message,
+        attachmentUrl,
         status: 'NEW',
       },
     });

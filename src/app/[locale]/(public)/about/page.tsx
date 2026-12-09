@@ -2,6 +2,8 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useLocale } from 'next-intl';
+import { ABOUT_PAGE_DEFAULTS } from '@/lib/cms/siteContentDefaults';
 import {
   Building2,
   Target,
@@ -48,12 +50,42 @@ function OfficeBearerCard({ bearer }: { bearer: any }) {
   );
 }
 
+function mergeAboutContent(saved: any, locale: string) {
+  const localized =
+    saved && typeof saved === 'object' && saved[locale] && typeof saved[locale] === 'object'
+      ? saved[locale]
+      : saved;
+  const merge = (defaults: any, value: any): any => {
+    if (Array.isArray(defaults)) return Array.isArray(value) ? value : defaults;
+    if (defaults && typeof defaults === 'object') {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) return defaults;
+      return Object.fromEntries(
+        Object.keys({ ...defaults, ...value }).map((key) => [
+          key,
+          key in value
+            ? key in defaults
+              ? merge(defaults[key], value[key])
+              : value[key]
+            : defaults[key],
+        ])
+      );
+    }
+    if (typeof defaults === 'string') return typeof value === 'string' ? value : defaults;
+    if (typeof defaults === 'number') return typeof value === 'number' ? value : defaults;
+    if (typeof defaults === 'boolean') return typeof value === 'boolean' ? value : defaults;
+    return value === undefined ? defaults : value;
+  };
+  return merge(ABOUT_PAGE_DEFAULTS, localized);
+}
+
 export default function AboutPage() {
+  const locale = useLocale();
   const [teamName, setTeamName] = useState('Team Sankalana');
   const [tenure, setTenure] = useState('2026–2028');
   const [officeBearers, setOfficeBearers] = useState<any[]>([]);
   const [managementCommittee, setManagementCommittee] = useState<any[]>([]);
   const [charterMembers, setCharterMembers] = useState<any[]>([]);
+  const [aboutCms, setAboutCms] = useState<any>(ABOUT_PAGE_DEFAULTS);
 
   useEffect(() => {
     const fetchContent = async () => {
@@ -77,6 +109,9 @@ export default function AboutPage() {
           if (Array.isArray(data.contents.charter_members)) {
             setCharterMembers(data.contents.charter_members);
           }
+          if (data.contents.about_cms) {
+            setAboutCms(mergeAboutContent(data.contents.about_cms, locale));
+          }
         }
       } catch (error) {
         console.error('Failed to load association leadership content:', error);
@@ -84,7 +119,15 @@ export default function AboutPage() {
     };
 
     fetchContent();
-  }, []);
+  }, [locale]);
+
+  const sectionOrder = aboutCms.sectionOrder || {};
+  const getSectionOrder = (name: string, fallback: number) => {
+    const value = Number(sectionOrder[name]);
+    return Number.isInteger(value) ? value : fallback;
+  };
+  const isSectionVisible = (name: string) =>
+    aboutCms.sections?.[name]?.isVisible !== false;
 
   return (
     <div className="flex flex-col min-h-screen bg-slate-50">
@@ -93,14 +136,18 @@ export default function AboutPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="max-w-3xl">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-navy-800 border border-slate-700 text-lime text-xs font-bold uppercase tracking-wider mb-4">
-              Apex Industrial Representation
+              {aboutCms.heroBadge}
             </div>
             <h1 className="text-4xl sm:text-5xl font-black text-white tracking-tight leading-tight mb-4">
-              About Harohalli Industrial Association
+              {aboutCms.heading}
             </h1>
+            {aboutCms.description && (
+              <p className="text-slate-300 text-lg leading-relaxed mb-4">
+                {aboutCms.description}
+              </p>
+            )}
             <p className="text-slate-300 text-lg leading-relaxed">
-              Established in 2008, HIA is the recognized apex representative organization uniting manufacturing,
-              engineering, automotive, agro-processing, and allied enterprises in the KIADB Harohalli Industrial Area.
+              {aboutCms.introduction}
             </p>
           </div>
         </div>
@@ -109,78 +156,64 @@ export default function AboutPage() {
       {/* Quick Anchor Navigation */}
       <div className="sticky top-20 z-40 bg-white border-b border-slate-200 shadow-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 flex overflow-x-auto gap-4 py-3 text-xs sm:text-sm font-semibold">
-          <a href="#history" className="text-slate-600 hover:text-royal-800 whitespace-nowrap py-1">
-            History & Overview
-          </a>
-          <a href="#vision-mission" className="text-slate-600 hover:text-royal-800 whitespace-nowrap py-1">
-            Vision & Mission
-          </a>
-          <a href="#objectives" className="text-slate-600 hover:text-royal-800 whitespace-nowrap py-1">
-            Objectives
-          </a>
-          <a href="#achievements" className="text-slate-600 hover:text-royal-800 whitespace-nowrap py-1">
-            Key Achievements
-          </a>
-          <a href="#office-bearers" className="text-royal-800 font-bold whitespace-nowrap py-1 border-b-2 border-royal-800">
-            Office Bearers (2026–2028)
-          </a>
-          <a href="#management-committee" className="text-slate-600 hover:text-royal-800 whitespace-nowrap py-1">
-            Management Committee
-          </a>
-          <a href="#charter-members" className="text-slate-600 hover:text-royal-800 whitespace-nowrap py-1">
-            Charter Members
-          </a>
+          {aboutCms.navigation.map((item: any, index: number) => (
+            <a
+              key={`${item.target}-${index}`}
+              href={`#${item.target}`}
+              className={`whitespace-nowrap py-1 ${
+                item.target === 'office-bearers'
+                  ? 'text-royal-800 font-bold border-b-2 border-royal-800'
+                  : 'text-slate-600 hover:text-royal-800'
+              }`}
+            >
+              {item.label}
+            </a>
+          ))}
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 space-y-16">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 flex flex-col gap-16">
         {/* 1. ASSOCIATION HISTORY */}
-        <section id="history" className="bg-white rounded-2xl p-8 sm:p-10 border border-slate-200 shadow-sm">
+        <section
+          id="history"
+          style={{ order: getSectionOrder('history', 0), display: isSectionVisible('history') ? undefined : 'none' }}
+          className="bg-white rounded-2xl p-8 sm:p-10 border border-slate-200 shadow-sm"
+        >
           <div className="flex items-center gap-3 mb-6">
             <div className="w-10 h-10 rounded-lg bg-royal-100 text-royal-800 flex items-center justify-center">
               <Building2 className="w-5 h-5" />
             </div>
             <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-royal-800">Background</span>
-              <h2 className="text-2xl sm:text-3xl font-black text-navy-900">Association History</h2>
+              <span className="text-xs font-bold uppercase tracking-wider text-royal-800">{aboutCms.history.badge}</span>
+              <h2 className="text-2xl sm:text-3xl font-black text-navy-900">{aboutCms.history.heading}</h2>
             </div>
           </div>
 
           <div className="prose max-w-none text-slate-700 leading-relaxed space-y-4">
-            <p>
-              The **Harohalli Industrial Association (HIA)** was founded in 2008 by a consortium of visionary industrial pioneers
-              who set up their initial manufacturing units during the Phase 1 development of the Karnataka Industrial Areas Development Board
-              (KIADB) Harohalli Industrial Area.
-            </p>
-            <p>
-              Situated strategically along National Highway 948 (Bangalore–Kanakapura road) in Ramanagara district, the industrial area
-              rapidly expanded from an initial 600 acres to over 3,200 acres across three major phases. Recognizing the pressing need
-              for coordinated representation with government agencies like BESCOM, KIADB, KSPCB, and the Department of Factories,
-              the association was registered under the Karnataka Societies Registration Act.
-            </p>
-            <p>
-              Today, HIA stands as the authoritative collective voice for over 450 enterprises, championing robust multi-axle freight roads,
-              dedicated 66kV industrial power feeders, common hazardous waste containment, and continuous technical workforce skilling.
-            </p>
+            {aboutCms.history.paragraphs.map((paragraph: string, index: number) => (
+              <p key={index}>{paragraph}</p>
+            ))}
           </div>
         </section>
 
         {/* 2. VISION & MISSION */}
-        <section id="vision-mission" className="grid grid-cols-1 md:grid-cols-2 gap-8">
+        <section
+          id="vision-mission"
+          style={{ order: getSectionOrder('visionMission', 1), display: isSectionVisible('visionMission') ? undefined : 'none' }}
+          className="grid grid-cols-1 md:grid-cols-2 gap-8"
+        >
           <div className="bg-white rounded-2xl p-8 sm:p-10 border border-slate-200 shadow-sm flex flex-col justify-between">
             <div>
               <div className="w-12 h-12 rounded-xl bg-royal-900 text-lime flex items-center justify-center mb-6 shadow">
                 <Eye className="w-6 h-6" />
               </div>
-              <h3 className="text-2xl font-black text-navy-900 mb-4">Our Vision</h3>
+              <h3 className="text-2xl font-black text-navy-900 mb-4">{aboutCms.vision.heading}</h3>
               <p className="text-slate-700 leading-relaxed">
-                To transform Harohalli Industrial Area into South India’s most resilient, sustainable, and technologically
-                advanced manufacturing hub—characterized by zero-downtime infrastructure, vibrant MSME competitiveness,
-                and environmental stewardship.
+                {aboutCms.vision.text}
               </p>
             </div>
             <div className="mt-6 pt-4 border-t border-slate-100 flex items-center gap-2 text-xs text-royal-800 font-bold">
-              <span className="w-2 h-2 rounded-full bg-lime"></span> World-Class Industrial Ecosystem
+              <span className="w-2 h-2 rounded-full bg-lime"></span> {aboutCms.vision.caption}
             </div>
           </div>
 
@@ -189,149 +222,108 @@ export default function AboutPage() {
               <div className="w-12 h-12 rounded-xl bg-navy-900 text-white flex items-center justify-center mb-6 shadow">
                 <Target className="w-6 h-6" />
               </div>
-              <h3 className="text-2xl font-black text-navy-900 mb-4">Our Mission</h3>
+              <h3 className="text-2xl font-black text-navy-900 mb-4">{aboutCms.mission.heading}</h3>
               <ul className="space-y-3 text-slate-700 leading-relaxed text-sm">
-                <li className="flex items-start gap-2.5">
+                {aboutCms.mission.items.map((item: string, index: number) => (
+                  <li key={index} className="flex items-start gap-2.5">
                   <CheckCircle2 className="w-4 h-4 text-lime shrink-0 mt-1" />
-                  <span>Provide proactive liaison with state, central, and municipal authorities on industrial policies.</span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <CheckCircle2 className="w-4 h-4 text-lime shrink-0 mt-1" />
-                  <span>Advocate for quality 24/7 power, reliable water supply, and clean industrial storm drainage.</span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <CheckCircle2 className="w-4 h-4 text-lime shrink-0 mt-1" />
-                  <span>Foster peer-to-peer B2B vendor partnerships and joint procurement initiatives among members.</span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <CheckCircle2 className="w-4 h-4 text-lime shrink-0 mt-1" />
-                  <span>Ensure zero-accident safety practices and environmental compliance through specialized workshops.</span>
-                </li>
+                    <span>{item}</span>
+                  </li>
+                ))}
               </ul>
             </div>
             <div className="mt-6 pt-4 border-t border-slate-100 flex items-center gap-2 text-xs text-navy-900 font-bold">
-              <span className="w-2 h-2 rounded-full bg-royal-700"></span> Empowering 450+ Member Industries
+              <span className="w-2 h-2 rounded-full bg-royal-700"></span> {aboutCms.mission.caption}
             </div>
           </div>
         </section>
 
         {/* 3. OBJECTIVES */}
-        <section id="objectives" className="bg-white rounded-2xl p-8 sm:p-10 border border-slate-200 shadow-sm">
+        <section
+          id="objectives"
+          style={{ order: getSectionOrder('objectives', 2), display: isSectionVisible('objectives') ? undefined : 'none' }}
+          className="bg-white rounded-2xl p-8 sm:p-10 border border-slate-200 shadow-sm"
+        >
           <div className="max-w-2xl mb-8">
-            <span className="text-xs font-bold uppercase tracking-wider text-royal-800">Core Mandate</span>
-            <h2 className="text-2xl sm:text-3xl font-black text-navy-900">Association Objectives</h2>
+            <span className="text-xs font-bold uppercase tracking-wider text-royal-800">{aboutCms.objectives.badge}</span>
+            <h2 className="text-2xl sm:text-3xl font-black text-navy-900">{aboutCms.objectives.heading}</h2>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="p-5 rounded-xl bg-lightBlue-50 border border-lightBlue-200">
-              <h4 className="font-bold text-navy-900 mb-2">Policy Representation</h4>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Represent member industries before KIADB, KSPCB, BESCOM, Commerce & Industries Department, and Ramanagara District Administration.
-              </p>
-            </div>
-            <div className="p-5 rounded-xl bg-lightBlue-50 border border-lightBlue-200">
-              <h4 className="font-bold text-navy-900 mb-2">Infrastructure Development</h4>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Monitor and upgrade arterial roads, truck parking facilities, streetlighting, industrial security checkpoints, and fire station readiness.
-              </p>
-            </div>
-            <div className="p-5 rounded-xl bg-lightBlue-50 border border-lightBlue-200">
-              <h4 className="font-bold text-navy-900 mb-2">Workforce Skilling</h4>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Partner with GTTC, NTTF, and technical polytechnics to supply trained machinists, safety officers, and quality engineers to local units.
-              </p>
-            </div>
+            {aboutCms.objectives.items.map((item: any, index: number) => (
+              <div key={index} className="p-5 rounded-xl bg-lightBlue-50 border border-lightBlue-200">
+                <h4 className="font-bold text-navy-900 mb-2">{item.heading}</h4>
+                <p className="text-xs text-slate-600 leading-relaxed">{item.description}</p>
+              </div>
+            ))}
           </div>
         </section>
 
         {/* 4. ACHIEVEMENTS */}
-        <section id="achievements" className="bg-white rounded-2xl p-8 sm:p-10 border border-slate-200 shadow-sm">
+        <section
+          id="achievements"
+          style={{ order: getSectionOrder('achievements', 3), display: isSectionVisible('achievements') ? undefined : 'none' }}
+          className="bg-white rounded-2xl p-8 sm:p-10 border border-slate-200 shadow-sm"
+        >
           <div className="flex items-center gap-3 mb-8">
             <div className="w-10 h-10 rounded-lg bg-lime/20 text-lime-dark flex items-center justify-center">
               <Award className="w-5 h-5" />
             </div>
             <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-royal-800">Track Record</span>
-              <h2 className="text-2xl sm:text-3xl font-black text-navy-900">Key Achievements</h2>
+              <span className="text-xs font-bold uppercase tracking-wider text-royal-800">{aboutCms.achievements.badge}</span>
+              <h2 className="text-2xl sm:text-3xl font-black text-navy-900">{aboutCms.achievements.heading}</h2>
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="flex gap-4 p-4 rounded-xl border border-slate-100 bg-slate-50">
-              <span className="w-8 h-8 rounded-full bg-navy-900 text-lime font-bold text-sm flex items-center justify-center shrink-0">
-                1
-              </span>
-              <div>
-                <h4 className="font-bold text-navy-900 text-sm mb-1">Dedicated 66/11kV Substation Commissioning</h4>
-                <p className="text-xs text-slate-600">
-                  Successfully lobbied with KPTCL and BESCOM to establish an exclusive 66kV industrial substation in 2nd Phase, reducing feeder trips by 72%.
-                </p>
+            {aboutCms.achievements.items.map((item: any, index: number) => (
+              <div key={index} className="flex gap-4 p-4 rounded-xl border border-slate-100 bg-slate-50">
+                <span className="w-8 h-8 rounded-full bg-navy-900 text-lime font-bold text-sm flex items-center justify-center shrink-0">
+                  {index + 1}
+                </span>
+                <div>
+                  <h4 className="font-bold text-navy-900 text-sm mb-1">{item.heading}</h4>
+                  <p className="text-xs text-slate-600">{item.description}</p>
+                </div>
               </div>
-            </div>
-
-            <div className="flex gap-4 p-4 rounded-xl border border-slate-100 bg-slate-50">
-              <span className="w-8 h-8 rounded-full bg-navy-900 text-lime font-bold text-sm flex items-center justify-center shrink-0">
-                2
-              </span>
-              <div>
-                <h4 className="font-bold text-navy-900 text-sm mb-1">Harohalli Fire Station & Emergency Response Unit</h4>
-                <p className="text-xs text-slate-600">
-                  Secured land allotment from KIADB and expedited the establishment of a fully equipped round-the-clock industrial fire station with foam tender.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex gap-4 p-4 rounded-xl border border-slate-100 bg-slate-50">
-              <span className="w-8 h-8 rounded-full bg-navy-900 text-lime font-bold text-sm flex items-center justify-center shrink-0">
-                3
-              </span>
-              <div>
-                <h4 className="font-bold text-navy-900 text-sm mb-1">Common Effluent Treatment Pipeline Liaison</h4>
-                <p className="text-xs text-slate-600">
-                  Facilitated collective compliance for 60+ chemical and textile units by coordinating common CETP connectivity and zero liquid discharge monitoring.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex gap-4 p-4 rounded-xl border border-slate-100 bg-slate-50">
-              <span className="w-8 h-8 rounded-full bg-navy-900 text-lime font-bold text-sm flex items-center justify-center shrink-0">
-                4
-              </span>
-              <div>
-                <h4 className="font-bold text-navy-900 text-sm mb-1">Industrial Security & CCTV Spine Network</h4>
-                <p className="text-xs text-slate-600">
-                  Deployed 48 high-definition ANPR cameras across all industrial access gates integrated directly with the Harohalli Police Station control desk.
-                </p>
-              </div>
-            </div>
+            ))}
           </div>
         </section>
 
         {/* 5. MEMBERS INFORMATION */}
-        <div className="border-t-2 border-slate-200 pt-16">
+        <div
+          style={{ order: getSectionOrder('leadership', 4), display: isSectionVisible('leadership') ? undefined : 'none' }}
+          className="border-t-2 border-slate-200 pt-16"
+        >
           <div className="text-center max-w-2xl mx-auto mb-12">
             <span className="text-xs font-bold uppercase tracking-widest text-royal-800">
-              Governance & Leadership
+              {aboutCms.leadership.badge}
             </span>
             <h2 className="text-3xl sm:text-4xl font-black text-navy-900 tracking-tight mt-1">
-              Members Information
+              {aboutCms.leadership.heading}
             </h2>
             <p className="text-sm text-slate-600 mt-2">
-              The leadership body overseeing the executive management and governance of HIA.
-              (Note: For the full company directory, visit the separate <Link href="/members" className="text-royal-700 underline font-semibold">Members Directory</Link>).
+              {aboutCms.leadership.description}{' '}
+              <Link href="/members" className="text-royal-700 underline font-semibold">
+                Members Directory
+              </Link>).
             </p>
           </div>
 
           {/* Sub-section A: Office Bearers 2026–2028 */}
-          <section id="office-bearers" className="mb-16">
+          <section
+            id="office-bearers"
+            style={{ display: isSectionVisible('officeBearers') ? undefined : 'none' }}
+            className="mb-16"
+          >
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 pb-4 border-b border-slate-200">
               <div>
                 <h3 className="text-2xl font-black text-navy-900">{teamName}</h3>
-                <p className="text-sm font-semibold text-royal-800 mt-1">Office Bearers — {tenure}</p>
-                <p className="text-xs text-slate-500 mt-1">Duly elected HIA leadership for the 2026–2028 term.</p>
+                <p className="text-sm font-semibold text-royal-800 mt-1">{aboutCms.leadership.officeBearersHeading} — {tenure}</p>
+                <p className="text-xs text-slate-500 mt-1">{aboutCms.leadership.officeBearersDescription}</p>
               </div>
               <span className="self-start sm:self-auto text-xs font-bold px-3 py-1.5 rounded-lg bg-lime/20 text-lime-dark border border-lime/30">
-                Active Term: {tenure}
+                {aboutCms.leadership.activeTerm}: {tenure}
               </span>
             </div>
 
@@ -343,16 +335,20 @@ export default function AboutPage() {
               </div>
             ) : (
               <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-                Office bearer information is currently unavailable.
+                {aboutCms.leadership.unavailable}
               </div>
             )}
           </section>
 
           {/* Sub-section B: Management Committee 2026–2028 */}
-          <section id="management-committee" className="mb-16">
+          <section
+            id="management-committee"
+            style={{ display: isSectionVisible('managementCommittee') ? undefined : 'none' }}
+            className="mb-16"
+          >
             <div className="mb-6 pb-3 border-b border-slate-200">
-              <h3 className="text-2xl font-black text-navy-900">Management Committee 2026–2028</h3>
-              <p className="text-xs text-slate-500">Executive council members driving sector-specific sub-committees.</p>
+              <h3 className="text-2xl font-black text-navy-900">{aboutCms.leadership.committeeHeading}</h3>
+              <p className="text-xs text-slate-500">{aboutCms.leadership.committeeDescription}</p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
@@ -372,10 +368,14 @@ export default function AboutPage() {
           </section>
 
           {/* Sub-section C: Charter Members */}
-          <section id="charter-members" className="bg-white rounded-2xl p-8 border border-slate-200 shadow-sm">
+          <section
+            id="charter-members"
+            style={{ display: isSectionVisible('charterMembers') ? undefined : 'none' }}
+            className="bg-white rounded-2xl p-8 border border-slate-200 shadow-sm"
+          >
             <div className="mb-6 pb-3 border-b border-slate-200">
-              <h3 className="text-2xl font-black text-navy-900">Charter Members</h3>
-              <p className="text-xs text-slate-500">Pioneering industries that founded and incorporated Harohalli Industrial Association in 2008.</p>
+              <h3 className="text-2xl font-black text-navy-900">{aboutCms.leadership.charterHeading}</h3>
+              <p className="text-xs text-slate-500">{aboutCms.leadership.charterDescription}</p>
             </div>
 
             <div className="divide-y divide-slate-100">

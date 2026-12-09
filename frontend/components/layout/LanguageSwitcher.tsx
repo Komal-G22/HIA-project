@@ -2,14 +2,15 @@
 'use client';
 
 import { useLanguage, Language } from '@/app/providers/LanguageProvider';
+import englishMessages from '@/messages/en.json';
+import kannadaMessages from '@/messages/kn.json';
+import { useRouter } from 'next/navigation';
 
 const languages: { code: Language; label: string }[] = [
   { code: 'en', label: 'English' },
-  { code: 'kn', label: 'Kannada' },
-  { code: 'hi', label: 'Hindi' },
-  { code: 'ta', label: 'Tamil' },
-  { code: 'te', label: 'Telugu' },
+  { code: 'kn', label: 'ಕನ್ನಡ (Kannada)' },
 ];
+
 
 export interface LanguageSwitcherProps {
   className?: string;
@@ -21,6 +22,8 @@ export default function LanguageSwitcher({
   selectClassName = '',
 }: LanguageSwitcherProps) {
   const { language, setLanguage } = useLanguage();
+  const messages = language === 'kn' ? kannadaMessages : englishMessages;
+  const router = useRouter();
 
   return (
     <div className={`flex items-center gap-2 ${className}`} data-no-translate="true">
@@ -28,8 +31,13 @@ export default function LanguageSwitcher({
 
       <select
         value={language}
-        onChange={(event) => setLanguage(event.target.value as Language)}
-        aria-label="Select website language"
+        onChange={(event) => {
+          const nextLanguage = event.target.value as Language;
+          if (nextLanguage === language) return;
+          setLanguage(nextLanguage);
+          router.refresh();
+        }}
+        aria-label={messages.navigation.selectLanguage}
         data-no-translate="true"
         className={`bg-white border border-slate-200 rounded-md px-2 py-1.5 text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 ${selectClassName}`}
       >

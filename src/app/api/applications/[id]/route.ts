@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/backend/db';
 import { getCurrentUser } from '@/backend/auth';
+import { getAdminAccessDenial } from '@/backend/services/applicationAccess';
 
 const ALLOWED_STATUSES = [
   'PENDING_REVIEW',
@@ -18,10 +19,11 @@ export async function GET(
   try {
     const user = await getCurrentUser();
 
-    if (!user || user.role !== 'ADMIN') {
+    const accessDenial = getAdminAccessDenial(user);
+    if (accessDenial) {
       return NextResponse.json(
-        { error: 'Unauthorized. Admin access required.' },
-        { status: 403 }
+        { error: accessDenial.error },
+        { status: accessDenial.status }
       );
     }
 
@@ -32,7 +34,9 @@ export async function GET(
         OR: [{ id }, { referenceNo: id }],
       },
       include: {
-        documents: true,
+        documents: {
+          select: { id: true, docType: true, fileName: true, fileSize: true, uploadedAt: true },
+        },
       },
     });
 
@@ -61,10 +65,11 @@ export async function PATCH(
   try {
     const user = await getCurrentUser();
 
-    if (!user || user.role !== 'ADMIN') {
+    const accessDenial = getAdminAccessDenial(user);
+    if (accessDenial) {
       return NextResponse.json(
-        { error: 'Unauthorized. Admin access required.' },
-        { status: 403 }
+        { error: accessDenial.error },
+        { status: accessDenial.status }
       );
     }
 
@@ -174,7 +179,9 @@ export async function PATCH(
         where: { id },
         data: updateData,
         include: {
-          documents: true,
+          documents: {
+            select: { id: true, docType: true, fileName: true, fileSize: true, uploadedAt: true },
+          },
         },
       });
 

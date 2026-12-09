@@ -35,7 +35,11 @@ export const MemberCard: React.FC<MemberCardProps> = ({
             <Building2 className="w-6 h-6" />
           </div>
           <Badge variant="success">
-            {membershipNo || 'HIA Active Member'}
+            {membershipNo ? (
+              <span data-no-translate="true">{membershipNo}</span>
+            ) : (
+              'HIA Active Member'
+            )}
           </Badge>
         </div>
 
@@ -43,7 +47,7 @@ export const MemberCard: React.FC<MemberCardProps> = ({
           <span className="text-xs font-semibold text-royal-700 uppercase tracking-wider">
             {sector}
           </span>
-          <h3 className="text-lg font-bold text-navy-900 leading-snug mt-0.5">
+          <h3 className="text-lg font-bold text-navy-900 leading-snug mt-0.5" data-no-translate="true">
             {name}
           </h3>
         </div>
@@ -57,12 +61,12 @@ export const MemberCard: React.FC<MemberCardProps> = ({
         <div className="pt-3 border-t border-slate-100 text-xs text-slate-500 space-y-1.5">
           <p className="flex items-center gap-2 truncate">
             <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-            <span className="truncate">{address}</span>
+            <span className="truncate" data-no-translate="true">{address}</span>
           </p>
           {contactPhone && (
             <p className="flex items-center gap-2">
               <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-              <span>{contactPhone}</span>
+              <span data-no-translate="true">{contactPhone}</span>
             </p>
           )}
         </div>

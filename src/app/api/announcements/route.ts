@@ -46,7 +46,7 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const { title, content, priority = 'NORMAL', expiresAt } = body;
+    const { title, content, priority = 'NORMAL', expiresAt, imageUrl } = body;
 
     if (!title || !content) {
       return NextResponse.json(
@@ -60,6 +60,7 @@ export async function POST(req: Request) {
         title,
         content,
         priority,
+        imageUrl: typeof imageUrl === 'string' ? imageUrl : null,
         expiresAt: expiresAt ? new Date(expiresAt) : null,
         isActive: true,
       },

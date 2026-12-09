@@ -2,6 +2,12 @@
 
 import React, { Suspense, useState, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { useLocale } from 'next-intl';
+import { CONTACT_PAGE_DEFAULTS } from '@/lib/cms/siteContentDefaults';
+import {
+  FieldValidationMessage,
+  useFieldValidation,
+} from '@/components/forms/validation';
 import {
   Mail,
   Phone,
@@ -20,6 +26,8 @@ import {
 } from 'lucide-react';
 
 function ContactContent() {
+  const locale = useLocale();
+  const { errors: fieldErrors, validFields, validate, validateAll, getText } = useFieldValidation();
   const searchParams = useSearchParams();
   const preCategory = searchParams.get('category');
   const preSubject = searchParams.get('subject');
@@ -36,49 +44,67 @@ function ContactContent() {
   const [submitting, setSubmitting] = useState(false);
   const [submittedRef, setSubmittedRef] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [contactCms, setContactCms] = useState<any>(CONTACT_PAGE_DEFAULTS);
 
   useEffect(() => {
     if (preCategory) setCategory(preCategory);
     if (preSubject) setSubject(preSubject);
-  }, [preCategory, preSubject]);
+    fetch('/api/content?key=contact_details')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.content) {
+          const localized =
+            data.content[locale] && typeof data.content[locale] === 'object'
+              ? data.content[locale]
+              : data.content;
+          setContactCms({
+            ...CONTACT_PAGE_DEFAULTS,
+            ...localized,
+            serviceCards: Array.isArray(localized.serviceCards)
+              ? localized.serviceCards
+              : CONTACT_PAGE_DEFAULTS.serviceCards,
+          });
+        }
+      })
+      .catch(() => {});
+  }, [preCategory, preSubject, locale]);
 
-  const serviceCards = [
+  const serviceCardPresentation = [
     {
       id: 'General Inquiry',
-      title: '1. General Inquiry',
-      desc: 'Questions from public visitors, researchers, and media.',
       icon: HelpCircle,
       color: 'hover:border-navy-900',
     },
     {
       id: 'Membership Inquiry',
-      title: '2. Membership Inquiry',
-      desc: 'Questions on joining HIA, statutory criteria, and benefits.',
       icon: Building2,
       color: 'hover:border-royal-700',
     },
     {
       id: 'Events & Programs',
-      title: '3. Events & Programs',
-      desc: 'Inquiries regarding workshop schedules, nominations, and conclaves.',
       icon: Calendar,
       color: 'hover:border-lime-dark',
     },
     {
       id: 'Business Support',
-      title: '4. Business Support',
-      desc: 'Assistance for vendor matching, industrial land, and government liaison.',
       icon: Briefcase,
       color: 'hover:border-blue-600',
     },
     {
       id: 'Grievance / Support',
-      title: '5. Grievance / Support',
-      desc: 'Report power, water, roads, or security issues in Harohalli.',
       icon: AlertOctagon,
       color: 'hover:border-amber-600',
     },
   ];
+  const serviceCards = CONTACT_PAGE_DEFAULTS.serviceCards.map((defaultCard) => {
+    const savedCard = contactCms.serviceCards?.find(
+      (card: any) => card.id === defaultCard.id
+    );
+    const presentation = serviceCardPresentation.find(
+      (card) => card.id === defaultCard.id
+    );
+    return { ...defaultCard, ...savedCard, ...presentation, desc: savedCard?.description || defaultCard.description };
+  });
 
   const handleCardClick = (catId: string) => {
     setCategory(catId);
@@ -90,6 +116,19 @@ function ContactContent() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (
+      !validateAll({
+        fullName: { value: fullName, rule: 'name' },
+        email: { value: email, rule: 'email' },
+        phone: { value: phone, rule: 'mobile' },
+        companyName: { value: companyName, rule: 'companyOptional' },
+        subject: { value: subject, rule: 'subject' },
+        message: { value: message, rule: 'message' },
+      })
+    ) {
+      setError(getText('correctFields'));
+      return;
+    }
     setSubmitting(true);
     setError('');
     setSubmittedRef(null);
@@ -137,10 +176,11 @@ function ContactContent() {
               Secretariat Desk & Member Support
             </span>
             <h1 className="text-4xl font-black text-white tracking-tight leading-tight mb-3">
-              Contact Harohalli Industrial Association
+              {contactCms.heading || 'Contact Harohalli Industrial Association'}
             </h1>
             <p className="text-slate-300 text-base leading-relaxed">
-              Select an inquiry category below to connect directly with the specialized desk at the HIA Secretariat.
+              {contactCms.description ||
+                'Select an inquiry category below to connect directly with the specialized desk at the HIA Secretariat.'}
             </p>
           </div>
         </div>
@@ -150,11 +190,9 @@ function ContactContent() {
         {/* TOP CLICKABLE SERVICE CARDS */}
         <div>
           <div className="mb-6">
-            <h2 className="text-lg font-black text-navy-900">
-              Select Your Inquiry Department
-            </h2>
+            <h2 className="text-lg font-black text-navy-900">{contactCms.categoryHeading}</h2>
             <p className="text-xs text-slate-500">
-              Click any card to pre-fill the submission form with the relevant service desk.
+              {contactCms.categoryDescription}
             </p>
           </div>
 
@@ -212,7 +250,7 @@ function ContactContent() {
                 <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-4">
                   <CheckCircle2 className="w-10 h-10" />
                 </div>
-                <h3 className="text-2xl font-black text-navy-900 mb-2">Inquiry Lodged Successfully!</h3>
+                <h3 className="text-2xl font-black text-navy-900 mb-2">{contactCms.successHeading}</h3>
                 <p className="text-xs text-slate-600 max-w-md mx-auto mb-6 leading-relaxed">
                   Your inquiry has been logged in the HIA Secretariat Central Management Desk. An official receipt has been generated with Reference Number:
                 </p>
@@ -236,7 +274,7 @@ function ContactContent() {
               <div>
                 <div className="mb-6 pb-4 border-b border-slate-100 flex items-center justify-between">
                   <div>
-                    <h3 className="text-xl font-black text-navy-900">Inquiry & Support Form</h3>
+                    <h3 className="text-xl font-black text-navy-900">{contactCms.formHeading}</h3>
                     <p className="text-xs text-slate-500">Department: <strong className="text-royal-700">{category}</strong></p>
                   </div>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded border border-emerald-200">
@@ -258,11 +296,16 @@ function ContactContent() {
                       <input
                         type="text"
                         required
+                        minLength={2}
+                        maxLength={120}
                         value={fullName}
-                        onChange={(e) => setFullName(e.target.value)}
+                        onChange={(e) => { setFullName(e.target.value); validate('fullName', e.target.value, 'name'); }}
+                        onBlur={() => validate('fullName', fullName, 'name')}
+                        aria-invalid={Boolean(fieldErrors.fullName)}
                         placeholder="e.g. Anand Kulkarni"
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs focus:ring-2 focus:ring-royal-700"
+                        className={`w-full px-3 py-2 rounded-lg border text-xs focus:ring-2 focus:ring-royal-700 ${fieldErrors.fullName ? 'border-red-500' : 'border-slate-300'}`}
                       />
+                      <FieldValidationMessage error={fieldErrors.fullName} valid={validFields.fullName} />
                     </div>
                     <div>
                       <label className="block text-xs font-bold text-slate-700 mb-1">Company / Organization *</label>
@@ -295,22 +338,34 @@ function ContactContent() {
                       <input
                         type="email"
                         required
+                        maxLength={254}
+                        autoCapitalize="none"
+                        spellCheck={false}
                         value={email}
-                        onChange={(e) => setEmail(e.target.value)}
+                        onChange={(e) => { setEmail(e.target.value); validate('email', e.target.value, 'email'); }}
+                        onBlur={() => validate('email', email, 'email')}
+                        aria-invalid={Boolean(fieldErrors.email)}
                         placeholder="anand@example.com"
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs focus:ring-2 focus:ring-royal-700"
+                        className={`w-full px-3 py-2 rounded-lg border text-xs focus:ring-2 focus:ring-royal-700 ${fieldErrors.email ? 'border-red-500' : 'border-slate-300'}`}
                       />
+                      <FieldValidationMessage error={fieldErrors.email} valid={validFields.email} />
                     </div>
                     <div>
                       <label className="block text-xs font-bold text-slate-700 mb-1">Phone Number *</label>
                       <input
                         type="tel"
                         required
+                        inputMode="numeric"
+                        minLength={10}
+                        maxLength={16}
                         value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
+                        onChange={(e) => { setPhone(e.target.value); validate('phone', e.target.value, 'mobile'); }}
+                        onBlur={() => validate('phone', phone, 'mobile')}
+                        aria-invalid={Boolean(fieldErrors.phone)}
                         placeholder="+91 98450 00000"
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs focus:ring-2 focus:ring-royal-700"
+                        className={`w-full px-3 py-2 rounded-lg border text-xs focus:ring-2 focus:ring-royal-700 ${fieldErrors.phone ? 'border-red-500' : 'border-slate-300'}`}
                       />
+                      <FieldValidationMessage error={fieldErrors.phone} valid={validFields.phone} />
                     </div>
                   </div>
 
@@ -334,11 +389,16 @@ function ContactContent() {
                       <input
                         type="text"
                         required
+                        minLength={3}
+                        maxLength={200}
                         value={subject}
-                        onChange={(e) => setSubject(e.target.value)}
+                        onChange={(e) => { setSubject(e.target.value); validate('subject', e.target.value, 'subject'); }}
+                        onBlur={() => validate('subject', subject, 'subject')}
+                        aria-invalid={Boolean(fieldErrors.subject)}
                         placeholder="e.g. Land Allotment Inquiry / Power Feeder issue"
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs focus:ring-2 focus:ring-royal-700"
+                        className={`w-full px-3 py-2 rounded-lg border text-xs focus:ring-2 focus:ring-royal-700 ${fieldErrors.subject ? 'border-red-500' : 'border-slate-300'}`}
                       />
+                      <FieldValidationMessage error={fieldErrors.subject} valid={validFields.subject} />
                     </div>
                   </div>
 
@@ -347,11 +407,16 @@ function ContactContent() {
                     <textarea
                       required
                       rows={5}
+                      minLength={10}
+                      maxLength={5000}
                       value={message}
-                      onChange={(e) => setMessage(e.target.value)}
+                      onChange={(e) => { setMessage(e.target.value); validate('message', e.target.value, 'message'); }}
+                      onBlur={() => validate('message', message, 'message')}
+                      aria-invalid={Boolean(fieldErrors.message)}
                       placeholder="Please elaborate your query, plot number if applicable, or assistance required..."
-                      className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs focus:ring-2 focus:ring-royal-700"
+                      className={`w-full px-3 py-2 rounded-lg border text-xs focus:ring-2 focus:ring-royal-700 ${fieldErrors.message ? 'border-red-500' : 'border-slate-300'}`}
                     ></textarea>
+                    <FieldValidationMessage error={fieldErrors.message} valid={validFields.message} />
                   </div>
 
                   <div>
@@ -391,15 +456,15 @@ function ContactContent() {
           <div className="lg:col-span-5 space-y-6">
             <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
               <h3 className="text-sm font-bold uppercase tracking-wider text-navy-900 mb-4 pb-2 border-b border-slate-100">
-                Official Association Address & Coordinates
+                {contactCms.addressHeading}
               </h3>
               <ul className="space-y-4 text-xs text-slate-700">
                 <li className="flex items-start gap-3">
                   <MapPin className="w-4 h-4 text-royal-700 shrink-0 mt-0.5" />
                   <div>
-                    <strong className="block text-navy-900 font-bold mb-0.5">HIA Secretariat Headquarters:</strong>
+                    <strong className="block text-navy-900 font-bold mb-0.5">{contactCms.addressLabel}</strong>
                     <span>
-                      Plot No. 1, 2nd Phase Main Spine Road, KIADB Harohalli Industrial Area, Ramanagara District, Karnataka – 562112
+                      {contactCms.address || 'Plot No. 1, 2nd Phase Main Spine Road, KIADB Harohalli Industrial Area, Ramanagara District, Karnataka – 562112'}
                     </span>
                   </div>
                 </li>
@@ -407,37 +472,37 @@ function ContactContent() {
                 <li className="flex items-center gap-3">
                   <Phone className="w-4 h-4 text-royal-700 shrink-0" />
                   <div>
-                    <strong className="block text-navy-900 font-bold mb-0.5">Telephone & Hotline:</strong>
-                    <span>+91 80 2782 5000 / +91 98450 12345</span>
+                    <strong className="block text-navy-900 font-bold mb-0.5">{contactCms.telephoneLabel}</strong>
+                    <span>{contactCms.phone || '+91 80 2782 5000 / +91 98450 12345'}</span>
                   </div>
                 </li>
 
                 <li className="flex items-center gap-3">
                   <Mail className="w-4 h-4 text-royal-700 shrink-0" />
                   <div>
-                    <strong className="block text-navy-900 font-bold mb-0.5">Official Inquiries Email:</strong>
-                    <span>info@harohalli-ia.org / secretariat@hia.org</span>
+                    <strong className="block text-navy-900 font-bold mb-0.5">{contactCms.emailLabel}</strong>
+                    <span>{contactCms.email || 'info@harohalli-ia.org / secretariat@hia.org'}</span>
                   </div>
                 </li>
 
                 <li className="flex items-center gap-3">
                   <Clock className="w-4 h-4 text-royal-700 shrink-0" />
                   <div>
-                    <strong className="block text-navy-900 font-bold mb-0.5">Working Hours:</strong>
-                    <span>Mon to Sat: 9:30 AM – 5:30 PM (2nd & 4th Sat Holidays)</span>
+                    <strong className="block text-navy-900 font-bold mb-0.5">{contactCms.workingHoursLabel}</strong>
+                    <span>{contactCms.workingHours}</span>
                   </div>
                 </li>
               </ul>
 
               <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs">
-                <span className="text-slate-500 font-medium">Need driving directions?</span>
+                <span className="text-slate-500 font-medium">{contactCms.directionsPrompt}</span>
                 <a
-                  href="https://maps.google.com/?q=Harohalli+Industrial+Area+Karnataka"
+                  href={contactCms.directionsUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="font-bold text-royal-700 hover:underline flex items-center gap-1"
                 >
-                  Directions Link <ExternalLink className="w-3.5 h-3.5" />
+                  {contactCms.directionsLabel} <ExternalLink className="w-3.5 h-3.5" />
                 </a>
               </div>
             </div>
@@ -449,7 +514,7 @@ function ContactContent() {
                 height="100%"
                 style={{ border: 0 }}
                 loading="lazy"
-                src="https://maps.google.com/maps?q=KIADB+Harohalli+Industrial+Area&t=&z=13&ie=UTF8&iwloc=&output=embed"
+                src={contactCms.mapEmbedUrl}
               ></iframe>
             </div>
           </div>

@@ -5,6 +5,11 @@ import React, { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
+  FieldValidationMessage,
+  useFieldValidation,
+} from '@/components/forms/validation';
+import GoogleSignInButton from '@/frontend/components/auth/GoogleSignInButton';
+import {
   Building2,
   Lock,
   Mail,
@@ -15,32 +20,37 @@ import {
 } from 'lucide-react';
 
 function AuthContent() {
+  const { errors: fieldErrors, validFields, validate, validateAll } = useFieldValidation();
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const initialTab =
-    searchParams.get('tab') === 'signup' ? 'signup' : 'login';
-
   const redirectUrl = searchParams.get('redirect') || '';
-
-  const [activeTab, setActiveTab] = useState<'login' | 'signup'>(initialTab);
 
   // Login form state
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [loginErrorCode, setLoginErrorCode] = useState('');
 
   // Forgot password modal state
   const [forgotModalOpen, setForgotModalOpen] = useState(false);
   const [forgotEmail, setForgotEmail] = useState('');
   const [forgotSuccess, setForgotSuccess] = useState(false);
+  const [forgotError, setForgotError] = useState('');
 
   // Login handler
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (
+      !validateAll({
+        email: { value: email, rule: 'email' },
+        password: { value: password, rule: 'required' },
+      })
+    ) return;
     setLoading(true);
     setError('');
+    setLoginErrorCode('');
 
     try {
       const res = await fetch('/api/auth/login', {
@@ -53,6 +63,7 @@ function AuthContent() {
 
       if (!res.ok) {
         setError(data.error || 'Login failed');
+        setLoginErrorCode(data.code || '');
       } else {
         if (redirectUrl) {
           router.push(redirectUrl);
@@ -74,9 +85,36 @@ function AuthContent() {
   };
 
   // Forgot password handler
-  const handleForgotPassword = (e: React.FormEvent) => {
+  const handleForgotPassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    setForgotSuccess(true);
+    if (!validate('forgotEmail', forgotEmail, 'email')) return;
+    setForgotError('');
+    try {
+      const res = await fetch('/api/auth/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: forgotEmail }),
+      });
+      if (!res.ok) throw new Error('Unable to request password reset. Please try again later.');
+      setForgotSuccess(true);
+    } catch (err: any) {
+      setForgotError(err.message || 'Unable to request password reset.');
+    }
+  };
+
+  const handleResendVerification = async () => {
+    try {
+      const res = await fetch('/api/auth/resend-verification', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Unable to resend verification email.');
+      setError(data.message || 'If the account needs verification, an email will be sent shortly.');
+    } catch (err: any) {
+      setError(err.message || 'Unable to resend verification email.');
+    }
   };
 
   return (
@@ -94,51 +132,25 @@ function AuthContent() {
         </Link>
 
         <h2 className="text-2xl font-black text-navy-900 tracking-tight">
-          Harohalli Industrial Association
+          Welcome to HIA
         </h2>
 
         <p className="mt-1 text-xs text-slate-500">
-          Official Access Gateway for Member Enterprises & Administration
+          Sign in to HIA Portal
         </p>
       </div>
 
       {/* Login Card */}
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
         <div className="bg-white py-8 px-4 shadow-xl border border-slate-200 sm:rounded-2xl sm:px-10">
+          <div className="space-y-6">
+            <GoogleSignInButton redirectUrl={redirectUrl} />
+            <div className="flex items-center gap-3 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+              <span className="h-px flex-1 bg-slate-200" />
+              or use your HIA password
+              <span className="h-px flex-1 bg-slate-200" />
+            </div>
 
-          {/* Login and Signup Tabs */}
-          <div className="flex border-b border-slate-200 mb-6">
-            <button
-              onClick={() => {
-                setActiveTab('login');
-                setError('');
-              }}
-              className={`flex-1 py-3 text-xs font-bold text-center border-b-2 transition-colors ${
-                activeTab === 'login'
-                  ? 'border-royal-700 text-royal-800'
-                  : 'border-transparent text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              Approved Member Login
-            </button>
-
-            <button
-              onClick={() => {
-                setActiveTab('signup');
-                setError('');
-              }}
-              className={`flex-1 py-3 text-xs font-bold text-center border-b-2 transition-colors ${
-                activeTab === 'signup'
-                  ? 'border-royal-700 text-royal-800'
-                  : 'border-transparent text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              Apply for New Membership
-            </button>
-          </div>
-
-          {/* Login Form */}
-          {activeTab === 'login' ? (
             <form onSubmit={handleLogin} className="space-y-5">
 
               {/* Error Message */}
@@ -147,6 +159,11 @@ function AuthContent() {
                   <AlertCircle className="w-4 h-4 shrink-0" />
                   <span>{error}</span>
                 </div>
+              )}
+              {['EMAIL_NOT_VERIFIED', 'PASSWORD_SETUP_REQUIRED'].includes(loginErrorCode) && (
+                <button type="button" onClick={handleResendVerification} className="text-xs font-bold text-royal-700 hover:underline">
+                  Resend account verification or password setup email
+                </button>
               )}
 
               {/* Email */}
@@ -162,11 +179,17 @@ function AuthContent() {
                     type="email"
                     name="email"
                     required
+                    maxLength={254}
+                    autoCapitalize="none"
+                    spellCheck={false}
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => { setEmail(e.target.value); validate('email', e.target.value, 'email'); }}
+                    onBlur={() => validate('email', email, 'email')}
+                    aria-invalid={Boolean(fieldErrors.email)}
                     placeholder="Enter your registered email"
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-royal-700"
+                    className={`w-full pl-10 pr-4 py-2.5 rounded-xl border text-xs focus:ring-2 focus:ring-royal-700 ${fieldErrors.email ? 'border-red-500' : 'border-slate-300'}`}
                   />
+                  <FieldValidationMessage error={fieldErrors.email} valid={validFields.email} />
                 </div>
               </div>
 
@@ -196,11 +219,15 @@ function AuthContent() {
                     type="password"
                     name="password"
                     required
+                    maxLength={128}
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    onChange={(e) => { setPassword(e.target.value); validate('password', e.target.value, 'required'); }}
+                    onBlur={() => validate('password', password, 'required')}
+                    aria-invalid={Boolean(fieldErrors.password)}
                     placeholder="Enter your password"
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-royal-700"
+                    className={`w-full pl-10 pr-4 py-2.5 rounded-xl border text-xs focus:ring-2 focus:ring-royal-700 ${fieldErrors.password ? 'border-red-500' : 'border-slate-300'}`}
                   />
+                  <FieldValidationMessage error={fieldErrors.password} valid={validFields.password} />
                 </div>
               </div>
 
@@ -218,68 +245,13 @@ function AuthContent() {
               </div>
 
             </form>
-          ) : (
-
-            /* Membership Information */
-            <div className="space-y-6 text-center py-2">
-
-              <div className="w-14 h-14 bg-lightBlue-100 text-royal-800 rounded-2xl flex items-center justify-center mx-auto shadow-sm">
-                <Building2 className="w-7 h-7" />
-              </div>
-
-              <div>
-                <h3 className="text-lg font-bold text-navy-900 mb-2">
-                  Industry Membership Enrollment
-                </h3>
-
-                <p className="text-xs text-slate-600 leading-relaxed max-w-sm mx-auto">
-                  New industrial units operating in Harohalli Phases 1, 2,
-                  and 3 must submit an online membership application with
-                  statutory certificates.
-                </p>
-              </div>
-
-              <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-700 text-left space-y-2">
-
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>Company Incorporation & GST Details</span>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>Authorized Representative ID Proof</span>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>
-                    Secretariat Scrutiny & Annual Membership Verification
-                  </span>
-                </div>
-
-              </div>
-
-              <Link
-                href="/join"
-                className="w-full py-3.5 px-4 rounded-xl bg-lime hover:bg-lime-light text-navy-900 font-black text-xs transition-colors shadow block"
-              >
-                Start Online Membership Application →
+            <p className="text-center text-xs text-slate-500">
+              Need a portal account?{' '}
+              <Link href="/auth/register" className="font-bold text-royal-700 hover:underline">
+                Register here
               </Link>
-
-              <div className="pt-2 text-xs text-slate-500">
-                Already submitted an application?{' '}
-
-                <Link
-                  href="/application-status"
-                  className="text-royal-700 font-bold hover:underline"
-                >
-                  Track Application Status
-                </Link>
-              </div>
-
-            </div>
-          )}
+            </p>
+          </div>
         </div>
       </div>
 
@@ -339,6 +311,7 @@ function AuthContent() {
                   onSubmit={handleForgotPassword}
                   className="space-y-4"
                 >
+                  {forgotError && <p className="text-xs text-red-600">{forgotError}</p>}
 
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -348,11 +321,17 @@ function AuthContent() {
                     <input
                       type="email"
                       required
+                      maxLength={254}
+                      autoCapitalize="none"
+                      spellCheck={false}
                       value={forgotEmail}
-                      onChange={(e) => setForgotEmail(e.target.value)}
+                      onChange={(e) => { setForgotEmail(e.target.value); validate('forgotEmail', e.target.value, 'email'); }}
+                      onBlur={() => validate('forgotEmail', forgotEmail, 'email')}
+                      aria-invalid={Boolean(fieldErrors.forgotEmail)}
                       placeholder="member@company.com"
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-royal-700"
+                      className={`w-full px-3 py-2 border rounded-lg text-xs focus:ring-2 focus:ring-royal-700 ${fieldErrors.forgotEmail ? 'border-red-500' : 'border-slate-300'}`}
                     />
+                    <FieldValidationMessage error={fieldErrors.forgotEmail} valid={validFields.forgotEmail} />
                   </div>
 
                   <div className="flex justify-end gap-2">

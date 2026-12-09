@@ -52,6 +52,7 @@ export default function Navbar() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [logoUrl, setLogoUrl] = useState('/hia-logo.jpeg');
 
   // Fetch notifications
   const fetchNotifications = useCallback(async () => {
@@ -103,6 +104,12 @@ export default function Navbar() {
 
   useEffect(() => {
     fetchSession();
+    fetch('/api/media?public=true&key=logo')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.assets?.[0]?.url) setLogoUrl(data.assets[0].url);
+      })
+      .catch(() => {});
   }, [fetchSession, pathname]);
 
   // Logout
@@ -189,14 +196,14 @@ export default function Navbar() {
 
             <span className="flex items-center gap-1.5 font-medium text-slate-200 whitespace-nowrap text-[11px] sm:text-xs">
               <span className="w-2 h-2 rounded-full bg-lime animate-pulse shrink-0" />
-              Harohalli Industrial Area, Ramanagara Dist, Karnataka
+              {t('topAddress')}
             </span>
 
             <span className="hidden md:inline text-slate-500">|</span>
 
             <span className="hidden md:flex items-center gap-1.5 text-[11px] sm:text-xs whitespace-nowrap">
               <Phone className="w-3 h-3 text-lime" />
-              Secretariat Desk: +91 80 2782 5000 / +91 98450 12345
+              {t('secretariatDesk')} +91 80 2782 5000 / +91 98450 12345
             </span>
 
           </div>
@@ -221,8 +228,8 @@ export default function Navbar() {
                     setUserDropdownOpen(false);
                   }}
                   className="relative p-1 hover:text-white"
-                  title="Notifications"
-                  aria-label="Notifications"
+                  title={t('notifications')}
+                  aria-label={t('notifications')}
                   aria-expanded={notifDropdownOpen}
                 >
                   <Bell className="w-4 h-4" />
@@ -240,7 +247,7 @@ export default function Navbar() {
                     <div className="flex justify-between items-center p-2 border-b border-slate-100">
 
                       <span className="font-semibold text-xs text-navy-900">
-                        Notifications
+                        {t('notifications')}
                       </span>
 
                       {unreadCount > 0 && (
@@ -248,7 +255,7 @@ export default function Navbar() {
                           onClick={markAllRead}
                           className="text-[11px] text-royal-700 hover:underline"
                         >
-                          Mark all read
+                          {t('markAllRead')}
                         </button>
                       )}
 
@@ -258,7 +265,7 @@ export default function Navbar() {
 
                       {notifications.length === 0 ? (
                         <p className="text-xs text-slate-500 p-4 text-center">
-                          No notifications yet
+                          {t('noNotifications')}
                         </p>
                       ) : (
                         notifications.slice(0, 5).map((n) => (
@@ -310,7 +317,7 @@ export default function Navbar() {
 
               <div className="w-10 h-10 sm:w-11 sm:h-11 shrink-0">
                 <Image
-                  src="/hia-logo.jpeg"
+                  src={logoUrl}
                   alt="Harohalli Industrial Association Logo"
                   width={80}
                   height={80}
@@ -328,7 +335,7 @@ export default function Navbar() {
                   </span>
 
                   <span className="bg-lime/20 text-lime-dark font-bold text-[9px] px-1.5 py-0.5 rounded border border-lime/40 uppercase">
-                    ESTD 2008
+                    {t('established')} 2008
                   </span>
 
                 </div>
@@ -367,7 +374,7 @@ export default function Navbar() {
                       {user.name.charAt(0).toUpperCase()}
                     </div>
 
-                    <span className="text-sm font-semibold text-navy-900 max-w-[130px] truncate">
+                    <span className="text-sm font-semibold text-navy-900 max-w-[130px] truncate" data-no-translate="true">
                       {user.name}
                     </span>
 
@@ -379,8 +386,8 @@ export default function Navbar() {
                     <div className="absolute right-0 top-full mt-2 w-64 bg-white rounded-xl shadow-xl border border-slate-200 py-2 z-[70]">
 
                       <div className="px-4 py-3 border-b border-slate-100">
-                        <p className="text-xs text-slate-500">Signed in as</p>
-                        <p className="text-sm font-bold text-navy-900 truncate">
+                        <p className="text-xs text-slate-500">{t('signedInAs')}</p>
+                        <p className="text-sm font-bold text-navy-900 truncate" data-no-translate="true">
                           {user.name}
                         </p>
                         <p className="text-xs text-slate-500 truncate">
@@ -396,7 +403,7 @@ export default function Navbar() {
                           className="flex items-center gap-2 px-4 py-2.5 text-sm font-bold hover:bg-royal-50"
                         >
                           <ShieldCheck className="w-4 h-4 text-royal-700" />
-                          Admin Dashboard
+                          {t('adminDashboard')}
                         </Link>
 
                       ) : (
@@ -408,7 +415,7 @@ export default function Navbar() {
                             className="flex items-center gap-2 px-4 py-2.5 text-sm font-bold hover:bg-royal-50"
                           >
                             <Building2 className="w-4 h-4 text-royal-700" />
-                            Member Dashboard
+                            {t('memberDashboard')}
                           </Link>
 
                           <Link
@@ -417,7 +424,7 @@ export default function Navbar() {
                             className="flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-royal-50"
                           >
                             <Users className="w-4 h-4 text-royal-700" />
-                            Member Networking (B2B)
+                            {t('memberNetworking')}
                           </Link>
 
                           <Link
@@ -426,7 +433,7 @@ export default function Navbar() {
                             className="flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-royal-50"
                           >
                             <HelpCircle className="w-4 h-4 text-royal-700" />
-                            Industrial Grievances
+                            {t('grievances')}
                           </Link>
                         </>
 
@@ -438,7 +445,7 @@ export default function Navbar() {
                           className="flex items-center gap-2 w-full px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 font-bold"
                         >
                           <LogOut className="w-4 h-4" />
-                          Sign Out
+                          {t('signOut')}
                         </button>
                       </div>
 
@@ -482,7 +489,7 @@ export default function Navbar() {
               <button
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
                 className="p-2 rounded-lg text-slate-700 hover:bg-slate-100"
-                aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
+                aria-label={mobileMenuOpen ? t('closeMenu') : t('openMenu')}
                 aria-expanded={mobileMenuOpen}
               >
                 {mobileMenuOpen ? (
@@ -509,17 +516,21 @@ export default function Navbar() {
 
           <nav
             className="flex items-center justify-between gap-1 min-h-[48px]"
-            aria-label="Main navigation"
+            aria-label={t('mainNavigation')}
           >
 
             {/* HOME */}
 
             <LocaleLink
               href="/"
-              className={desktopLink('/')}
-            >
-              {t('home')}
-            </LocaleLink>
+              className={`flex items-center justify-center gap-1 px-4 py-2.5 text-sm font-semibold whitespace-nowrap rounded-md transition-colors shadow-sm ${
+               isActive('/')
+      ? 'bg-royal-800 text-white'
+      : 'bg-royal-700 text-white hover:bg-royal-800'
+  }`}
+>
+  {t('home')}
+</LocaleLink>
 
 
             {/* ABOUT */}
@@ -543,7 +554,7 @@ export default function Navbar() {
                   type="button"
                   onClick={() => setAboutDropdownOpen(!aboutDropdownOpen)}
                   className="p-1 text-slate-500 hover:text-royal-800"
-                  aria-label="Toggle About menu"
+                  aria-label={t('toggleAboutMenu')}
                   aria-expanded={aboutDropdownOpen}
                 >
                   <ChevronDown className={`w-3.5 h-3.5 transition-transform ${
@@ -560,14 +571,14 @@ export default function Navbar() {
                     href="/about#overview"
                     className="block px-4 py-2.5 text-xs text-slate-700 hover:bg-royal-50"
                   >
-                    History, Vision &amp; Mission
+                    {t('historyVisionMission')}
                   </LocaleLink>
 
                   <LocaleLink
                     href="/about#office-bearers"
                     className="block px-4 py-2.5 text-xs text-slate-700 hover:bg-royal-50"
                   >
-                    Office Bearers (2026–2028)
+                    {t('officeBearersTerm')}
                   </LocaleLink>
 
                   <LocaleLink
@@ -631,7 +642,7 @@ export default function Navbar() {
                   type="button"
                   onClick={() => setEventsDropdownOpen(!eventsDropdownOpen)}
                   className="p-1 text-slate-500 hover:text-royal-800"
-                  aria-label="Toggle Events menu"
+                  aria-label={t('toggleEventsMenu')}
                   aria-expanded={eventsDropdownOpen}
                 >
                   <ChevronDown className={`w-3.5 h-3.5 transition-transform ${
@@ -648,8 +659,8 @@ export default function Navbar() {
                     href="/events"
                     className="block px-4 py-2.5 text-xs text-slate-700 hover:bg-royal-50"
                   >
-                    <span className="font-bold block">{t('events')}</span>
-                    <span className="text-slate-500">Upcoming conclaves &amp; meetings</span>
+                    <span className="font-bold block">{t('eventsCalendar')}</span>
+                    <span className="text-slate-500">{t('upcomingConclavesMeetings')}</span>
                   </LocaleLink>
 
                   <LocaleLink
@@ -657,7 +668,7 @@ export default function Navbar() {
                     className="block px-4 py-2.5 text-xs text-slate-700 hover:bg-royal-50"
                   >
                     <span className="font-bold block">{t('programs')}</span>
-                    <span className="text-slate-500">Safety, skilling &amp; certifications</span>
+                    <span className="text-slate-500">{t('safetySkillingCertifications')}</span>
                   </LocaleLink>
 
                 </div>
@@ -682,7 +693,7 @@ export default function Navbar() {
               href="/opportunities"
               className={desktopLink('/opportunities')}
             >
-              Jobs
+              {t('jobs')}
             </LocaleLink>
 
 
@@ -714,7 +725,7 @@ export default function Navbar() {
 
             <span className="w-2 h-2 rounded-full bg-lime" />
 
-            Connecting Industries. Building Growth.
+            {t('mobileTagline')}
 
           </div>
 
@@ -755,7 +766,7 @@ export default function Navbar() {
                     onClick={closeMobileMenu}
                     className="block px-3 py-2 text-xs text-slate-600"
                   >
-                    About Overview
+                    {t('aboutOverview')}
                   </LocaleLink>
 
                   <LocaleLink
@@ -763,7 +774,7 @@ export default function Navbar() {
                     onClick={closeMobileMenu}
                     className="block px-3 py-2 text-xs text-slate-600"
                   >
-                    History, Vision &amp; Mission
+                    {t('historyVisionMission')}
                   </LocaleLink>
 
                   <LocaleLink
@@ -771,7 +782,7 @@ export default function Navbar() {
                     onClick={closeMobileMenu}
                     className="block px-3 py-2 text-xs text-slate-600"
                   >
-                    Office Bearers
+                    {t('officeBearers')}
                   </LocaleLink>
 
                   <LocaleLink
@@ -822,7 +833,7 @@ export default function Navbar() {
                 onClick={() => setEventsDropdownOpen(!eventsDropdownOpen)}
                 className="w-full flex justify-between items-center px-3 py-2.5 rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-50"
               >
-                {t('events')}
+                {t('eventsCalendar')}
 
                 <ChevronDown className={`w-4 h-4 transition-transform ${
                   eventsDropdownOpen ? 'rotate-180' : ''
@@ -868,7 +879,7 @@ export default function Navbar() {
               onClick={closeMobileMenu}
               className={mobileLink('/opportunities')}
             >
-              Jobs
+              {t('jobs')}
             </LocaleLink>
 
 
@@ -901,13 +912,19 @@ export default function Navbar() {
 
                 <div className="p-3 bg-slate-100 rounded-xl">
 
-                  <p className="text-sm font-bold text-navy-900">
+                  <p className="text-sm font-bold text-navy-900" data-no-translate="true">
                     {user.name}
                   </p>
 
                   <p className="text-xs text-slate-500">
-                    {user.role}
-                    {user.companyName ? ` • ${user.companyName}` : ''}
+                    {user.role === 'ADMIN'
+                      ? t('adminDashboard')
+                      : user.role === 'MEMBER'
+                        ? t('memberRole')
+                        : t('applicantRole')}
+                    {user.companyName ? (
+                      <> • <span data-no-translate="true">{user.companyName}</span></>
+                    ) : ''}
                   </p>
 
                 </div>
@@ -920,7 +937,7 @@ export default function Navbar() {
                     className="block px-3 py-2 text-sm font-bold text-royal-700"
                   >
                     <ShieldCheck className="w-4 h-4 inline mr-2" />
-                    Admin Dashboard
+                    {t('adminDashboard')}
                   </Link>
 
                 ) : (
@@ -932,7 +949,7 @@ export default function Navbar() {
                       className="block px-3 py-2 text-sm font-bold text-royal-700"
                     >
                       <Building2 className="w-4 h-4 inline mr-2" />
-                      Member Dashboard
+                      {t('memberDashboard')}
                     </Link>
 
                     <Link
@@ -941,7 +958,7 @@ export default function Navbar() {
                       className="block px-3 py-2 text-sm text-slate-700"
                     >
                       <Users className="w-4 h-4 inline mr-2" />
-                      Member Networking (B2B)
+                      {t('memberNetworking')}
                     </Link>
 
                     <Link
@@ -950,7 +967,7 @@ export default function Navbar() {
                       className="block px-3 py-2 text-sm text-slate-700"
                     >
                       <HelpCircle className="w-4 h-4 inline mr-2" />
-                      Industrial Grievances
+                      {t('grievances')}
                     </Link>
                   </>
 
@@ -961,7 +978,7 @@ export default function Navbar() {
                   className="flex items-center gap-2 w-full px-3 py-2.5 text-sm font-bold text-red-600 hover:bg-red-50 rounded-lg"
                 >
                   <LogOut className="w-4 h-4" />
-                  Sign Out
+                  {t('signOut')}
                 </button>
 
               </div>

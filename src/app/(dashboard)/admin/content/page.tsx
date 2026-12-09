@@ -9,7 +9,150 @@ import {
   Award,
   TrendingUp,
   Megaphone,
+  Upload,
+  Image as ImageIcon,
+  Globe,
+  Trash2,
 } from 'lucide-react';
+import StructuredContentEditor from '@/frontend/components/admin/StructuredContentEditor';
+import {
+  ABOUT_PAGE_DEFAULTS,
+  CONTACT_PAGE_DEFAULTS,
+  HOME_PAGE_DEFAULTS,
+  INDUSTRIES_PAGE_DEFAULTS,
+} from '@/lib/cms/siteContentDefaults';
+import { PUBLIC_MESSAGE_DEFAULTS } from '@/lib/cms/publicMessageDefaults';
+
+const CMS_PAGE_OPTIONS = [
+  { key: 'home_hero', title: 'Homepage Hero', section: 'HOME' },
+  { key: 'home_statistics', title: 'Homepage Statistics', section: 'HOME' },
+  { key: 'home_cms', title: 'Homepage Sections and Gallery', section: 'HOME' },
+  { key: 'about_cms', title: 'Who We Are', section: 'ABOUT' },
+  { key: 'industries_cms', title: 'Industries', section: 'INDUSTRIES' },
+  { key: 'contact_details', title: 'Contact Page', section: 'CONTACT' },
+  { key: 'website_messages', title: 'Navigation, Footer and Homepage Messages', section: 'GENERAL' },
+  { key: 'office_bearers_2026_2028', title: 'Office Bearers', section: 'ABOUT' },
+  { key: 'management_committee_2026_2028', title: 'Management Committee', section: 'ABOUT' },
+];
+
+function parseStoredValue(value: string): unknown {
+  try {
+    return JSON.parse(value);
+  } catch {
+    return value;
+  }
+}
+
+function mergeContentDefaults(defaults: any, saved: any): any {
+  if (
+    defaults &&
+    saved &&
+    typeof defaults === 'object' &&
+    typeof saved === 'object' &&
+    !Array.isArray(defaults) &&
+    !Array.isArray(saved)
+  ) {
+    return Object.fromEntries(
+      Object.keys({ ...defaults, ...saved }).map((key) => [
+        key,
+        key in saved
+          ? key in defaults
+            ? mergeContentDefaults(defaults[key], saved[key])
+            : saved[key]
+          : defaults[key],
+      ])
+    );
+  }
+  return saved === undefined ? defaults : saved;
+}
+
+function ContentPreview({ value, label = 'Content' }: { value: unknown; label?: string }) {
+  const title = label.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ');
+  if (Array.isArray(value)) {
+    return (
+      <div className="space-y-3">
+        {value.map((item, index) => (
+          <div key={index} className="rounded-lg border border-slate-200 p-3">
+            <ContentPreview value={item} label={`${title} ${index + 1}`} />
+          </div>
+        ))}
+      </div>
+    );
+  }
+  if (value && typeof value === 'object') {
+    return (
+      <div className="grid gap-3 md:grid-cols-2">
+        {Object.entries(value).map(([key, item]) => (
+          <div key={key} className="rounded-lg bg-slate-50 p-3">
+            <ContentPreview value={item} label={key} />
+          </div>
+        ))}
+      </div>
+    );
+  }
+  if (typeof value === 'string') {
+    if (/image|banner|logo|photo/i.test(label) && /^(https?:\/\/|\/|blob:)/i.test(value)) {
+      return (
+        <div>
+          <p className="mb-1 text-[10px] font-bold uppercase text-slate-500">{title}</p>
+          <img src={value} alt={title} className="max-h-48 rounded-lg border border-slate-200 object-contain" />
+        </div>
+      );
+    }
+    return (
+      <div>
+        <p className="mb-1 text-[10px] font-bold uppercase text-slate-500">{title}</p>
+        <p className="whitespace-pre-wrap break-words text-xs text-slate-800">{value || '—'}</p>
+      </div>
+    );
+  }
+  return (
+    <div>
+      <p className="mb-1 text-[10px] font-bold uppercase text-slate-500">{title}</p>
+      <p className="text-xs text-slate-800">{String(value ?? '—')}</p>
+    </div>
+  );
+}
+
+function TranslationReviewRow({
+  item,
+  onSave,
+}: {
+  item: any;
+  onSave: (text: string) => void;
+}) {
+  const [text, setText] = useState(item.reviewedText || item.translatedText || '');
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 p-3 border border-slate-200 rounded-xl text-xs">
+      <div>
+        <p className="font-bold text-slate-500 mb-1">English source</p>
+        <p className="text-slate-800">{item.sourceText}</p>
+        <p className="mt-2 text-[10px] text-slate-400 break-all">{item.key}</p>
+      </div>
+      <div>
+        <label className="block font-bold text-slate-700 mb-1">Kannada translation</label>
+        <textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          rows={3}
+          className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+        />
+        <div className="flex items-center justify-between mt-2">
+          <span className="text-[10px] text-slate-500">
+            {item.reviewStatus === 'REVIEWED' ? 'Reviewed' : 'AI generated'}
+          </span>
+          <button
+            type="button"
+            onClick={() => onSave(text)}
+            className="px-3 py-1.5 bg-navy-900 text-white rounded-lg font-bold"
+          >
+            Save Correction
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function AdminContentPage() {
   const [stats, setStats] = useState<any>({
@@ -26,6 +169,28 @@ export default function AdminContentPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [cmsKey, setCmsKey] = useState('home_hero');
+  const [cmsTitle, setCmsTitle] = useState('Homepage Hero');
+  const [cmsSection, setCmsSection] = useState('HOME');
+  const [cmsValue, setCmsValue] = useState(
+    JSON.stringify({
+      heading: 'Harohalli',
+      headingHighlight: 'Industrial',
+      headingEnd: 'Association',
+      description: 'Official portal of Harohalli Industrial Association.',
+      bannerImage: '',
+    }, null, 2)
+  );
+  const [cmsPublished, setCmsPublished] = useState(false);
+  const [cmsContents, setCmsContents] = useState<Record<string, any>>({});
+  const [cmsEntries, setCmsEntries] = useState<any[]>([]);
+  const [cmsHistory, setCmsHistory] = useState<any[]>([]);
+  const [cmsPreview, setCmsPreview] = useState<any>(null);
+  const [mediaAssets, setMediaAssets] = useState<any[]>([]);
+  const [translations, setTranslations] = useState<any[]>([]);
+  const [uploadKey, setUploadKey] = useState('home-banner');
+  const [uploadAlt, setUploadAlt] = useState('');
+  const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
     fetchContent();
@@ -34,9 +199,36 @@ export default function AdminContentPage() {
   const fetchContent = async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/content');
+      const res = await fetch('/api/content?all=true');
       const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to load CMS content');
       if (data.contents) {
+        const mergedContents = {
+          ...data.contents,
+          about_cms: mergeContentDefaults(ABOUT_PAGE_DEFAULTS, data.contents.about_cms),
+          industries_cms: mergeContentDefaults(INDUSTRIES_PAGE_DEFAULTS, data.contents.industries_cms),
+          contact_details: mergeContentDefaults(CONTACT_PAGE_DEFAULTS, data.contents.contact_details),
+          home_cms: mergeContentDefaults(HOME_PAGE_DEFAULTS, data.contents.home_cms),
+          website_messages: mergeContentDefaults(PUBLIC_MESSAGE_DEFAULTS, data.contents.website_messages),
+        };
+        setCmsContents(mergedContents);
+        setCmsEntries(data.entries || []);
+        const requestedKey = new URLSearchParams(window.location.search).get('key');
+        const initialKey = requestedKey || cmsKey;
+        const selectedOption = CMS_PAGE_OPTIONS.find((option) => option.key === initialKey);
+        const selectedEntry = (data.entries || []).find((entry: any) => entry.key === initialKey);
+        if (selectedOption || selectedEntry) {
+          setCmsKey(initialKey);
+          setCmsTitle(selectedEntry?.title || selectedOption?.title || initialKey);
+          setCmsSection(selectedEntry?.section || selectedOption?.section || 'GENERAL');
+        }
+        if (mergedContents[initialKey] !== undefined) {
+          setCmsValue(JSON.stringify(mergedContents[initialKey], null, 2));
+        } else {
+          setCmsValue(JSON.stringify({}, null, 2));
+        }
+        setCmsPublished(Boolean(selectedEntry?.isPublished));
+        await loadCmsHistory(initialKey);
         if (data.contents.home_statistics) setStats(data.contents.home_statistics);
         if (data.contents.office_bearers_2026_2028) {
           const bearerContent = data.contents.office_bearers_2026_2028;
@@ -50,11 +242,47 @@ export default function AdminContentPage() {
         }
         if (data.contents.management_committee_2026_2028) setManagementCommittee(data.contents.management_committee_2026_2028);
       }
+
+      const [mediaRes, translationRes] = await Promise.all([
+        fetch('/api/media'),
+        fetch('/api/translations'),
+      ]);
+      const mediaData = await mediaRes.json();
+      const translationData = await translationRes.json();
+      if (mediaData.assets) setMediaAssets(mediaData.assets);
+      if (translationData.translations) setTranslations(translationData.translations);
     } catch (err) {
       console.error(err);
     } finally {
       setLoading(false);
     }
+  };
+
+  const loadCmsHistory = async (key: string) => {
+    const res = await fetch(`/api/content?key=${encodeURIComponent(key)}&history=true`);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Failed to load content history');
+    setCmsHistory(data.revisions || []);
+  };
+
+  const handleCmsKeyChange = (key: string) => {
+    const option = CMS_PAGE_OPTIONS.find((item) => item.key === key);
+    const entry = cmsEntries.find((item) => item.key === key);
+    setCmsKey(key);
+    setCmsTitle(entry?.title || option?.title || key);
+    setCmsSection(entry?.section || option?.section || 'GENERAL');
+    setCmsPublished(Boolean(entry?.isPublished));
+    const defaults: Record<string, unknown> = {
+      about_cms: ABOUT_PAGE_DEFAULTS,
+      industries_cms: INDUSTRIES_PAGE_DEFAULTS,
+      contact_details: CONTACT_PAGE_DEFAULTS,
+      home_cms: HOME_PAGE_DEFAULTS,
+      website_messages: PUBLIC_MESSAGE_DEFAULTS,
+    };
+    setCmsValue(JSON.stringify(cmsContents[key] ?? defaults[key] ?? {}, null, 2));
+    setCmsHistory([]);
+    setCmsPreview(null);
+    loadCmsHistory(key).catch((error) => alert(error.message));
   };
 
   const handleSaveStats = async (e: React.FormEvent) => {
@@ -103,6 +331,132 @@ export default function AdminContentPage() {
     }
   };
 
+  const handleCmsAction = async (
+    action: 'draft' | 'publish' | 'unpublish' | 'restore',
+    revisionId?: string
+  ) => {
+    setSaving(true);
+    try {
+      let value: unknown;
+      if (action !== 'unpublish' && action !== 'restore') {
+        try {
+          value = JSON.parse(cmsValue);
+        } catch {
+          alert('Content must be valid JSON.');
+          return;
+        }
+      }
+      const res = await fetch('/api/content', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action,
+          key: cmsKey,
+          title: cmsTitle,
+          section: cmsSection,
+          revisionId,
+          value,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to save content');
+      if (action === 'publish' || action === 'restore') {
+        const savedValue =
+          action === 'restore' ? parseStoredValue(data.updated.value) : value;
+        setCmsContents({ ...cmsContents, [cmsKey]: savedValue });
+        setCmsEntries((current) => {
+          const next = current.filter((entry) => entry.key !== cmsKey);
+          return [
+            {
+              key: cmsKey,
+              title: cmsTitle,
+              section: cmsSection,
+              isPublished: data.updated.isPublished,
+              updatedAt: data.updated.updatedAt,
+            },
+            ...next,
+          ];
+        });
+        setCmsPublished(Boolean(data.updated.isPublished));
+      } else if (action === 'unpublish') {
+        setCmsPublished(false);
+        setCmsEntries((current) =>
+          current.map((entry) =>
+            entry.key === cmsKey ? { ...entry, isPublished: false } : entry
+          )
+        );
+      }
+      await loadCmsHistory(cmsKey);
+      setSaveSuccess(true);
+      setTimeout(() => setSaveSuccess(false), 3000);
+      if (action === 'restore' && data.updated) {
+        setCmsValue(JSON.stringify(parseStoredValue(data.updated.value), null, 2));
+      }
+    } catch (error: any) {
+      alert(error.message || 'Failed to save content');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveCmsSection = (event: React.FormEvent) => {
+    event.preventDefault();
+    return handleCmsAction('publish');
+  };
+
+  const handlePreviewCms = (value: unknown = parseStoredValue(cmsValue), title = cmsTitle) => {
+    setCmsPreview({ value, title });
+  };
+
+  const handleImageUpload = async (file: File) => {
+    setUploading(true);
+    try {
+      const form = new FormData();
+      form.append('file', file);
+      form.append('key', uploadKey);
+      form.append('altText', uploadAlt);
+      const res = await fetch('/api/media', { method: 'POST', body: form });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to upload image');
+      setMediaAssets((current) => [data.asset, ...current]);
+      setSaveSuccess(true);
+      setTimeout(() => setSaveSuccess(false), 3000);
+    } catch (error: any) {
+      alert(error.message || 'Failed to upload image');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleRemoveMedia = async (id: string) => {
+    if (!confirm('Remove this media asset?')) return;
+    const res = await fetch(`/api/media?id=${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+    if (res.ok) {
+      setMediaAssets((current) => current.filter((asset) => asset.id !== id));
+    } else {
+      const data = await res.json();
+      alert(data.error || 'Failed to remove image');
+    }
+  };
+
+  const handleTranslationReview = async (id: string, text: string) => {
+    const res = await fetch('/api/translations', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, translatedText: text }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      alert(data.error || 'Failed to save translation');
+      return;
+    }
+    setTranslations((current) =>
+      current.map((item) => (item.id === id ? data.translation : item))
+    );
+  };
+
   if (loading) {
     return (
       <div className="text-center py-20">
@@ -111,6 +465,18 @@ export default function AdminContentPage() {
       </div>
     );
   }
+
+  const cmsStructuredValue = parseStoredValue(cmsValue);
+  const cmsKeyOptions = [
+    ...CMS_PAGE_OPTIONS,
+    ...cmsEntries
+      .filter((entry) => !CMS_PAGE_OPTIONS.some((option) => option.key === entry.key))
+      .map((entry) => ({
+        key: entry.key,
+        title: entry.title || entry.key,
+        section: entry.section || 'GENERAL',
+      })),
+  ];
 
   return (
     <div className="space-y-8">
@@ -129,6 +495,187 @@ export default function AdminContentPage() {
           <span>Website content updated successfully! Public pages reflect the new information immediately.</span>
         </div>
       )}
+
+      <div id="homepage" className="bg-white rounded-2xl border border-slate-200 p-8 shadow-sm">
+        <h3 className="text-base font-bold text-navy-900 pb-3 border-b border-slate-100 mb-6 flex items-center gap-2">
+          <Globe className="w-5 h-5 text-royal-700" />
+          Website Page & Section Editor
+        </h3>
+        <form onSubmit={handleSaveCmsSection} className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">Website Page / Section</label>
+            <select
+              value={cmsKey}
+              onChange={(event) => handleCmsKeyChange(event.target.value)}
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+            >
+              {cmsKeyOptions.map((option) => (
+                <option key={option.key} value={option.key}>{option.title}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">Page / Section Title</label>
+            <input
+              value={cmsTitle}
+              onChange={(event) => setCmsTitle(event.target.value)}
+              maxLength={200}
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+            />
+          </div>
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">Website Section</label>
+            <select value={cmsSection} onChange={(e) => setCmsSection(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg">
+              <option value="HOME">Home</option>
+              <option value="ABOUT">About Us</option>
+              <option value="INDUSTRIES">Industries</option>
+              <option value="CONTACT">Contact</option>
+              <option value="FOOTER">Footer</option>
+              <option value="GENERAL">General</option>
+            </select>
+          </div>
+          <div className="flex items-center gap-2 self-end pb-2 font-bold text-slate-700">
+            <span className={`rounded-full px-2.5 py-1 text-[10px] ${cmsPublished ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+              {cmsPublished ? 'Currently published' : 'Not published'}
+            </span>
+          </div>
+          <div className="lg:col-span-2">
+            <StructuredContentEditor
+              label="Page Content"
+              value={cmsStructuredValue}
+              onChange={(value) => setCmsValue(JSON.stringify(value, null, 2))}
+            />
+          </div>
+          <div className="lg:col-span-2 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-4">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => handleCmsAction('draft')}
+              className="px-4 py-2 border border-slate-300 text-slate-700 font-bold rounded-xl disabled:opacity-50"
+            >
+              <Save className="w-4 h-4 inline mr-2" /> Save Draft
+            </button>
+            <button
+              type="button"
+              onClick={() => handlePreviewCms()}
+              className="px-4 py-2 border border-royal-200 text-royal-800 font-bold rounded-xl"
+            >
+              Preview
+            </button>
+            {cmsPublished && (
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => {
+                  if (window.confirm('Unpublish this content from the public website?')) {
+                    handleCmsAction('unpublish');
+                  }
+                }}
+                className="px-4 py-2 border border-red-200 text-red-700 font-bold rounded-xl disabled:opacity-50"
+              >
+                Unpublish
+              </button>
+            )}
+            <button type="submit" disabled={saving} className="px-5 py-2 bg-navy-900 text-white font-bold rounded-xl disabled:opacity-50">
+              <Globe className="w-4 h-4 inline mr-2" /> Save & Publish
+            </button>
+          </div>
+        </form>
+
+        <div className="mt-6 border-t border-slate-100 pt-5">
+          <h4 className="mb-3 text-xs font-bold text-navy-900">Revision History</h4>
+          <div className="space-y-2">
+            {cmsHistory.map((revision) => (
+              <div key={revision.id} className="flex flex-col gap-2 rounded-lg border border-slate-200 p-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-xs font-bold text-slate-700">
+                    {revision.action} · {new Date(revision.createdAt).toLocaleString()}
+                  </p>
+                  <p className="text-[10px] text-slate-500">
+                    Edited by {revision.editedBy || 'Unknown'}
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handlePreviewCms(revision.value, `${cmsTitle} (${revision.action})`)}
+                    className="rounded-lg border border-slate-300 px-3 py-1.5 text-[10px] font-bold text-slate-700"
+                  >
+                    Preview Version
+                  </button>
+                  {revision.action !== 'DRAFT' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (window.confirm('Restore this saved version and publish it immediately?')) {
+                          handleCmsAction('restore', revision.id);
+                        }
+                      }}
+                      className="rounded-lg bg-royal-700 px-3 py-1.5 text-[10px] font-bold text-white"
+                    >
+                      Restore Previous Version
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+            {cmsHistory.length === 0 && (
+              <p className="text-[11px] text-slate-500">No saved drafts or published revisions for this section.</p>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div id="media" className="bg-white rounded-2xl border border-slate-200 p-8 shadow-sm">
+        <h3 className="text-base font-bold text-navy-900 pb-3 border-b border-slate-100 mb-6 flex items-center gap-2">
+          <ImageIcon className="w-5 h-5 text-royal-700" />
+          Logo, Banner & Section Images
+        </h3>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">Media Key</label>
+            <input value={uploadKey} onChange={(e) => setUploadKey(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg" />
+          </div>
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">Image Description</label>
+            <input value={uploadAlt} onChange={(e) => setUploadAlt(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg" />
+          </div>
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">Select Image</label>
+            <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => e.target.files?.[0] && handleImageUpload(e.target.files[0])} disabled={uploading} className="w-full" />
+          </div>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mt-6">
+          {mediaAssets.map((asset) => (
+            <div key={asset.id} className="border border-slate-200 rounded-xl p-2">
+              <img src={asset.url} alt={asset.altText || ''} className="w-full h-24 object-cover rounded-lg" />
+              <p className="mt-2 truncate text-[10px] font-bold text-slate-600">{asset.key}</p>
+              <button type="button" onClick={() => handleRemoveMedia(asset.id)} className="mt-2 text-[10px] text-red-600 font-bold flex items-center gap-1">
+                <Trash2 className="w-3 h-3" /> Remove
+              </button>
+            </div>
+          ))}
+          {mediaAssets.length === 0 && <p className="text-xs text-slate-500 col-span-full">No uploaded CMS images.</p>}
+        </div>
+      </div>
+
+      <div id="translations" className="bg-white rounded-2xl border border-slate-200 p-8 shadow-sm">
+        <h3 className="text-base font-bold text-navy-900 pb-3 border-b border-slate-100 mb-6">
+          Kannada Translation Review
+        </h3>
+        <div className="space-y-3">
+          {translations.map((item) => (
+            <TranslationReviewRow
+              key={item.id}
+              item={item}
+              onSave={(text) => handleTranslationReview(item.id, text)}
+            />
+          ))}
+          {translations.length === 0 && (
+            <p className="text-xs text-slate-500">No Kannada translation entries require review.</p>
+          )}
+        </div>
+      </div>
 
       {/* 1. HOMEPAGE STATISTICS */}
       <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-sm">
@@ -276,6 +823,30 @@ export default function AdminContentPage() {
           </div>
         </form>
       </div>
+      {cmsPreview && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-navy-900/60 p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cms-preview-title"
+            className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl sm:p-8"
+          >
+            <div className="mb-5 flex items-center justify-between border-b border-slate-100 pb-3">
+              <h2 id="cms-preview-title" className="text-lg font-black text-navy-900">
+                Content Preview: {cmsPreview.title}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setCmsPreview(null)}
+                className="rounded-lg px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-100"
+              >
+                Close
+              </button>
+            </div>
+            <ContentPreview value={cmsPreview.value} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

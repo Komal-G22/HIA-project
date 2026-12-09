@@ -9,20 +9,26 @@ datasource db {
 }
 
 model User {
-  id           String   @id @default(cuid())
-  email        String   @unique
-  passwordHash String
-  name         String
-  role         String   @default("MEMBER") // ADMIN, MEMBER, APPLICANT
-  phone        String?
-  companyId    String?
-  company      Company? @relation(fields: [companyId], references: [id])
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id                    String   @id @default(cuid())
+  email                 String   @unique
+  passwordHash          String
+  name                  String
+  role                  String   @default("MEMBER") // ADMIN, MEMBER, APPLICANT
+  googleSubject         String?  @unique
+  phone                 String?
+  emailVerified         Boolean  @default(true)
+  passwordSetupComplete Boolean  @default(true)
+  profileImageUrl       String?
+  profileImageAssetId   String?
+  companyId             String?
+  company               Company? @relation(fields: [companyId], references: [id])
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
 
   eventRegistrations EventRegistration[]
   grievances         Grievance[]
   notifications      Notification[]
+  authTokens         AuthToken[]
 }
 
 model Company {
@@ -60,6 +66,7 @@ model MembershipApplication {
   companyAddress            String
   industryType              String
   registrationDetails       String
+  gstin                     String?
   representativeName        String
   representativeDesignation String
   email                     String
@@ -291,6 +298,7 @@ model Announcement {
   id          String    @id @default(cuid())
   title       String
   content     String
+  imageUrl    String?
   priority    String    @default("NORMAL") // NORMAL, HIGH, URGENT
   publishedAt DateTime  @default(now())
   expiresAt   DateTime?
@@ -307,24 +315,88 @@ model AuditLog {
 }
 
 model SiteContent {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  value       String // JSON string
+  title       String?
+  section     String   @default("GENERAL")
+  isPublished Boolean  @default(true)
+  updatedBy   String?
+  updatedAt   DateTime @updatedAt
+}
+
+model SiteContentRevision {
   id        String   @id @default(cuid())
-  key       String   @unique
-  value     String // JSON string
-  updatedAt DateTime @updatedAt
+  key       String
+  value     String   @db.Text
+  title     String?
+  section   String   @default("GENERAL")
+  action    String
+  editedBy  String?
+  createdAt DateTime @default(now())
+
+  @@index([key, createdAt])
+  @@index([action, createdAt])
 }
 
 model Translation {
-  id             String   @id @default(cuid())
+  id             String    @id @default(cuid())
   key            String
   language       String
-  sourceText     String   @db.Text
-  translatedText String   @db.Text
+  sourceText     String    @db.Text
+  translatedText String    @db.Text
   sourceHash     String
   model          String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  reviewStatus   String    @default("AUTO")
+  reviewedText   String?   @db.Text
+  reviewedBy     String?
+  reviewedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   @@unique([key, language])
   @@index([language])
   @@index([sourceHash])
+}
+
+model MediaAsset {
+  id           String   @id @default(cuid())
+  key          String
+  url          String
+  pathname     String
+  originalName String
+  mimeType     String
+  size         Int
+  altText      String?
+  isRemoved    Boolean  @default(false)
+  uploadedBy   String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([key])
+  @@index([isRemoved])
+}
+
+model AuthToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  purpose   String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, purpose])
+  @@index([purpose, expiresAt])
+}
+
+model ApiRateLimit {
+  ip        String
+  endpoint  String
+  count     Int      @default(1)
+  expiresAt DateTime
+
+  @@id([ip, endpoint])
+  @@index([expiresAt])
 }

@@ -25,6 +25,7 @@ interface Announcement {
   priority: 'NORMAL' | 'HIGH' | 'URGENT';
   publishedAt: string;
   expiresAt: string | null;
+  imageUrl?: string | null;
   isActive: boolean;
   createdAt: string;
 }
@@ -47,6 +48,7 @@ export default function AdminAnnouncementsPage() {
   const [formContent, setFormContent] = useState('');
   const [formPriority, setFormPriority] = useState<'NORMAL' | 'HIGH' | 'URGENT'>('NORMAL');
   const [formExpiresAt, setFormExpiresAt] = useState('');
+  const [formImageUrl, setFormImageUrl] = useState('');
   const [formIsActive, setFormIsActive] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -84,6 +86,7 @@ export default function AdminAnnouncementsPage() {
     setFormContent('');
     setFormPriority('NORMAL');
     setFormExpiresAt('');
+    setFormImageUrl('');
     setFormIsActive(true);
     setActiveAnnouncement(null);
   };
@@ -99,6 +102,7 @@ export default function AdminAnnouncementsPage() {
     setFormContent(item.content);
     setFormPriority(item.priority);
     setFormExpiresAt(item.expiresAt ? new Date(item.expiresAt).toISOString().slice(0, 16) : '');
+    setFormImageUrl(item.imageUrl || '');
     setFormIsActive(item.isActive);
     setEditModalOpen(true);
   };
@@ -111,7 +115,7 @@ export default function AdminAnnouncementsPage() {
 
     // Fetch live translations for this announcement across all languages
     try {
-      const langs = ['kn', 'hi', 'ta', 'te'];
+      const langs = ['kn'];
       const previewData: Record<string, { title: string; content: string }> = {};
 
       await Promise.all(
@@ -167,6 +171,7 @@ export default function AdminAnnouncementsPage() {
           content: formContent.trim(),
           priority: formPriority,
           expiresAt: formExpiresAt ? new Date(formExpiresAt).toISOString() : null,
+          imageUrl: formImageUrl || null,
         }),
       });
 
@@ -205,6 +210,7 @@ export default function AdminAnnouncementsPage() {
           priority: formPriority,
           isActive: formIsActive,
           expiresAt: formExpiresAt ? new Date(formExpiresAt).toISOString() : null,
+          imageUrl: formImageUrl || null,
         }),
       });
 
@@ -301,10 +307,7 @@ export default function AdminAnnouncementsPage() {
   };
 
   const languageLabels: Record<string, string> = {
-    kn: 'Kannada (ಕನ್ನಡ)',
-    hi: 'Hindi (हिन्दी)',
-    ta: 'Tamil (தமிழ்)',
-    te: 'Telugu (తెలుగు)',
+    kn: 'Kannada (ಕನ್ನಡ)'
   };
 
   return (
@@ -555,6 +558,20 @@ export default function AdminAnnouncementsPage() {
                 />
               </div>
 
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Announcement Image URL</label>
+                <input
+                  type="url"
+                  value={formImageUrl}
+                  onChange={(e) => setFormImageUrl(e.target.value)}
+                  placeholder="https://..."
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+                />
+                {formImageUrl && (
+                  <img src={formImageUrl} alt="Announcement preview" className="mt-3 w-full h-40 object-cover rounded-xl border border-slate-200" />
+                )}
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Priority Level</label>
@@ -585,7 +602,7 @@ export default function AdminAnnouncementsPage() {
               <div className="p-3 bg-blue-50/70 rounded-xl border border-blue-200 text-blue-900 flex items-start gap-2.5">
                 <Globe className="w-4 h-4 text-royal-700 shrink-0 mt-0.5" />
                 <div className="text-[11px] leading-relaxed">
-                  <strong>Multilingual Translation Guarantee:</strong> On save, Gemini AI translates this notice into Kannada, Hindi, Tamil, and Telugu in the background using Next.js 15 durable processing.
+                  <strong>Translation Guarantee:</strong> On save, Gemini AI translates this notice into Kannada in the background using Next.js 15 durable processing.
                 </div>
               </div>
 
@@ -654,6 +671,20 @@ export default function AdminAnnouncementsPage() {
                 />
               </div>
 
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Announcement Image URL</label>
+                <input
+                  type="url"
+                  value={formImageUrl}
+                  onChange={(e) => setFormImageUrl(e.target.value)}
+                  placeholder="https://..."
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+                />
+                {formImageUrl && (
+                  <img src={formImageUrl} alt="Announcement preview" className="mt-3 w-full h-40 object-cover rounded-xl border border-slate-200" />
+                )}
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Priority Level</label>
@@ -695,7 +726,7 @@ export default function AdminAnnouncementsPage() {
               <div className="p-3 bg-amber-50/70 rounded-xl border border-amber-200 text-amber-900 flex items-start gap-2.5">
                 <Globe className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
                 <div className="text-[11px] leading-relaxed">
-                  <strong>Automatic Cache Invalidation:</strong> Editing this notice invalidates old cached translations and triggers immediate re-translation for Kannada, Hindi, Tamil, and Telugu.
+                  <strong>Automatic Cache Invalidation:</strong> Editing this notice invalidates old cached translations and triggers re-translation for Kannada.
                 </div>
               </div>
 
@@ -773,11 +804,11 @@ export default function AdminAnnouncementsPage() {
                 {loadingTranslations ? (
                   <div className="text-center py-6 bg-slate-50 rounded-xl border border-slate-200">
                     <div className="animate-spin rounded-full h-6 w-6 border-2 border-royal-700 border-t-transparent mx-auto mb-2"></div>
-                    <p className="text-[11px] text-slate-500">Querying translations for all 4 Indian languages...</p>
+                    <p className="text-[11px] text-slate-500">Querying Kannada translation...</p>
                   </div>
                 ) : translationsPreview ? (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {['kn', 'hi', 'ta', 'te'].map((lang) => {
+                    {['kn'].map((lang) => {
                       const trans = translationsPreview[lang];
                       return (
                         <div key={lang} className="p-3 bg-white rounded-xl border border-slate-200 shadow-xs">

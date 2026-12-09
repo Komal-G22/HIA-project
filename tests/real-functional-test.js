@@ -77,9 +77,9 @@ async function runLiveFunctionalTests() {
     }
   }
 
-  // 1. ALL FIVE LANGUAGE SELECTIONS & SERVER-SIDE COOKIE PERSISTENCE
-  console.log('--- 1. Testing Live Language Selection & Cookie Persistence ---');
-  const languages = ['en', 'kn', 'hi', 'ta', 'te'];
+// 1. ENGLISH AND KANNADA SELECTIONS & SERVER-SIDE COOKIE PERSISTENCE
+    console.log('--- 1. Testing Live Language Selection & Cookie Persistence ---');
+    const languages = ['en', 'kn'];
 
   for (const lang of languages) {
     try {
@@ -109,12 +109,12 @@ async function runLiveFunctionalTests() {
     );
 
     const memberRes = await getRequest('/member', {
-      Cookie: 'NEXT_LOCALE=te',
+      Cookie: 'NEXT_LOCALE=en',
     });
     assert(memberRes.status === 200, 'Member route loads successfully with HTTP 200');
     assert(
-      memberRes.body.includes('lang="te"'),
-      'Member layout preserves server-side language selection (lang="te")'
+      memberRes.body.includes('lang="en"'),
+       'Member layout preserves server-side English language selection (lang="en")'
     );
   } catch (e) {
     assert(false, `Dashboard route verification failed: ${e.message}`);

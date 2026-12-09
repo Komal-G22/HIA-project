@@ -15,8 +15,15 @@ import {
   ArrowLeft,
   LogOut,
   Megaphone,
+  Globe,
+  Image,
+  BookOpen,
+  BriefcaseBusiness,
+  Contact,
+  FileText,
 } from 'lucide-react';
 import LanguageSwitcher from '@/frontend/components/layout/LanguageSwitcher';
+import { Avatar } from '@/frontend/components/common/Avatar';
 
 export interface AdminSidebarProps {
   adminUser: any;
@@ -42,7 +49,44 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
     { label: 'Industrial Grievances', href: '/admin/grievances', icon: AlertOctagon },
     { label: 'Public Inquiries', href: '/admin/inquiries', icon: Mail },
     { label: 'Website Content & Staff', href: '/admin/content', icon: Sliders },
+    { label: 'My Profile', href: '/admin/profile', icon: ShieldCheck },
   ];
+
+  const websiteNav = [
+    { label: 'Homepage Editor', href: '/admin/content?key=home_hero#homepage', icon: LayoutDashboard },
+    { label: 'Who We Are', href: '/admin/content?key=about_cms#homepage', icon: BookOpen },
+    { label: 'Industries', href: '/admin/content?key=industries_cms#homepage', icon: Building2 },
+    { label: 'Members Directory', href: '/admin/members', icon: Contact },
+    { label: 'Events', href: '/admin/events', icon: Calendar },
+    { label: 'Announcements', href: '/admin/announcements', icon: Megaphone },
+    { label: 'Resources', href: '/admin/resources', icon: FileText },
+    { label: 'Jobs and Opportunities', href: '/admin/opportunities', icon: BriefcaseBusiness },
+    { label: 'Contact Page', href: '/admin/content?key=contact_details#homepage', icon: Mail },
+    { label: 'Navigation and Footer', href: '/admin/content?key=website_messages#homepage', icon: Globe },
+    { label: 'Website Images and Media', href: '/admin/content#media', icon: Image },
+    { label: 'Kannada Translation Management', href: '/admin/content#translations', icon: Globe },
+  ];
+
+  const renderNavItem = (item: (typeof adminNav)[number] | (typeof websiteNav)[number]) => {
+    const Icon = item.icon;
+    const itemPath = item.href.split(/[?#]/)[0];
+    const active = pathname === itemPath && !item.href.includes('?') && !item.href.includes('#');
+    return (
+      <Link
+        key={item.href + item.label}
+        href={item.href}
+        onClick={onClose}
+        className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-medium transition-colors ${
+          active
+            ? 'bg-royal-700 text-white font-bold shadow'
+            : 'text-slate-300 hover:bg-navy-800 hover:text-white'
+        }`}
+      >
+        <Icon className="w-4 h-4 shrink-0 text-slate-400 group-hover:text-lime" />
+        <span>{item.label}</span>
+      </Link>
+    );
+  };
 
   return (
     <aside
@@ -53,11 +97,16 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
       <div>
         {/* Administrator Badge */}
         <div className="p-3 bg-navy-800 rounded-xl border border-navy-700 mb-6">
-          <div className="flex items-center gap-2 mb-1">
-            <ShieldCheck className="w-4 h-4 text-lime" />
-            <span className="font-mono text-[10px] uppercase font-bold text-lime">
-              System Administrator
-            </span>
+          <div className="flex items-center gap-3 mb-2">
+            <Avatar src={adminUser?.profileImageUrl} name={adminUser?.name} size="sm" />
+            <div className="min-w-0">
+              <div className="flex items-center gap-1">
+                <ShieldCheck className="w-3 h-3 text-lime" />
+                <span className="font-mono text-[10px] uppercase font-bold text-lime">
+                  System Administrator
+                </span>
+              </div>
+            </div>
           </div>
           <h2 className="font-bold text-sm text-white truncate">{adminUser?.name || 'HIA Admin'}</h2>
           <p className="text-[11px] text-slate-400 truncate">{adminUser?.email}</p>
@@ -65,25 +114,12 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
 
         {/* Navigation Links */}
         <nav className="space-y-1 text-xs">
-          {adminNav.map((item) => {
-            const Icon = item.icon;
-            const active = pathname === item.href;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={onClose}
-                className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-medium transition-colors ${
-                  active
-                    ? 'bg-royal-700 text-white font-bold shadow'
-                    : 'text-slate-300 hover:bg-navy-800 hover:text-white'
-                }`}
-              >
-                <Icon className="w-4 h-4 shrink-0 text-slate-400 group-hover:text-lime" />
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
+          {adminNav.slice(0, 7).map(renderNavItem)}
+          <p className="px-3 pt-4 pb-1 text-[10px] font-black uppercase tracking-wider text-slate-500">
+            Website Management
+          </p>
+          {websiteNav.map(renderNavItem)}
+          {adminNav.slice(7).map(renderNavItem)}
         </nav>
       </div>
 

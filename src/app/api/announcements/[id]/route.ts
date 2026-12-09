@@ -47,7 +47,7 @@ export async function PATCH(req: Request, { params }: RouteContext) {
 
     const { id } = await params;
     const body = await req.json();
-    const { title, content, priority, expiresAt, isActive } = body;
+    const { title, content, priority, expiresAt, isActive, imageUrl } = body;
 
     // Build update data — only include provided fields
     const data: Record<string, any> = {};
@@ -55,6 +55,7 @@ export async function PATCH(req: Request, { params }: RouteContext) {
     if (content !== undefined) data.content = content;
     if (priority !== undefined) data.priority = priority;
     if (isActive !== undefined) data.isActive = isActive;
+    if (imageUrl !== undefined) data.imageUrl = imageUrl || null;
     if (expiresAt !== undefined) data.expiresAt = expiresAt ? new Date(expiresAt) : null;
 
     if (Object.keys(data).length === 0) {
