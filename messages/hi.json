@@ -1,0 +1,47 @@
+{
+  "navigation": {
+    "home": "मुखपृष्ठ",
+    "about": "हमारे बारे में",
+    "overview": "अवलोकन",
+    "officeBearers": "पदाधिकारी",
+    "managementCommittee": "प्रबंधन समिति",
+    "charterMembers": "संस्थापक सदस्य",
+    "industries": "उद्योग",
+    "members": "सदस्य निर्देशिका",
+    "events": "कार्यक्रम और कैलेंडर",
+    "programs": "कार्यक्रम और प्रशिक्षण",
+    "resources": "संसाधन और डाउनलोड",
+    "opportunities": "नौकरी के अवसर",
+    "contact": "संपर्क करें",
+    "login": "लॉगिन / साइन अप",
+    "apply": "सदस्यता के लिए आवेदन करें",
+    "applicationStatus": "आवेदन की स्थिति देखें",
+    "adminDashboard": "एडमिन डैशबोर्ड",
+    "memberDashboard": "सदस्य डैशबोर्ड",
+    "memberNetworking": "सदस्य नेटवर्किंग",
+    "grievances": "औद्योगिक शिकायतें",
+    "signOut": "लॉग आउट"
+  },
+  "home": {
+    "tagline": "हरोहल्ली का शीर्ष औद्योगिक निकाय",
+    "heading": "एक मजबूत",
+    "headingHighlight": "हरोहल्ली",
+    "headingEnd": "औद्योगिक समुदाय का निर्माण",
+    "description": "हरोहल्ली इंडस्ट्रियल एसोसिएशन (HIA) KIADB हरोहल्ली चरण 1, 2 और 3 में 450 से अधिक उद्यमों का प्रतिनिधित्व और उन्हें सशक्त बनाता है।",
+    "exploreMembers": "सदस्य देखें",
+    "learnAbout": "HIA के बारे में जानें",
+    "applyMembership": "सदस्यता के लिए आवेदन करें"
+  },
+  "common": {
+    "loading": "लोड हो रहा है...",
+    "error": "एक त्रुटि हुई",
+    "retry": "पुनः प्रयास करें",
+    "close": "बंद करें",
+    "confirm": "पुष्टि करें",
+    "cancel": "रद्द करें",
+    "save": "सहेजें",
+    "search": "खोजें",
+    "back": "वापस",
+    "submit": "जमा करें"
+  }
+}

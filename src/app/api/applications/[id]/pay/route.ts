@@ -1,13 +1,29 @@
 import { NextResponse } from 'next/server';
+import { randomBytes } from 'crypto';
 import bcrypt from 'bcryptjs';
 import prisma from '@/backend/db';
+import { getCurrentUser } from '@/backend/auth';
+import { getAdminAccessDenial } from '@/backend/services/applicationAccess';
+import {
+  sendPasswordSetupEmail,
+  sendVerificationEmail,
+} from '@/backend/services/authEmailService';
 
 export async function POST(
   req: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { id } = params;
+    const user = await getCurrentUser();
+    const accessDenial = getAdminAccessDenial(user);
+    if (accessDenial) {
+      return NextResponse.json(
+        { error: accessDenial.error },
+        { status: accessDenial.status }
+      );
+    }
+
+    const { id } = await params;
     const { paymentMethod, transactionRef } = await req.json();
 
     const application = await prisma.membershipApplication.findFirst({
@@ -56,22 +72,24 @@ export async function POST(
       });
 
       if (!user) {
-        const defaultPasswordHash = await bcrypt.hash('member123', 10);
+        const passwordHash = await bcrypt.hash(randomBytes(32).toString('hex'), 12);
         user = await tx.user.create({
           data: {
             email: application.email,
-            passwordHash: defaultPasswordHash,
+            passwordHash,
             name: `${application.representativeName} (${application.representativeDesignation})`,
             role: 'MEMBER',
             phone: application.phone,
             companyId: newCompany.id,
+            emailVerified: false,
+            passwordSetupComplete: false,
           },
         });
       } else {
         user = await tx.user.update({
           where: { id: user.id },
           data: {
-            role: 'MEMBER',
+            ...(user.role === 'ADMIN' ? {} : { role: 'MEMBER' }),
             companyId: newCompany.id,
           },
         });
@@ -111,11 +129,36 @@ export async function POST(
       return { company: newCompany, user, application: updatedApp, membershipNo };
     });
 
+    let emailSent = false;
+    let emailSetupMessage: string | undefined;
+    try {
+      if (!result.user.emailVerified) {
+        await sendVerificationEmail({
+          id: result.user.id,
+          email: result.user.email,
+          name: result.user.name,
+        });
+        emailSent = true;
+      } else if (!result.user.passwordSetupComplete) {
+        await sendPasswordSetupEmail({
+          id: result.user.id,
+          email: result.user.email,
+          name: result.user.name,
+        });
+        emailSent = true;
+      }
+    } catch (error) {
+      console.error('[MEMBERSHIP ACTIVATION] Account email delivery failed:', error);
+      emailSetupMessage = 'Membership activation completed, but account email delivery failed. Use the resend option on the sign-in page.';
+    }
+
     return NextResponse.json({
       success: true,
       message: 'Payment verified and HIA Membership activated successfully!',
       membershipNo: result.membershipNo,
       company: result.company,
+      emailSent,
+      ...(emailSetupMessage ? { emailSetupMessage } : {}),
     });
   } catch (error: any) {
     console.error('Payment processing error:', error);

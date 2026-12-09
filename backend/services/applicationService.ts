@@ -4,6 +4,7 @@ if (typeof window !== 'undefined') {
 
 import prisma from '../db/client';
 import bcrypt from 'bcryptjs';
+import { randomBytes } from 'crypto';
 import { logAuditEvent } from '../utils/logger';
 
 export async function generateApplicationNumber(): Promise<string> {
@@ -134,22 +135,24 @@ export async function processApplicationPayment(
     });
 
     if (!user) {
-      const defaultPasswordHash = await bcrypt.hash('member123', 10);
+      const passwordHash = await bcrypt.hash(randomBytes(32).toString('hex'), 12);
       user = await tx.user.create({
         data: {
           email: application.email,
-          passwordHash: defaultPasswordHash,
+          passwordHash,
           name: `${application.representativeName} (${application.representativeDesignation})`,
           role: 'MEMBER',
           phone: application.phone,
           companyId: company.id,
+          emailVerified: false,
+          passwordSetupComplete: false,
         },
       });
     } else {
       user = await tx.user.update({
         where: { id: user.id },
         data: {
-          role: 'MEMBER',
+          ...(user.role === 'ADMIN' ? {} : { role: 'MEMBER' }),
           companyId: company.id,
         },
       });

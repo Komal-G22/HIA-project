@@ -61,7 +61,7 @@ export function verifyToken(token: string): SessionUser | null {
  */
 export async function getCurrentUser(): Promise<SessionUser | null> {
   try {
-    const cookieStore = cookies();
+    const cookieStore = await cookies();
     const token = cookieStore.get(SESSION_COOKIE)?.value;
 
     if (!token) return null;
@@ -77,6 +77,10 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
         email: true,
         name: true,
         role: true,
+        phone: true,
+        profileImageUrl: true,
+        emailVerified: true,
+        passwordSetupComplete: true,
         companyId: true,
         company: {
           select: {
@@ -90,6 +94,8 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
     });
 
     if (!user) return null;
+
+    if (!user.emailVerified || !user.passwordSetupComplete) return null;
 
     // Members must have an active company membership.
     if (
@@ -107,6 +113,8 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
       companyId: user.companyId,
       companyName: user.company?.name ?? null,
       membershipNo: user.company?.membershipNo ?? null,
+      phone: user.phone,
+      profileImageUrl: user.profileImageUrl,
     };
   } catch (error) {
     console.error('Authentication error:', error);

@@ -1,7 +1,7 @@
-
 import { NextResponse } from 'next/server';
 import prisma from '@/backend/db';
 import { getCurrentUser } from '@/backend/auth';
+import { getAdminAccessDenial } from '@/backend/services/applicationAccess';
 
 const ALLOWED_STATUSES = [
   'PENDING_REVIEW',
@@ -14,26 +14,29 @@ const ALLOWED_STATUSES = [
 
 export async function GET(
   req: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const user = await getCurrentUser();
 
-    if (!user || user.role !== 'ADMIN') {
+    const accessDenial = getAdminAccessDenial(user);
+    if (accessDenial) {
       return NextResponse.json(
-        { error: 'Unauthorized. Admin access required.' },
-        { status: 403 }
+        { error: accessDenial.error },
+        { status: accessDenial.status }
       );
     }
 
-    const { id } = params;
+    const { id } = await params;
 
     const application = await prisma.membershipApplication.findFirst({
       where: {
         OR: [{ id }, { referenceNo: id }],
       },
       include: {
-        documents: true,
+        documents: {
+          select: { id: true, docType: true, fileName: true, fileSize: true, uploadedAt: true },
+        },
       },
     });
 
@@ -57,19 +60,20 @@ export async function GET(
 
 export async function PATCH(
   req: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const user = await getCurrentUser();
 
-    if (!user || user.role !== 'ADMIN') {
+    const accessDenial = getAdminAccessDenial(user);
+    if (accessDenial) {
       return NextResponse.json(
-        { error: 'Unauthorized. Admin access required.' },
-        { status: 403 }
+        { error: accessDenial.error },
+        { status: accessDenial.status }
       );
     }
 
-    const { id } = params;
+    const { id } = await params;
     const body = await req.json();
 
     const { status, adminRemarks, membershipFee } = body;
@@ -175,7 +179,9 @@ export async function PATCH(
         where: { id },
         data: updateData,
         include: {
-          documents: true,
+          documents: {
+            select: { id: true, docType: true, fileName: true, fileSize: true, uploadedAt: true },
+          },
         },
       });
 

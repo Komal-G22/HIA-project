@@ -1,6 +1,10 @@
 {
   "compilerOptions": {
-    "lib": ["dom", "dom.iterable", "esnext"],
+    "lib": [
+      "dom",
+      "dom.iterable",
+      "esnext"
+    ],
     "allowJs": true,
     "skipLibCheck": true,
     "strict": false,
@@ -18,19 +22,51 @@
       }
     ],
     "paths": {
-      "@/frontend/*": ["./frontend/*"],
-      "@/backend/*": ["./backend/*"],
-      "@/types/*": ["./types/*"],
-      "@/lib/shared/*": ["./lib/shared/*"],
-      "@/lib/*": ["./lib/*", "./lib/shared/*"],
-      "@/components/*": ["./frontend/components/*"],
-      "@/components/ui/*": ["./frontend/components/common/*"],
-      "@/components/common/*": ["./frontend/components/common/*"],
-      "@/components/member/*": ["./frontend/components/members/*"],
-      "@/components/members/*": ["./frontend/components/members/*"],
-      "@/*": ["./*", "./src/*"]
-    }
+      "@/frontend/*": [
+        "./frontend/*"
+      ],
+      "@/backend/*": [
+        "./backend/*"
+      ],
+      "@/types/*": [
+        "./types/*"
+      ],
+      "@/lib/shared/*": [
+        "./lib/shared/*"
+      ],
+      "@/lib/*": [
+        "./lib/*",
+        "./lib/shared/*"
+      ],
+      "@/components/*": [
+        "./frontend/components/*"
+      ],
+      "@/components/ui/*": [
+        "./frontend/components/common/*"
+      ],
+      "@/components/common/*": [
+        "./frontend/components/common/*"
+      ],
+      "@/components/member/*": [
+        "./frontend/components/members/*"
+      ],
+      "@/components/members/*": [
+        "./frontend/components/members/*"
+      ],
+      "@/*": [
+        "./*",
+        "./src/*"
+      ]
+    },
+    "target": "ES2017"
   },
-  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
-  "exclude": ["node_modules"]
+  "include": [
+    "next-env.d.ts",
+    "**/*.ts",
+    "**/*.tsx",
+    ".next/types/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules"
+  ]
 }

@@ -1,10 +1,16 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/backend/db';
 import { getCurrentUser } from '@/backend/auth';
+import {
+  isRecord,
+  normalizeEmail,
+  normalizeIndianMobile,
+  normalizeRequiredText,
+} from '@/lib/shared/validation';
 
 export async function POST(
   req: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const user = await getCurrentUser();
@@ -31,11 +37,23 @@ export async function POST(
       );
     }
 
-    const { id } = params;
-    const body = await req.json();
+    const { id } = await params;
+    const body: unknown = await req.json().catch(() => null);
+    if (!isRecord(body)) {
+      return NextResponse.json({ error: 'Please provide valid registration details.' }, { status: 400 });
+    }
     const { participants, companyIdOverride } = body;
 
-    const targetCompanyId = user.role === 'ADMIN' && companyIdOverride ? companyIdOverride : user.companyId;
+    if (
+      companyIdOverride !== undefined &&
+      (typeof companyIdOverride !== 'string' || companyIdOverride.length > 100)
+    ) {
+      return NextResponse.json({ error: 'Invalid company ID.' }, { status: 400 });
+    }
+    const targetCompanyId =
+      user.role === 'ADMIN' && typeof companyIdOverride === 'string'
+        ? companyIdOverride
+        : user.companyId;
 
     if (!targetCompanyId) {
       return NextResponse.json({ error: 'Company ID is required.' }, { status: 400 });
@@ -110,9 +128,22 @@ export async function POST(
     // Validate fields for each participant
     for (let i = 0; i < participants.length; i++) {
       const p = participants[i];
-      if (!p.fullName || !p.email || !p.phone) {
+      if (!isRecord(p)) {
         return NextResponse.json(
           { error: `Participant #${i + 1}: Full Name, Email, and Phone number are required.` },
+          { status: 400 }
+        );
+      }
+      const fullName = normalizeRequiredText(p.fullName, 2, 120);
+      const email = normalizeEmail(p.email);
+      const phone = normalizeIndianMobile(p.phone);
+      const designation =
+        p.designation === undefined || p.designation === ''
+          ? ''
+          : normalizeRequiredText(p.designation, 1, 120);
+      if (!fullName || !email || !phone || designation === null) {
+        return NextResponse.json(
+          { error: `Participant #${i + 1}: Enter a valid name, email, and 10-digit Indian mobile number.` },
           { status: 400 }
         );
       }
@@ -147,11 +178,11 @@ export async function POST(
         totalAmount,
         paymentStatus: event.registrationFee > 0 ? 'COMPLETED' : 'EXEMPT', // In test/demo sandbox, instant confirmation
         participants: {
-          create: participants.map((p: any) => ({
-            fullName: p.fullName.trim(),
-            designation: p.designation?.trim() || '',
-            email: p.email.toLowerCase().trim(),
-            phone: p.phone.trim(),
+          create: participants.map((p: Record<string, unknown>) => ({
+            fullName: normalizeRequiredText(p.fullName, 2, 120)!,
+            designation: typeof p.designation === 'string' ? p.designation.trim() : '',
+            email: normalizeEmail(p.email)!,
+            phone: normalizeIndianMobile(p.phone)!,
           })),
         },
       },

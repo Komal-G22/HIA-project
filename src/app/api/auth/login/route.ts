@@ -3,29 +3,60 @@ import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import prisma from '@/backend/db';
 import { signToken, SESSION_COOKIE, SESSION_DURATION } from '@/backend/auth';
+import { authRateLimit } from '@/backend/services/authRateLimit';
+import { isRecord, normalizeEmail } from '@/lib/shared/validation';
+
+function getSafeDatabaseTarget() {
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) {
+    return { host: 'unavailable', database: 'unavailable' };
+  }
+
+  try {
+    const url = new URL(connectionString);
+    return {
+      host: url.hostname,
+      database: url.pathname.replace(/^\/+/, '') || 'unknown',
+    };
+  } catch {
+    return { host: 'invalid', database: 'unknown' };
+  }
+}
+
+function logPreviewLoginDiagnostic(userFound: boolean) {
+  if (process.env.NODE_ENV === 'production' && process.env.VERCEL_ENV !== 'preview') {
+    return;
+  }
+
+  console.info('[LOGIN DIAGNOSTIC]', {
+    ...getSafeDatabaseTarget(),
+    userFound,
+  });
+}
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
-
-    const email =
-      typeof body.email === 'string'
-        ? body.email.toLowerCase().trim()
-        : '';
+    const limited = await authRateLimit(req, 'login');
+    if (limited) return limited;
+    const body: unknown = await req.json().catch(() => null);
+    if (!isRecord(body)) {
+      return NextResponse.json({ error: 'Please provide valid login details.' }, { status: 400 });
+    }
+    const email = normalizeEmail(body.email);
 
     const password =
       typeof body.password === 'string'
         ? body.password
         : '';
 
-    if (!email || !password) {
+    if (!email || !password.trim()) {
       return NextResponse.json(
-        { error: 'Email and password are required.' },
+        { error: !email ? 'Please enter a valid email address.' : 'Password is required.' },
         { status: 400 }
       );
     }
 
-    if (email.length > 254 || password.length > 128) {
+    if (password.length > 128) {
       return NextResponse.json(
         { error: 'Invalid credentials.' },
         { status: 401 }
@@ -40,6 +71,10 @@ export async function POST(req: Request) {
         name: true,
         passwordHash: true,
         role: true,
+        phone: true,
+        profileImageUrl: true,
+        emailVerified: true,
+        passwordSetupComplete: true,
         companyId: true,
         company: {
           select: {
@@ -51,6 +86,7 @@ export async function POST(req: Request) {
         },
       },
     });
+    logPreviewLoginDiagnostic(!!user);
 
     if (!user) {
       return NextResponse.json(
@@ -59,11 +95,24 @@ export async function POST(req: Request) {
       );
     }
 
+    if (!user.emailVerified) {
+      return NextResponse.json(
+        { error: 'Verify your email address before signing in.', code: 'EMAIL_NOT_VERIFIED' },
+        { status: 403 }
+      );
+    }
+
+    if (!user.passwordSetupComplete) {
+      return NextResponse.json(
+        { error: 'Complete your initial password setup before signing in.', code: 'PASSWORD_SETUP_REQUIRED' },
+        { status: 403 }
+      );
+    }
+
     const isMatch = await bcrypt.compare(
       password,
       user.passwordHash
     );
-
     if (!isMatch) {
       return NextResponse.json(
         { error: 'Invalid credentials.' },
@@ -75,16 +124,6 @@ export async function POST(req: Request) {
     if (!['ADMIN', 'MEMBER', 'APPLICANT'].includes(user.role)) {
       return NextResponse.json(
         { error: 'This account is not authorized to log in.' },
-        { status: 403 }
-      );
-    }
-
-    // Applicants do not receive member portal access.
-    if (user.role === 'APPLICANT') {
-      return NextResponse.json(
-        {
-          error: 'Your membership application is not yet activated. Please contact the HIA Secretariat.',
-        },
         { status: 403 }
       );
     }
@@ -113,6 +152,8 @@ export async function POST(req: Request) {
       companyId: user.companyId,
       companyName: user.company?.name ?? null,
       membershipNo: user.company?.membershipNo ?? null,
+      phone: user.phone,
+      profileImageUrl: user.profileImageUrl,
     };
 
     const response = NextResponse.json({
@@ -130,7 +171,9 @@ export async function POST(req: Request) {
 
     return response;
   } catch (error) {
-    console.error('Login error:', error);
+    console.error('[LOGIN ERROR]', {
+      name: error instanceof Error ? error.name : 'UnknownError',
+    });
 
     return NextResponse.json(
       { error: 'Unable to process login. Please try again later.' },

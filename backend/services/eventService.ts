@@ -110,7 +110,7 @@ export async function registerEventParticipants(params: {
       paymentStatus: totalAmount > 0 ? 'COMPLETED' : 'FREE',
       participants: {
         create: params.participants.map((p) => ({
-          fullName: p.name.trim(),
+          fullName: p.fullName.trim(),
           email: p.email.trim(),
           phone: p.phone.trim(),
           designation: p.designation?.trim() || null,

@@ -15,6 +15,8 @@ import {
   ArrowLeft,
   LogOut,
 } from 'lucide-react';
+import LanguageSwitcher from '@/frontend/components/layout/LanguageSwitcher';
+import { Avatar } from '@/frontend/components/common/Avatar';
 
 export interface MemberSidebarProps {
   user: any;
@@ -51,11 +53,16 @@ export const MemberSidebar: React.FC<MemberSidebarProps> = ({
       <div>
         {/* Company Identification Banner */}
         <div className="p-3 bg-navy-800 rounded-xl border border-navy-700 mb-6">
-          <div className="flex items-center gap-2 mb-1">
-            <span className="w-2 h-2 rounded-full bg-lime"></span>
-            <span className="font-mono text-[10px] uppercase font-bold text-lime">
-              {user?.membershipNo || 'Active Member'}
-            </span>
+          <div className="flex items-center gap-3 mb-2">
+            <Avatar src={user?.profileImageUrl} name={user?.name} size="sm" />
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-lime"></span>
+                <span className="font-mono text-[10px] uppercase font-bold text-lime">
+                  {user?.membershipNo || 'Active Member'}
+                </span>
+              </div>
+            </div>
           </div>
           <h2 className="font-bold text-sm text-white truncate">
             {user?.companyName || user?.name}
@@ -89,6 +96,9 @@ export const MemberSidebar: React.FC<MemberSidebarProps> = ({
 
       {/* Bottom Actions */}
       <div className="pt-4 border-t border-navy-800 space-y-2">
+        <div className="hidden md:block px-1 py-1">
+          <LanguageSwitcher selectClassName="w-full text-xs py-1" />
+        </div>
         <Link
           href="/"
           className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-slate-400 hover:text-white hover:bg-navy-800 transition-colors"

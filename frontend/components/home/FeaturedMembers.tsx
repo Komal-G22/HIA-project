@@ -52,9 +52,13 @@ export const FeaturedMembers: React.FC<FeaturedMembersProps> = ({ companies }) =
               </div>
               <div className="overflow-hidden">
                 <span className="font-mono text-[10px] uppercase font-bold text-royal-700">
-                  {company.membershipNo || 'HIA Registered'}
+                  {company.membershipNo ? (
+                    <span data-no-translate="true">{company.membershipNo}</span>
+                  ) : (
+                    'HIA Registered'
+                  )}
                 </span>
-                <h4 className="font-bold text-navy-900 group-hover:text-royal-700 transition-colors truncate">
+                <h4 className="font-bold text-navy-900 group-hover:text-royal-700 transition-colors truncate" data-no-translate="true">
                   {company.name}
                 </h4>
                 <p className="text-xs text-slate-500 truncate mt-0.5">{company.sector}</p>

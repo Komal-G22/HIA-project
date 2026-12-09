@@ -1,14 +1,18 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/backend/db';
 import { getCurrentUser } from '@/backend/auth';
-
+import { getAdminAccessDenial } from '@/backend/services/applicationAccess';
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
     const user = await getCurrentUser();
-    if (!user || user.role !== 'ADMIN') {
-      return NextResponse.json({ error: 'Admin access required' }, { status: 403 });
+    const accessDenial = getAdminAccessDenial(user);
+    if (accessDenial) {
+      return NextResponse.json(
+        { error: accessDenial.error },
+        { status: accessDenial.status }
+      );
     }
 
     const [
