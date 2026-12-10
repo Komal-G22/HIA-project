@@ -15,27 +15,20 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Avatar } from '@/frontend/components/common/Avatar';
+import { useMemberCompany } from '@/frontend/components/company/MemberCompanyContext';
 import {
   FieldValidationMessage,
   useFieldValidation,
 } from '@/components/forms/validation';
 
 export default function MemberProfilePage() {
+  const { openEditor } = useMemberCompany();
   const { errors: fieldErrors, validFields, validate, validateAll } = useFieldValidation();
   const [company, setCompany] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
 
-  // Edit fields
-  const [name, setName] = useState('');
-  const [sector, setSector] = useState('');
-  const [address, setAddress] = useState('');
-  const [website, setWebsite] = useState('');
-  const [contactEmail, setContactEmail] = useState('');
-  const [contactPhone, setContactPhone] = useState('');
-  const [productsServices, setProductsServices] = useState('');
-  const [description, setDescription] = useState('');
   const [profileUser, setProfileUser] = useState<any>(null);
   const [profileName, setProfileName] = useState('');
   const [profilePhone, setProfilePhone] = useState('');
@@ -64,65 +57,12 @@ export default function MemberProfilePage() {
         const data = await res.json();
         if (data.company) {
           setCompany(data.company);
-          setName(data.company.name || '');
-          setSector(data.company.sector || '');
-          setAddress(data.company.address || '');
-          setWebsite(data.company.website || '');
-          setContactEmail(data.company.contactEmail || '');
-          setContactPhone(data.company.contactPhone || '');
-          setProductsServices(data.company.productsServices || '');
-          setDescription(data.company.description || '');
         }
       }
     } catch (err) {
       console.error(err);
     } finally {
       setLoading(false);
-    }
-  };
-
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!company) return;
-    if (
-      !validateAll({
-        companyName: { value: name, rule: 'name' },
-        sector: { value: sector, rule: 'required' },
-        address: { value: address, rule: 'required' },
-        contactEmail: { value: contactEmail, rule: 'email' },
-        contactPhone: { value: contactPhone, rule: 'contactPhone' },
-      })
-    ) return;
-    setSaving(true);
-    setSaveSuccess(false);
-
-    try {
-      const res = await fetch(`/api/members/${company.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name,
-          sector,
-          address,
-          website,
-          contactEmail,
-          contactPhone,
-          productsServices,
-          description,
-        }),
-      });
-
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setSaveSuccess(true);
-        setTimeout(() => setSaveSuccess(false), 4000);
-      } else {
-        alert(data.error || 'Failed to update profile');
-      }
-    } catch (err: any) {
-      alert(err.message || 'Error occurred');
-    } finally {
-      setSaving(false);
     }
   };
 
@@ -215,6 +155,12 @@ export default function MemberProfilePage() {
 
   return (
     <div className="space-y-6">
+      {saveSuccess && (
+        <div role="status" className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center gap-2">
+          <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+          <span>Your profile has been updated.</span>
+        </div>
+      )}
       <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-black text-navy-900 leading-tight">
@@ -225,7 +171,7 @@ export default function MemberProfilePage() {
           </p>
         </div>
         <span className="font-mono text-xs font-bold text-royal-800 bg-royal-50 px-3 py-1.5 rounded-lg border border-royal-200 shrink-0">
-          Membership No: {company?.membershipNo || 'HIA-2026-MEMBER'}
+          Membership No: {company?.membershipNo || '—'}
         </span>
       </div>
 
@@ -286,140 +232,21 @@ export default function MemberProfilePage() {
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-sm">
-        {saveSuccess && (
-          <div className="mb-6 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center gap-2">
-            <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-            <span>Company profile updated successfully! Changes are immediately live in the Members Directory.</span>
-          </div>
-        )}
-
-        <form onSubmit={handleSave} className="space-y-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Company / Enterprise Name *</label>
-              <input
-                type="text"
-                required
-                minLength={2}
-                maxLength={200}
-                value={name}
-                onChange={(e) => { setName(e.target.value); validate('companyName', e.target.value, 'name'); }}
-                onBlur={() => validate('companyName', name, 'name')}
-                aria-invalid={Boolean(fieldErrors.companyName)}
-                className={`w-full px-3 py-2 border rounded-lg text-xs focus:ring-2 focus:ring-royal-700 ${fieldErrors.companyName ? 'border-red-500' : 'border-slate-300'}`}
-              />
-              <FieldValidationMessage error={fieldErrors.companyName} valid={validFields.companyName} />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Industry Sector *</label>
-              <input
-                type="text"
-                required
-                maxLength={120}
-                value={sector}
-                onChange={(e) => { setSector(e.target.value); validate('sector', e.target.value, 'required'); }}
-                onBlur={() => validate('sector', sector, 'required')}
-                aria-invalid={Boolean(fieldErrors.sector)}
-                className={`w-full px-3 py-2 border rounded-lg text-xs focus:ring-2 focus:ring-royal-700 ${fieldErrors.sector ? 'border-red-500' : 'border-slate-300'}`}
-              />
-              <FieldValidationMessage error={fieldErrors.sector} valid={validFields.sector} />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Factory Location in Harohalli *</label>
-            <input
-              type="text"
-              required
-              minLength={10}
-              maxLength={1000}
-              value={address}
-              onChange={(e) => { setAddress(e.target.value); validate('address', e.target.value, 'required'); }}
-              onBlur={() => validate('address', address, 'required')}
-              aria-invalid={Boolean(fieldErrors.address)}
-              className={`w-full px-3 py-2 border rounded-lg text-xs focus:ring-2 focus:ring-royal-700 ${fieldErrors.address ? 'border-red-500' : 'border-slate-300'}`}
-            />
-            <FieldValidationMessage error={fieldErrors.address} valid={validFields.address} />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Public Contact Email *</label>
-              <input
-                type="email"
-                required
-                maxLength={254}
-                autoCapitalize="none"
-                spellCheck={false}
-                value={contactEmail}
-                onChange={(e) => { setContactEmail(e.target.value); validate('contactEmail', e.target.value, 'email'); }}
-                onBlur={() => validate('contactEmail', contactEmail, 'email')}
-                aria-invalid={Boolean(fieldErrors.contactEmail)}
-                className={`w-full px-3 py-2 border rounded-lg text-xs focus:ring-2 focus:ring-royal-700 ${fieldErrors.contactEmail ? 'border-red-500' : 'border-slate-300'}`}
-              />
-              <FieldValidationMessage error={fieldErrors.contactEmail} valid={validFields.contactEmail} />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Published Phone / Desk *</label>
-              <input
-                type="tel"
-                required
-                inputMode="numeric"
-                maxLength={20}
-                value={contactPhone}
-                onChange={(e) => { setContactPhone(e.target.value); validate('contactPhone', e.target.value, 'contactPhone'); }}
-                onBlur={() => validate('contactPhone', contactPhone, 'contactPhone')}
-                aria-invalid={Boolean(fieldErrors.contactPhone)}
-                className={`w-full px-3 py-2 border rounded-lg text-xs focus:ring-2 focus:ring-royal-700 ${fieldErrors.contactPhone ? 'border-red-500' : 'border-slate-300'}`}
-              />
-              <FieldValidationMessage error={fieldErrors.contactPhone} valid={validFields.contactPhone} />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Corporate Website (Optional)</label>
-              <input
-                type="url"
-                value={website}
-                onChange={(e) => setWebsite(e.target.value)}
-                placeholder="https://example.com"
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-royal-700"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Products & Services *</label>
-            <textarea
-              required
-              rows={3}
-              value={productsServices}
-              onChange={(e) => setProductsServices(e.target.value)}
-              placeholder="Key products, CNC capabilities, toolroom equipment, and assemblies..."
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-royal-700"
-            ></textarea>
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Company Overview / Introduction</label>
-            <textarea
-              rows={4}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-royal-700"
-            ></textarea>
-          </div>
-
-          <div className="pt-4 border-t border-slate-100 flex justify-end">
-            <button
-              type="submit"
-              disabled={saving}
-              className="px-6 py-2.5 bg-navy-900 hover:bg-royal-900 text-white font-bold text-xs rounded-xl shadow disabled:opacity-50 flex items-center gap-2"
-            >
-              {saving ? 'Saving Changes...' : 'Save Profile Changes'}
-              <Save className="w-4 h-4 text-lime" />
-            </button>
-          </div>
-        </form>
+      <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-sm font-bold text-navy-900">Company details</h2>
+          <p className="text-xs text-slate-500 mt-1">
+            Logo, description, products and services, location, contact details and photos are edited with
+            Edit Profile and shown on your public company profile.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={openEditor}
+          className="shrink-0 px-5 py-2.5 rounded-full border-2 border-royal-700 text-royal-700 hover:bg-royal-50 font-bold text-xs"
+        >
+          Edit Profile
+        </button>
       </div>
     </div>
   );
