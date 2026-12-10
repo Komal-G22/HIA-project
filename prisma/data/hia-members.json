@@ -1,0 +1,366 @@
+[
+  {
+    "code": "HIA01",
+    "companyName": "Adarsha Packaging Pvt Ltd"
+  },
+  {
+    "code": "HIA02",
+    "companyName": "Stovekraft Pvt. Ltd."
+  },
+  {
+    "code": "HIA03",
+    "companyName": "Forgepro India Pvt Ltd"
+  },
+  {
+    "code": "HIA04",
+    "companyName": "Metcraft Engg. Pvt Ltd"
+  },
+  {
+    "code": "HIA05",
+    "companyName": "SV Material System Pvt Ltd"
+  },
+  {
+    "code": "HIA06",
+    "companyName": "Kormala Hatcharies"
+  },
+  {
+    "code": "HIA07",
+    "companyName": "Parsons Nutritions Pvt Ltd.,"
+  },
+  {
+    "code": "HIA08",
+    "companyName": "Acer Engineer Pvt Ltd"
+  },
+  {
+    "code": "HIA09",
+    "companyName": "Horizon Packs Pvt Ltd"
+  },
+  {
+    "code": "HIA14",
+    "companyName": "Karni Granites"
+  },
+  {
+    "code": "HIA16",
+    "companyName": "Orchid Laminates P Ltd"
+  },
+  {
+    "code": "HIA20",
+    "companyName": "Micro Plastics Pvt Ltd"
+  },
+  {
+    "code": "HIA25",
+    "companyName": "Dairy Day Icecream Pvt Ltd"
+  },
+  {
+    "code": "HIA26",
+    "companyName": "Super Tiles Pvt Ltd"
+  },
+  {
+    "code": "HIA30",
+    "companyName": "Sakthi Accumalators Pvt Ltd"
+  },
+  {
+    "code": "HIA34",
+    "companyName": "M R Packaging"
+  },
+  {
+    "code": "HIA39",
+    "companyName": "Sbee Cables Pvt Ltd"
+  },
+  {
+    "code": "HIA41",
+    "companyName": "Authenticity"
+  },
+  {
+    "code": "HIA43",
+    "companyName": "Samesky Confectionery Pvt Ltd"
+  },
+  {
+    "code": "HIA45",
+    "companyName": "ICP (INDIA) Pvt Ltd"
+  },
+  {
+    "code": "HIA48",
+    "companyName": "Praras Bioscience Pvt Ltd"
+  },
+  {
+    "code": "HIA49",
+    "companyName": "Motherland Garments"
+  },
+  {
+    "code": "HIA50",
+    "companyName": "Metcorp"
+  },
+  {
+    "code": "HIA52",
+    "companyName": "Deeyem CNC Machining Pvt Ltd"
+  },
+  {
+    "code": "HIA53",
+    "companyName": "DPK Engineers"
+  },
+  {
+    "code": "HIA54",
+    "companyName": "National Vinyl Industries"
+  },
+  {
+    "code": "HIA57",
+    "companyName": "Pagariya Food Products Pvt Ltd"
+  },
+  {
+    "code": "HIA58",
+    "companyName": "INDOCEM COLOURS PVT LTD"
+  },
+  {
+    "code": "HIA60",
+    "companyName": "Saint Gobain India Ltd"
+  },
+  {
+    "code": "HIA61",
+    "companyName": "Sukee Enterprises"
+  },
+  {
+    "code": "HIA63",
+    "companyName": "Enfros Technologies"
+  },
+  {
+    "code": "HIA64",
+    "companyName": "ANS Paper Pvt Ltd"
+  },
+  {
+    "code": "HIA65",
+    "companyName": "Magna Wire"
+  },
+  {
+    "code": "HIA68",
+    "companyName": "Kalyani Polymer"
+  },
+  {
+    "code": "HIA71",
+    "companyName": "Chinar Packaging Pvt Ltd"
+  },
+  {
+    "code": "HIA72",
+    "companyName": "Vishal Impex Pvt Ltd"
+  },
+  {
+    "code": "HIA76",
+    "companyName": "Browndove Health Care Pvt Ltd"
+  },
+  {
+    "code": "HIA81",
+    "companyName": "Bhaskar Book Tech"
+  },
+  {
+    "code": "HIA87",
+    "companyName": "Amba Glass Industries"
+  },
+  {
+    "code": "HIA90",
+    "companyName": "Krishna Foams Pvt Ltd"
+  },
+  {
+    "code": "HIA91",
+    "companyName": "Promac Engineering Industries Ltd"
+  },
+  {
+    "code": "HIA93",
+    "companyName": "Narasipur Auto Components Pvt Ltd"
+  },
+  {
+    "code": "HIA94",
+    "companyName": "Tokai Rubber Auto Parts india Pvt Ltd"
+  },
+  {
+    "code": "HIA95",
+    "companyName": "GK Udyog"
+  },
+  {
+    "code": "HIA96",
+    "companyName": "Ramesh Enterprises"
+  },
+  {
+    "code": "HIA97",
+    "companyName": "Sri Durga Computech Pvt Ltd"
+  },
+  {
+    "code": "HIA98",
+    "companyName": "Bhansali Brothers & Co"
+  },
+  {
+    "code": "HIA99",
+    "companyName": "Pooja Foods & Beverages"
+  },
+  {
+    "code": "HIA103",
+    "companyName": "Veer o Metals Private Limited"
+  },
+  {
+    "code": "HIA104",
+    "companyName": "Flow Oil Pumps Private Limited"
+  },
+  {
+    "code": "HIA106",
+    "companyName": "Anthem Biosciences Private Limited"
+  },
+  {
+    "code": "HIA107",
+    "companyName": "Moksha Agarabatti.co"
+  },
+  {
+    "code": "HIA109",
+    "companyName": "Armatic Engineering Private Limited"
+  },
+  {
+    "code": "HIA110",
+    "companyName": "Pragathi International"
+  },
+  {
+    "code": "HIA111",
+    "companyName": "SG Wash Tech"
+  },
+  {
+    "code": "HIA113",
+    "companyName": "Global Craft Enterprises"
+  },
+  {
+    "code": "HIA114",
+    "companyName": "Trimurthi Polychem Pvt Ltd"
+  },
+  {
+    "code": "HIA116",
+    "companyName": "Aanandham Labels Private Limted"
+  },
+  {
+    "code": "HIA117",
+    "companyName": "Manak Petroleum and Chemicales"
+  },
+  {
+    "code": "HIA118",
+    "companyName": "Balaji Packaging"
+  },
+  {
+    "code": "HIA120",
+    "companyName": "Minico Industries"
+  },
+  {
+    "code": "HIA121",
+    "companyName": "VMX HI Connectores Pvt Ltd"
+  },
+  {
+    "code": "HIA123",
+    "companyName": "Kandala Prints"
+  },
+  {
+    "code": "HIA124",
+    "companyName": "Fouth Dimension India Pvt Ltd"
+  },
+  {
+    "code": "HIA127",
+    "companyName": "Ajasara Verve Tech"
+  },
+  {
+    "code": "HIA128",
+    "companyName": "Muras Techno Casts"
+  },
+  {
+    "code": "HIA129",
+    "companyName": "BRS Precision Manufacturing Pvt Ltd"
+  },
+  {
+    "code": "HIA130",
+    "companyName": "Concillium Automation Private Limited"
+  },
+  {
+    "code": "HIA131",
+    "companyName": "RB FABS"
+  },
+  {
+    "code": "HIA132",
+    "companyName": "Asia Pulp & Papers Pvt Ltd"
+  },
+  {
+    "code": "HIA133",
+    "companyName": "Enpure Technologies"
+  },
+  {
+    "code": "HIA134",
+    "companyName": "Team Concept Private Limited"
+  },
+  {
+    "code": "HIA136",
+    "companyName": "Modren Corporation"
+  },
+  {
+    "code": "HIA137",
+    "companyName": "Conapus wet Wips Pvt Ltd"
+  },
+  {
+    "code": "HIA138",
+    "companyName": "Sirius Sofas"
+  },
+  {
+    "code": "HIA139",
+    "companyName": "Saj food Product Pvt Ltd"
+  },
+  {
+    "code": "HIA140",
+    "companyName": "CLT Rubber Reclaims"
+  },
+  {
+    "code": "HIA141",
+    "companyName": "Bharati Cement Products"
+  },
+  {
+    "code": "HIA142",
+    "companyName": "Trimurthi Plastics Pvt Ltd"
+  },
+  {
+    "code": "HIA105",
+    "companyName": "Spring Daynamics Pvt Ltd"
+  },
+  {
+    "code": "HIA44",
+    "companyName": "T N Nanjunda Shetty Silks P Ltd"
+  },
+  {
+    "code": "HIA42",
+    "companyName": "Flexifoil Packaging Pvt Ltd"
+  },
+  {
+    "code": "HIA17",
+    "companyName": "Rajadani Paper Company"
+  },
+  {
+    "code": "HIA70",
+    "companyName": "Rapsri Engineer Pvt ltd"
+  },
+  {
+    "code": "HIA83",
+    "companyName": "Ashwini industrial Coaters"
+  },
+  {
+    "code": "HIA21",
+    "companyName": "Tenshi Kaizen Pvt Ltd"
+  },
+  {
+    "code": "HIA69",
+    "companyName": "Nice Prints"
+  },
+  {
+    "code": "HIA55",
+    "companyName": "Kawasaki MK Industries India Pvt Ltd"
+  },
+  {
+    "code": "HIA80",
+    "companyName": "Maruti Precision Products"
+  },
+  {
+    "code": "HIA78",
+    "companyName": "Sri Pooni Lead"
+  },
+  {
+    "code": "HIA119",
+    "companyName": "The linen People"
+  }
+]

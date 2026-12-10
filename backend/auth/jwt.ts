@@ -79,6 +79,8 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
       profileImageUrl: string | null;
       emailVerified: boolean;
       passwordSetupComplete: boolean;
+      memberCode: string | null;
+      mustChangePassword: boolean;
       companyId: string | null;
       company: {
         id: string;
@@ -100,6 +102,8 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
           profileImageUrl: true,
           emailVerified: true,
           passwordSetupComplete: true,
+          memberCode: true,
+          mustChangePassword: true,
           companyId: true,
           company: {
             select: {
@@ -140,6 +144,8 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
           profileImageUrl: null,
           emailVerified: true,
           passwordSetupComplete: true,
+          memberCode: null,
+          mustChangePassword: false,
         };
       }
     }
@@ -166,6 +172,8 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
       membershipNo: user.company?.membershipNo ?? null,
       phone: user.phone,
       profileImageUrl: user.profileImageUrl,
+      memberCode: user.memberCode,
+      mustChangePassword: user.mustChangePassword,
     };
   } catch (error) {
     console.error('Authentication error:', error);

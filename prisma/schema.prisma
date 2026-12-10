@@ -18,6 +18,9 @@ model User {
   phone                 String?
   emailVerified         Boolean  @default(true)
   passwordSetupComplete Boolean  @default(true)
+  memberCode            String?  @unique // HIA member code used as login username, e.g. HIA01
+  mustChangePassword    Boolean  @default(false) // true while the user still has a temporary password
+  tempPasswordSentAt    DateTime?
   profileImageUrl       String?
   profileImageAssetId   String?
   companyId             String?

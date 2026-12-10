@@ -8,6 +8,9 @@ export type SessionUser = {
   membershipNo: string | null;
   phone: string | null;
   profileImageUrl: string | null;
+  memberCode?: string | null;
+  /** True while the user is still signed in with a temporary password. */
+  mustChangePassword?: boolean;
 };
 
 export type ParticipantInput = {

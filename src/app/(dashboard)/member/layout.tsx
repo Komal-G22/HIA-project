@@ -21,18 +21,23 @@ export default function MemberLayout({
   }, []);
 
   const checkSession = async () => {
+    let redirecting = false;
     try {
       const res = await fetch('/api/auth/me');
       const data = await res.json();
       if (!data.user || (data.user.role !== 'MEMBER' && data.user.role !== 'ADMIN')) {
         router.push('/auth?redirect=/member');
+      } else if (data.user.mustChangePassword) {
+        // Still on a temporary password: keep the portal hidden until it is changed.
+        redirecting = true;
+        router.replace('/auth/change-password');
       } else {
         setUser(data.user);
       }
     } catch {
       router.push('/auth?redirect=/member');
     } finally {
-      setLoading(false);
+      if (!redirecting) setLoading(false);
     }
   };
 

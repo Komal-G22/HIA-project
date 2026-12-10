@@ -2,6 +2,7 @@ export const ABOUT_PAGE_DEFAULTS = {
   heading: 'About Harohalli Industrial Association',
   heroBadge: 'Apex Industrial Representation',
   description: '',
+  descriptionImages: [] as Array<{ url: string; alt: string; caption: string }>,
   introduction:
     'Established in 2008, HIA is the recognized apex representative organization uniting manufacturing, engineering, automotive, agro-processing, and allied enterprises in the KIADB Harohalli Industrial Area.',
   sectionOrder: { history: 0, visionMission: 1, objectives: 2, achievements: 3, leadership: 4 },

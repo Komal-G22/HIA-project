@@ -48,10 +48,23 @@ export async function PATCH(req: Request) {
         data: { isRead: true },
       });
     } else {
-      await prisma.notification.update({
-        where: { id },
+      if (typeof id !== 'string' || !id) {
+        return NextResponse.json({ error: 'Notification ID is required' }, { status: 400 });
+      }
+      const result = await prisma.notification.updateMany({
+        where: {
+          id,
+          OR: [
+            { recipientRole: 'ALL' },
+            { recipientRole: user.role },
+            { userId: user.id },
+          ],
+        },
         data: { isRead: true },
       });
+      if (result.count === 0) {
+        return NextResponse.json({ error: 'Notification not found' }, { status: 404 });
+      }
     }
 
     return NextResponse.json({ success: true });

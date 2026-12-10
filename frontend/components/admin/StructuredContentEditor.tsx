@@ -1,13 +1,156 @@
 'use client';
 
-import React, { useState } from 'react';
-import { ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react';
+import React, { createContext, useContext, useRef, useState } from 'react';
+import { ChevronDown, ChevronUp, ImagePlus, Plus, Trash2, Upload } from 'lucide-react';
 
 type Props = {
   label: string;
   value: unknown;
   onChange: (value: unknown) => void;
+  inImageList?: boolean;
 };
+
+export type MediaLibraryAsset = { id: string; url: string; originalName?: string; altText?: string | null };
+
+type MediaLibrary = {
+  assets: MediaLibraryAsset[];
+  onUploaded?: (asset: MediaLibraryAsset) => void;
+};
+
+const MediaLibraryContext = createContext<MediaLibrary>({ assets: [] });
+
+export function MediaLibraryProvider({
+  assets,
+  onUploaded,
+  children,
+}: MediaLibrary & { children: React.ReactNode }) {
+  return (
+    <MediaLibraryContext.Provider value={{ assets, onUploaded }}>
+      {children}
+    </MediaLibraryContext.Provider>
+  );
+}
+
+/** Arrays such as `descriptionImages`, `gallery` or `photos` are edited as an image gallery. */
+function isImageListLabel(label: string) {
+  return /(images|gallery|photos)$/i.test(label);
+}
+
+/** Single image fields such as `image`, `bannerImage`, `logo` or `photoUrl`. */
+function isImageFieldLabel(label: string) {
+  return /(image|photo|banner|logo)(url)?$/i.test(label);
+}
+
+const EMPTY_IMAGE_ITEM = { url: '', alt: '', caption: '' };
+
+function ImageField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  const { assets, onUploaded } = useContext(MediaLibraryContext);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState('');
+  const [previewFailed, setPreviewFailed] = useState(false);
+  const url = value.trim();
+
+  const upload = async (file: File | undefined) => {
+    if (!file) return;
+    setUploading(true);
+    setError('');
+    try {
+      const form = new FormData();
+      form.append('file', file);
+      form.append('key', 'cms-images');
+      form.append('altText', file.name);
+      const res = await fetch('/api/media', { method: 'POST', body: form });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.asset?.url) throw new Error(data.error || 'Failed to upload image.');
+      onUploaded?.(data.asset);
+      setPreviewFailed(false);
+      onChange(data.asset.url);
+    } catch (uploadError) {
+      setError(uploadError instanceof Error ? uploadError.message : 'Failed to upload image.');
+    } finally {
+      setUploading(false);
+      if (fileInput.current) fileInput.current.value = '';
+    }
+  };
+
+  return (
+    <div className="space-y-2">
+      <span className="text-[11px] font-bold text-slate-600">{label}</span>
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <div className="flex h-28 w-full shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-white sm:w-44">
+          {url && !previewFailed ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={url} alt="" className="h-full w-full object-cover" onError={() => setPreviewFailed(true)} />
+          ) : (
+            <span className="px-2 text-center text-[11px] text-slate-400">
+              {url ? 'Preview unavailable' : 'No image selected'}
+            </span>
+          )}
+        </div>
+        <div className="min-w-0 flex-1 space-y-2">
+          <div className="flex flex-wrap gap-2">
+            <input
+              ref={fileInput}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="hidden"
+              onChange={(event) => upload(event.target.files?.[0])}
+            />
+            <button
+              type="button"
+              disabled={uploading}
+              onClick={() => fileInput.current?.click()}
+              className="inline-flex items-center gap-1 rounded-lg bg-royal-700 px-3 py-1.5 text-[11px] font-bold text-white disabled:opacity-50"
+            >
+              <Upload className="h-3.5 w-3.5" /> {uploading ? 'Uploading…' : url ? 'Replace image' : 'Upload image'}
+            </button>
+            {assets.length > 0 && (
+              <select
+                value=""
+                aria-label={`Choose ${label} from media library`}
+                onChange={(event) => {
+                  if (!event.target.value) return;
+                  setPreviewFailed(false);
+                  onChange(event.target.value);
+                }}
+                className="min-w-0 max-w-full rounded-lg border border-slate-300 px-2 py-1.5 text-[11px]"
+              >
+                <option value="">Choose from media library…</option>
+                {assets.map((asset) => (
+                  <option key={asset.id} value={asset.url}>
+                    {asset.altText || asset.originalName || asset.url}
+                  </option>
+                ))}
+              </select>
+            )}
+            {url && (
+              <button
+                type="button"
+                onClick={() => onChange('')}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-1.5 text-[11px] font-bold text-slate-600 hover:bg-white"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+          <input
+            type="text"
+            value={value}
+            onChange={(event) => {
+              setPreviewFailed(false);
+              onChange(event.target.value);
+            }}
+            placeholder="Image address (https://… or /images/…)"
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+          />
+          <p className="text-[10px] text-slate-500">JPG, PNG or WebP, up to 5 MB.</p>
+          {error && <p role="alert" className="text-[11px] font-semibold text-red-600">{error}</p>}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function formatLabel(value: string) {
   return value
@@ -35,11 +178,12 @@ function isLongText(label: string, value: string) {
   );
 }
 
-function StructuredNode({ label, value, onChange }: Props) {
+function StructuredNode({ label, value, onChange, inImageList = false }: Props) {
   const [newProperty, setNewProperty] = useState('');
   const displayLabel = formatLabel(label);
 
   if (Array.isArray(value)) {
+    const imageList = isImageListLabel(label);
     return (
       <fieldset className="space-y-3 rounded-xl border border-slate-200 p-4">
         <legend className="px-2 text-xs font-bold text-slate-700">{displayLabel}</legend>
@@ -89,21 +233,38 @@ function StructuredNode({ label, value, onChange }: Props) {
                 </button>
               </div>
             </div>
-            <StructuredNode
-              label={`Item ${index + 1}`}
-              value={item}
-              onChange={(nextItem) =>
-                onChange(value.map((current, itemIndex) => itemIndex === index ? nextItem : current))
-              }
-            />
+            {imageList && typeof item === 'string' ? (
+              <ImageField
+                label="Image"
+                value={item}
+                onChange={(nextItem) =>
+                  onChange(value.map((current, itemIndex) => itemIndex === index ? nextItem : current))
+                }
+              />
+            ) : (
+              <StructuredNode
+                label={`Item ${index + 1}`}
+                value={item}
+                inImageList={imageList}
+                onChange={(nextItem) =>
+                  onChange(value.map((current, itemIndex) => itemIndex === index ? nextItem : current))
+                }
+              />
+            )}
           </div>
         ))}
         <button
           type="button"
-          onClick={() => onChange([...value, value.length ? emptyLike(value[0]) : ''])}
+          onClick={() =>
+            onChange([
+              ...value,
+              value.length ? emptyLike(value[0]) : imageList ? { ...EMPTY_IMAGE_ITEM } : '',
+            ])
+          }
           className="inline-flex items-center gap-1 rounded-lg border border-dashed border-slate-300 px-3 py-2 text-[11px] font-bold text-slate-600 hover:bg-slate-50"
         >
-          <Plus className="h-3.5 w-3.5" /> Add {displayLabel}
+          {imageList ? <ImagePlus className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+          {imageList ? 'Add image' : `Add ${displayLabel}`}
         </button>
       </fieldset>
     );
@@ -129,11 +290,20 @@ function StructuredNode({ label, value, onChange }: Props) {
             >
               <Trash2 className="h-3.5 w-3.5" />
             </button>
-            <StructuredNode
-              label={key}
-              value={nestedValue}
-              onChange={(nextValue) => onChange({ ...value, [key]: nextValue })}
-            />
+            {typeof nestedValue === 'string' &&
+            (isImageFieldLabel(key) || (inImageList && key === 'url')) ? (
+              <ImageField
+                label={formatLabel(key)}
+                value={nestedValue}
+                onChange={(nextValue) => onChange({ ...value, [key]: nextValue })}
+              />
+            ) : (
+              <StructuredNode
+                label={key}
+                value={nestedValue}
+                onChange={(nextValue) => onChange({ ...value, [key]: nextValue })}
+              />
+            )}
           </div>
         ))}
         <div className="flex flex-col gap-2 sm:flex-row">
