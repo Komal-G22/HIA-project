@@ -1,91 +1,137 @@
-# Harohalli Industrial Association (HIA) – Frontend Architecture
+# 🏗️ HIA Frontend Architecture
 
-This directory houses all **reusable React components, UI primitives, page sections, forms, and styles** for the HIA enterprise website.
+The frontend of **Harohalli Industrial Association (HIA)** is built with a modular, component-driven architecture designed for scalability, maintainability, and a consistent user experience.
+
+It organizes reusable UI components, page-specific sections, interactive forms, dashboard elements, and global styles into clearly defined modules.
 
 ---
 
-## 📁 Directory Structure & Responsibilities
+## 📂 Project Structure
 
-```
+```text
 frontend/
+│
 ├── components/
-│   ├── common/              # Fundamental reusable UI primitives
-│   │   ├── Badge.tsx        # Status indicators & badges
-│   │   ├── Button.tsx       # Primary, secondary, outline & danger buttons
-│   │   ├── Card.tsx         # Semantic card containers & headers
-│   │   ├── Modal.tsx        # Accessible backdrop dialog windows
-│   │   ├── Input.tsx        # Form input fields with error display
-│   │   ├── LoadingSpinner.tsx # Accessible loading indicators
-│   │   ├── Alert.tsx        # Feedback banners (success, error, warning, info)
-│   │   └── index.ts         # Common primitives barrel export
 │   │
-│   ├── layout/              # Site-wide layout & chrome
-│   │   ├── Navbar.tsx       # Main header with dropdown navigation & auth state
-│   │   ├── Footer.tsx       # Corporate association footer with coordinates
-│   │   ├── PageHeader.tsx   # Standardized hero headers with breadcrumbs
-│   │   ├── SectionHeader.tsx# Section title with lime badge accent
-│   │   └── index.ts         # Layout barrel export
+│   ├── common/                 # Reusable UI primitives
+│   │   ├── Badge.tsx
+│   │   ├── Button.tsx
+│   │   ├── Card.tsx
+│   │   ├── Modal.tsx
+│   │   ├── Input.tsx
+│   │   ├── LoadingSpinner.tsx
+│   │   ├── Alert.tsx
+│   │   └── index.ts
 │   │
-│   ├── home/                # Homepage-specific components
-│   │   ├── HeroBanner.tsx   # Hero banner with industrial machinery background
-│   │   ├── StatsCounter.tsx # Live metrics counter (members, acres, workforce)
-│   │   ├── AnnouncementTicker.tsx # Live notices and circulars alert ticker
-│   │   ├── UpcomingEventsPreview.tsx # Conclaves & workshops cards preview
-│   │   ├── FeaturedMembers.tsx # Prominent Harohalli enterprises showcase
-│   │   ├── IndustrialGallery.tsx # KIADB industrial zones photo gallery
-│   │   └── index.ts         # Home components barrel export
+│   ├── layout/                 # Global navigation and layout
+│   │   ├── Navbar.tsx
+│   │   ├── Footer.tsx
+│   │   ├── PageHeader.tsx
+│   │   ├── SectionHeader.tsx
+│   │   └── index.ts
 │   │
-│   ├── members/             # Member-facing directory components
-│   │   ├── MemberCard.tsx   # Public member enterprise profile card
-│   │   ├── MemberFilters.tsx# Search input and industrial sector dropdown filter
-│   │   ├── MemberSidebar.tsx# Member portal navigation sidebar
-│   │   ├── MemberHeader.tsx # Mobile top header with drawer toggle
-│   │   └── index.ts         # Members barrel export
+│   ├── home/                   # Homepage components
+│   │   ├── HeroBanner.tsx
+│   │   ├── StatsCounter.tsx
+│   │   ├── AnnouncementTicker.tsx
+│   │   ├── UpcomingEventsPreview.tsx
+│   │   ├── FeaturedMembers.tsx
+│   │   ├── IndustrialGallery.tsx
+│   │   └── index.ts
 │   │
-│   ├── admin/               # Administrator console chrome
-│   │   ├── AdminSidebar.tsx # Executive dashboard navigation sidebar
-│   │   ├── AdminHeader.tsx  # Mobile top header with drawer toggle
-│   │   └── index.ts         # Admin barrel export
+│   ├── members/                # Membership and directory UI
+│   │   ├── MemberCard.tsx
+│   │   ├── MemberFilters.tsx
+│   │   ├── MemberSidebar.tsx
+│   │   ├── MemberHeader.tsx
+│   │   └── index.ts
 │   │
-│   ├── dashboard/           # Shared dashboard widgets
-│   │   ├── StatCard.tsx     # KPI summary metric card with trend indicators
-│   │   ├── ActivityFeed.tsx # Recent association milestones & audit timeline
-│   │   ├── QuickActions.tsx # Shortcut navigation buttons grid
-│   │   └── index.ts         # Dashboard barrel export
+│   ├── admin/                  # Administration interface
+│   │   ├── AdminSidebar.tsx
+│   │   ├── AdminHeader.tsx
+│   │   └── index.ts
 │   │
-│   ├── forms/               # Dedicated interactive workflow forms
-│   │   ├── ContactInquiryForm.tsx        # Service desk form with department selector
-│   │   ├── EventRegistrationForm.tsx     # 2-delegate workshop registration form
-│   │   ├── GrievanceSubmissionForm.tsx   # Infrastructure ticket lodging form
-│   │   ├── JobApplicationForm.tsx        # Employment application form
-│   │   ├── MembershipApplicationForm.tsx # Statutory membership onboarding form
-│   │   └── index.ts                      # Forms barrel export
+│   ├── dashboard/              # Shared dashboard widgets
+│   │   ├── StatCard.tsx
+│   │   ├── ActivityFeed.tsx
+│   │   ├── QuickActions.tsx
+│   │   └── index.ts
 │   │
-│   └── index.ts             # Unified frontend components barrel export
+│   ├── forms/                  # Interactive forms and workflows
+│   │   ├── ContactInquiryForm.tsx
+│   │   ├── EventRegistrationForm.tsx
+│   │   ├── GrievanceSubmissionForm.tsx
+│   │   ├── JobApplicationForm.tsx
+│   │   ├── MembershipApplicationForm.tsx
+│   │   └── index.ts
+│   │
+│   └── index.ts                # Main component exports
 │
 └── styles/
-    └── globals.css          # Tailwind CSS directives, HIA theme tokens & custom scrollbars
+    └── globals.css             # Global styles and theme tokens
 ```
 
 ---
 
-## 🎨 Design System Tokens
+## 🧩 Component Architecture
 
-The frontend adheres strictly to the official HIA corporate brand identity:
-- **Primary Navy:** `#0A192F` / `#0F2444`
-- **Secondary Royal Blue:** `#1D4ED8` / `#2563EB`
-- **Accent Lime Green:** `#84CC16` / `#A3E635`
-- **Backgrounds:** Crisp White (`#FFFFFF`) and Light Blue (`#F0F7FF`)
-- **Branding Rule:** Exclusively **Harohalli Industrial Association (HIA)**.
+| Module | Responsibility |
+|:---|:---|
+| `common` | Reusable buttons, cards, inputs, alerts, and UI primitives |
+| `layout` | Navigation, footer, page headers, and shared layouts |
+| `home` | Homepage banners, statistics, announcements, and galleries |
+| `members` | Member directory components and member portal navigation |
+| `admin` | Administrator dashboard navigation and layout |
+| `dashboard` | Statistics, activity feeds, and quick actions |
+| `forms` | Contact, event, grievance, job, and membership workflows |
+| `styles` | Global CSS, theme tokens, and custom styling |
 
 ---
 
-## 🚀 Usage in Next.js Pages
+## 🎨 HIA Design System
 
-Components can be imported using clean path aliases:
+The frontend follows a consistent corporate visual identity inspired by HIA's official branding.
 
-```typescript
+| Design Token | Color | Purpose |
+|:---|:---|:---|
+| Primary Navy | `#0A192F` | Main brand identity |
+| Deep Navy | `#0F2444` | Dark surfaces and sections |
+| Royal Blue | `#1D4ED8` | Primary interactive elements |
+| Secondary Blue | `#2563EB` | Highlights and accents |
+| Accent Lime | `#84CC16` | Brand highlights |
+| Light Lime | `#A3E635` | Secondary accents |
+| Light Blue | `#F0F7FF` | Soft backgrounds |
+| White | `#FFFFFF` | Main content surfaces |
+
+**Branding guideline:** Maintain consistent use of the official Harohalli Industrial Association (HIA) identity across the website.
+
+---
+
+## ⚡ Component Usage
+
+Reusable components can be imported into Next.js pages using the project's path aliases and barrel exports.
+
+```tsx
+// Common UI components
 import { Button, Badge } from '@/frontend/components/common';
+
+// Layout components
 import { PageHeader } from '@/frontend/components/layout';
+
+// Member components
 import { MemberCard } from '@/frontend/components/members';
 ```
+
+---
+
+## ✨ Architecture Principles
+
+- **Modularity** — Components are grouped by functionality and responsibility.
+- **Reusability** — Shared UI elements can be used across multiple pages.
+- **Consistency** — A unified design system maintains visual coherence.
+- **Maintainability** — Organized modules make updates and debugging easier.
+- **Scalability** — New components and features can be added without disrupting the overall structure.
+
+---
+
+*Harohalli Industrial Association (HIA) — Connecting Industries, Enabling Growth.*
