@@ -18,6 +18,7 @@ export default function PasswordTokenForm({
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [visible, setVisible] = useState(false);
+  const [confirmVisible, setConfirmVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -87,7 +88,26 @@ export default function PasswordTokenForm({
             </div>
             <div>
               <label className="block font-bold text-slate-700 mb-1">Confirm password</label>
-              <input type={visible ? 'text' : 'password'} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} required maxLength={128} autoComplete="new-password" className="w-full px-3 py-2.5 border border-slate-300 rounded-lg" />
+              <div className="relative">
+                <input
+                  type={confirmVisible ? 'text' : 'password'}
+                  value={confirmPassword}
+                  onChange={(event) => setConfirmPassword(event.target.value)}
+                  required
+                  maxLength={128}
+                  autoComplete="new-password"
+                  className="w-full px-3 py-2.5 pr-11 border border-slate-300 rounded-lg"
+                />
+                <button
+                  type="button"
+                  onClick={() => setConfirmVisible((current) => !current)}
+                  aria-label={confirmVisible ? 'Hide password' : 'Show password'}
+                  title={confirmVisible ? 'Hide password' : 'Show password'}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700"
+                >
+                  {confirmVisible ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
             </div>
             <button type="submit" disabled={busy} className="w-full py-3 bg-navy-900 text-white rounded-xl font-bold disabled:opacity-50">
               {busy ? 'Saving password...' : 'Save password'}

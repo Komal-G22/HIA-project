@@ -9,6 +9,8 @@ import {
   normalizeRequiredText,
 } from '@/lib/shared/validation';
 
+export const dynamic = 'force-dynamic';
+
 type GalleryItem = { url: string; caption: string };
 
 function parseGallery(value: string | null | undefined): GalleryItem[] {
@@ -96,30 +98,33 @@ export async function GET(
       }
     }
 
-    return NextResponse.json({
-      company: {
-        id: company.id,
-        name: company.name,
-        membershipNo: company.membershipNo,
-        sector: company.sector,
-        logo: company.logo,
-        address: company.address,
-        website: company.website,
-        contactEmail: company.contactEmail,
-        contactPhone: company.contactPhone,
-        productsServices: company.productsServices,
-        description: company.description,
-        overview: company.overview,
-        gallery: parseGallery(company.gallery),
-        status: company.status,
-        isPublic: company.isPublic,
-        establishedYear: company.establishedYear,
-        employeeCount: company.employeeCount,
-        validUntil: company.validUntil,
-        opportunities: company.opportunities,
+    return NextResponse.json(
+      {
+        company: {
+          id: company.id,
+          name: company.name,
+          membershipNo: company.membershipNo,
+          sector: company.sector,
+          logo: company.logo,
+          address: company.address,
+          website: company.website,
+          contactEmail: company.contactEmail,
+          contactPhone: company.contactPhone,
+          productsServices: company.productsServices,
+          description: company.description,
+          overview: company.overview,
+          gallery: parseGallery(company.gallery),
+          status: company.status,
+          isPublic: company.isPublic,
+          establishedYear: company.establishedYear,
+          employeeCount: company.employeeCount,
+          validUntil: company.validUntil,
+          opportunities: company.opportunities,
+        },
+        canEdit,
       },
-      canEdit,
-    });
+      { headers: { 'Cache-Control': 'no-store, max-age=0' } }
+    );
   } catch (error: any) {
     return NextResponse.json({ error: 'Failed to fetch member' }, { status: 500 });
   }
@@ -315,6 +320,19 @@ export async function PATCH(
         details: `${updated.membershipNo || updated.id}: ${Object.keys(updateData).join(', ')}`,
       },
     });
+
+    try {
+      const { revalidatePath } = await import('next/cache');
+      for (const locale of ['en', 'kn', 'hi', 'ta', 'te']) {
+        revalidatePath(`/${locale}/members`);
+        revalidatePath(`/${locale}/members/${updated.id}`);
+        if (updated.membershipNo) {
+          revalidatePath(`/${locale}/members/${updated.membershipNo}`);
+        }
+      }
+    } catch {
+      // Ignore outside Next.js request runtime.
+    }
 
     return NextResponse.json({
       success: true,

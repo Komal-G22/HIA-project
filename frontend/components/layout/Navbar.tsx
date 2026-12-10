@@ -1,7 +1,7 @@
 ﻿
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter, Link as LocaleLink } from '@/i18n/navigation';
@@ -53,6 +53,7 @@ export default function Navbar() {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [logoUrl, setLogoUrl] = useState('/hia-logo.jpeg');
+  const headerRef = useRef<HTMLElement>(null);
 
   // Fetch notifications
   const fetchNotifications = useCallback(async () => {
@@ -153,6 +154,33 @@ export default function Navbar() {
     }
   };
 
+  useEffect(() => {
+    const handleOutsideOrEsc = (event: MouseEvent | KeyboardEvent) => {
+      if (event instanceof KeyboardEvent) {
+        if (event.key === 'Escape') {
+          setAboutDropdownOpen(false);
+          setEventsDropdownOpen(false);
+          setUserDropdownOpen(false);
+          setNotifDropdownOpen(false);
+        }
+        return;
+      }
+      if (headerRef.current && !headerRef.current.contains(event.target as Node)) {
+        setAboutDropdownOpen(false);
+        setEventsDropdownOpen(false);
+        setUserDropdownOpen(false);
+        setNotifDropdownOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleOutsideOrEsc);
+    document.addEventListener('keydown', handleOutsideOrEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideOrEsc);
+      document.removeEventListener('keydown', handleOutsideOrEsc);
+    };
+  }, []);
+
   // Active route
   const isActive = (path: string) => {
     if (path === '/') return pathname === '/';
@@ -167,22 +195,28 @@ export default function Navbar() {
   };
 
   // Navigation styles
-  const desktopLink = (path: string) =>
-    `flex items-center justify-center gap-1 px-3 py-3 text-sm font-semibold whitespace-nowrap rounded-md transition-colors ${
-      isActive(path)
-        ? 'text-royal-800 bg-royal-50'
-        : 'text-slate-700 hover:text-royal-800 hover:bg-slate-50'
+  const desktopLink = (path: string, isDropdownOpen = false) =>
+    `flex items-center justify-center gap-1 px-3 py-3 text-sm font-semibold whitespace-nowrap rounded-md transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:text-royal-800 focus-visible:bg-lightBlue-50 focus-visible:ring-2 focus-visible:ring-royal-700/25 ${
+      isActive(path) || isDropdownOpen
+        ? 'text-royal-800 bg-lightBlue-50'
+        : 'text-slate-700 hover:text-royal-800 hover:bg-lightBlue-50'
     }`;
+
+  const dropdownItemClass =
+    'group block mx-1.5 px-3 py-2.5 text-xs font-medium text-slate-700 rounded-lg transition-colors duration-150 cursor-pointer hover:text-royal-800 hover:bg-lightBlue-50 focus-visible:outline-none focus-visible:text-royal-800 focus-visible:bg-lightBlue-50 focus-visible:ring-2 focus-visible:ring-royal-700/25';
 
   const mobileLink = (path: string) =>
-    `block px-3 py-2.5 rounded-lg text-sm font-semibold ${
+    `block px-3 py-2.5 rounded-lg text-sm font-semibold transition-colors duration-150 ${
       isActive(path)
-        ? 'bg-royal-50 text-royal-800'
-        : 'text-slate-700 hover:bg-slate-50'
+        ? 'bg-lightBlue-50 text-royal-800'
+        : 'text-slate-700 hover:text-royal-800 hover:bg-lightBlue-50 focus-visible:outline-none focus-visible:text-royal-800 focus-visible:bg-lightBlue-50'
     }`;
 
+  const mobileSubLink =
+    'block px-3 py-2 rounded-lg text-xs font-medium text-slate-600 transition-colors duration-150 hover:text-royal-800 hover:bg-lightBlue-50 focus-visible:outline-none focus-visible:text-royal-800 focus-visible:bg-lightBlue-50';
+
   return (
-    <header className="sticky top-0 z-50 w-full bg-white shadow-sm">
+    <header ref={headerRef} className="sticky top-0 z-50 w-full bg-white shadow-sm">
 
       {/* ================================================== */}
       {/* TOP INDUSTRIAL INFORMATION BAR                     */}
@@ -383,72 +417,74 @@ export default function Navbar() {
                   </button>
 
                   {userDropdownOpen && (
-                    <div className="absolute right-0 top-full mt-2 w-64 bg-white rounded-xl shadow-xl border border-slate-200 py-2 z-[70]">
+                    <div className="absolute right-0 top-full pt-1 w-64 z-[70]">
+                      <div className="bg-white rounded-xl shadow-xl border border-slate-200 py-2">
 
-                      <div className="px-4 py-3 border-b border-slate-100">
-                        <p className="text-xs text-slate-500">{t('signedInAs')}</p>
-                        <p className="text-sm font-bold text-navy-900 truncate" data-no-translate="true">
-                          {user.name}
-                        </p>
-                        <p className="text-xs text-slate-500 truncate">
-                          {user.email}
-                        </p>
+                        <div className="px-4 py-3 border-b border-slate-100">
+                          <p className="text-xs text-slate-500">{t('signedInAs')}</p>
+                          <p className="text-sm font-bold text-navy-900 truncate" data-no-translate="true">
+                            {user.name}
+                          </p>
+                          <p className="text-xs text-slate-500 truncate">
+                            {user.email}
+                          </p>
+                        </div>
+
+                        {user.role === 'ADMIN' ? (
+
+                          <Link
+                            href="/admin"
+                            onClick={() => setUserDropdownOpen(false)}
+                            className="flex items-center gap-2 mx-1.5 mt-1 px-3 py-2.5 text-sm font-bold text-slate-700 rounded-lg transition-colors duration-150 hover:text-royal-800 hover:bg-lightBlue-50 focus-visible:outline-none focus-visible:text-royal-800 focus-visible:bg-lightBlue-50"
+                          >
+                            <ShieldCheck className="w-4 h-4 text-royal-700" />
+                            {t('adminDashboard')}
+                          </Link>
+
+                        ) : (
+
+                          <div className="pt-1 space-y-0.5">
+                            <Link
+                              href="/member"
+                              onClick={() => setUserDropdownOpen(false)}
+                              className="flex items-center gap-2 mx-1.5 px-3 py-2.5 text-sm font-bold text-slate-700 rounded-lg transition-colors duration-150 hover:text-royal-800 hover:bg-lightBlue-50 focus-visible:outline-none focus-visible:text-royal-800 focus-visible:bg-lightBlue-50"
+                            >
+                              <Building2 className="w-4 h-4 text-royal-700" />
+                              {t('memberDashboard')}
+                            </Link>
+
+                            <Link
+                              href="/member/networking"
+                              onClick={() => setUserDropdownOpen(false)}
+                              className="flex items-center gap-2 mx-1.5 px-3 py-2.5 text-sm text-slate-700 rounded-lg transition-colors duration-150 hover:text-royal-800 hover:bg-lightBlue-50 focus-visible:outline-none focus-visible:text-royal-800 focus-visible:bg-lightBlue-50"
+                            >
+                              <Users className="w-4 h-4 text-royal-700" />
+                              {t('memberNetworking')}
+                            </Link>
+
+                            <Link
+                              href="/member/grievances"
+                              onClick={() => setUserDropdownOpen(false)}
+                              className="flex items-center gap-2 mx-1.5 px-3 py-2.5 text-sm text-slate-700 rounded-lg transition-colors duration-150 hover:text-royal-800 hover:bg-lightBlue-50 focus-visible:outline-none focus-visible:text-royal-800 focus-visible:bg-lightBlue-50"
+                            >
+                              <HelpCircle className="w-4 h-4 text-royal-700" />
+                              {t('grievances')}
+                            </Link>
+                          </div>
+
+                        )}
+
+                        <div className="border-t border-slate-100 mt-2 pt-1">
+                          <button
+                            onClick={handleLogout}
+                            className="flex items-center gap-2 w-[calc(100%-0.75rem)] mx-1.5 px-3 py-2.5 text-sm text-red-600 hover:bg-red-50 rounded-lg font-bold transition-colors duration-150"
+                          >
+                            <LogOut className="w-4 h-4" />
+                            {t('signOut')}
+                          </button>
+                        </div>
+
                       </div>
-
-                      {user.role === 'ADMIN' ? (
-
-                        <Link
-                          href="/admin"
-                          onClick={() => setUserDropdownOpen(false)}
-                          className="flex items-center gap-2 px-4 py-2.5 text-sm font-bold hover:bg-royal-50"
-                        >
-                          <ShieldCheck className="w-4 h-4 text-royal-700" />
-                          {t('adminDashboard')}
-                        </Link>
-
-                      ) : (
-
-                        <>
-                          <Link
-                            href="/member"
-                            onClick={() => setUserDropdownOpen(false)}
-                            className="flex items-center gap-2 px-4 py-2.5 text-sm font-bold hover:bg-royal-50"
-                          >
-                            <Building2 className="w-4 h-4 text-royal-700" />
-                            {t('memberDashboard')}
-                          </Link>
-
-                          <Link
-                            href="/member/networking"
-                            onClick={() => setUserDropdownOpen(false)}
-                            className="flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-royal-50"
-                          >
-                            <Users className="w-4 h-4 text-royal-700" />
-                            {t('memberNetworking')}
-                          </Link>
-
-                          <Link
-                            href="/member/grievances"
-                            onClick={() => setUserDropdownOpen(false)}
-                            className="flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-royal-50"
-                          >
-                            <HelpCircle className="w-4 h-4 text-royal-700" />
-                            {t('grievances')}
-                          </Link>
-                        </>
-
-                      )}
-
-                      <div className="border-t border-slate-100 mt-2 pt-1">
-                        <button
-                          onClick={handleLogout}
-                          className="flex items-center gap-2 w-full px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 font-bold"
-                        >
-                          <LogOut className="w-4 h-4" />
-                          {t('signOut')}
-                        </button>
-                      </div>
-
                     </div>
                   )}
 
@@ -523,7 +559,7 @@ export default function Navbar() {
 
             <LocaleLink
               href="/"
-              className={`flex items-center justify-center gap-1 px-4 py-2.5 text-sm font-semibold whitespace-nowrap rounded-md transition-colors shadow-sm ${
+              className={`flex items-center justify-center gap-1 px-4 py-2.5 text-sm font-semibold whitespace-nowrap rounded-md transition-colors duration-150 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-700/40 ${
                isActive('/')
       ? 'bg-royal-800 text-white'
       : 'bg-royal-700 text-white hover:bg-royal-800'
@@ -539,13 +575,18 @@ export default function Navbar() {
               className="relative"
               onMouseEnter={() => setAboutDropdownOpen(true)}
               onMouseLeave={() => setAboutDropdownOpen(false)}
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                  setAboutDropdownOpen(false);
+                }
+              }}
             >
 
               <div className="flex items-center">
 
                 <LocaleLink
                   href="/about"
-                  className={desktopLink('/about')}
+                  className={desktopLink('/about', aboutDropdownOpen)}
                 >
                   {t('about')}
                 </LocaleLink>
@@ -553,48 +594,58 @@ export default function Navbar() {
                 <button
                   type="button"
                   onClick={() => setAboutDropdownOpen(!aboutDropdownOpen)}
-                  className="p-1 text-slate-500 hover:text-royal-800"
+                  className={`p-1.5 rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:text-royal-800 focus-visible:bg-lightBlue-50 focus-visible:ring-2 focus-visible:ring-royal-700/25 ${
+                    aboutDropdownOpen
+                      ? 'text-royal-800 bg-lightBlue-50'
+                      : 'text-slate-500 hover:text-royal-800 hover:bg-lightBlue-50'
+                  }`}
                   aria-label={t('toggleAboutMenu')}
                   aria-expanded={aboutDropdownOpen}
                 >
-                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${
-                    aboutDropdownOpen ? 'rotate-180' : ''
+                  <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-150 ${
+                    aboutDropdownOpen ? 'rotate-180 text-royal-800' : ''
                   }`} />
                 </button>
 
               </div>
 
               {aboutDropdownOpen && (
-                <div className="absolute top-full left-0 min-w-[230px] bg-white rounded-xl shadow-xl border border-slate-200 py-2 z-[60]">
+                <div className="absolute top-full left-0 pt-1 min-w-[245px] z-[60]">
+                  <div className="bg-white rounded-xl shadow-xl border border-slate-200 py-2 space-y-0.5">
 
-                  <LocaleLink
-                    href="/about#overview"
-                    className="block px-4 py-2.5 text-xs text-slate-700 hover:bg-royal-50"
-                  >
-                    {t('historyVisionMission')}
-                  </LocaleLink>
+                    <LocaleLink
+                      href="/about#overview"
+                      onClick={() => setAboutDropdownOpen(false)}
+                      className={dropdownItemClass}
+                    >
+                      {t('historyVisionMission')}
+                    </LocaleLink>
 
-                  <LocaleLink
-                    href="/about#office-bearers"
-                    className="block px-4 py-2.5 text-xs text-slate-700 hover:bg-royal-50"
-                  >
-                    {t('officeBearersTerm')}
-                  </LocaleLink>
+                    <LocaleLink
+                      href="/about#office-bearers"
+                      onClick={() => setAboutDropdownOpen(false)}
+                      className={dropdownItemClass}
+                    >
+                      {t('officeBearersTerm')}
+                    </LocaleLink>
 
-                  <LocaleLink
-                    href="/about#management-committee"
-                    className="block px-4 py-2.5 text-xs text-slate-700 hover:bg-royal-50"
-                  >
-                    Management Committee
-                  </LocaleLink>
+                    <LocaleLink
+                      href="/about#management-committee"
+                      onClick={() => setAboutDropdownOpen(false)}
+                      className={dropdownItemClass}
+                    >
+                      Management Committee
+                    </LocaleLink>
 
-                  <LocaleLink
-                    href="/about#charter-members"
-                    className="block px-4 py-2.5 text-xs text-slate-700 hover:bg-royal-50"
-                  >
-                    {t('charterMembers')}
-                  </LocaleLink>
+                    <LocaleLink
+                      href="/about#charter-members"
+                      onClick={() => setAboutDropdownOpen(false)}
+                      className={dropdownItemClass}
+                    >
+                      {t('charterMembers')}
+                    </LocaleLink>
 
+                  </div>
                 </div>
               )}
 
@@ -627,13 +678,18 @@ export default function Navbar() {
               className="relative"
               onMouseEnter={() => setEventsDropdownOpen(true)}
               onMouseLeave={() => setEventsDropdownOpen(false)}
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                  setEventsDropdownOpen(false);
+                }
+              }}
             >
 
               <div className="flex items-center">
 
                 <LocaleLink
                   href="/events"
-                  className={desktopLink('/events')}
+                  className={desktopLink('/events', eventsDropdownOpen || isActive('/programs'))}
                 >
                   {t('events')}
                 </LocaleLink>
@@ -641,36 +697,52 @@ export default function Navbar() {
                 <button
                   type="button"
                   onClick={() => setEventsDropdownOpen(!eventsDropdownOpen)}
-                  className="p-1 text-slate-500 hover:text-royal-800"
+                  className={`p-1.5 rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:text-royal-800 focus-visible:bg-lightBlue-50 focus-visible:ring-2 focus-visible:ring-royal-700/25 ${
+                    eventsDropdownOpen
+                      ? 'text-royal-800 bg-lightBlue-50'
+                      : 'text-slate-500 hover:text-royal-800 hover:bg-lightBlue-50'
+                  }`}
                   aria-label={t('toggleEventsMenu')}
                   aria-expanded={eventsDropdownOpen}
                 >
-                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${
-                    eventsDropdownOpen ? 'rotate-180' : ''
+                  <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-150 ${
+                    eventsDropdownOpen ? 'rotate-180 text-royal-800' : ''
                   }`} />
                 </button>
 
               </div>
 
               {eventsDropdownOpen && (
-                <div className="absolute top-full left-0 min-w-[230px] bg-white rounded-xl shadow-xl border border-slate-200 py-2 z-[60]">
+                <div className="absolute top-full left-0 pt-1 min-w-[245px] z-[60]">
+                  <div className="bg-white rounded-xl shadow-xl border border-slate-200 py-2 space-y-0.5">
 
-                  <LocaleLink
-                    href="/events"
-                    className="block px-4 py-2.5 text-xs text-slate-700 hover:bg-royal-50"
-                  >
-                    <span className="font-bold block">{t('eventsCalendar')}</span>
-                    <span className="text-slate-500">{t('upcomingConclavesMeetings')}</span>
-                  </LocaleLink>
+                    <LocaleLink
+                      href="/events"
+                      onClick={() => setEventsDropdownOpen(false)}
+                      className={dropdownItemClass}
+                    >
+                      <span className="font-bold text-navy-900 group-hover:text-royal-800 group-focus-visible:text-royal-800 transition-colors duration-150 block">
+                        {t('eventsCalendar')}
+                      </span>
+                      <span className="text-slate-500 group-hover:text-royal-700/90 group-focus-visible:text-royal-700/90 transition-colors duration-150">
+                        {t('upcomingConclavesMeetings')}
+                      </span>
+                    </LocaleLink>
 
-                  <LocaleLink
-                    href="/programs"
-                    className="block px-4 py-2.5 text-xs text-slate-700 hover:bg-royal-50"
-                  >
-                    <span className="font-bold block">{t('programs')}</span>
-                    <span className="text-slate-500">{t('safetySkillingCertifications')}</span>
-                  </LocaleLink>
+                    <LocaleLink
+                      href="/programs"
+                      onClick={() => setEventsDropdownOpen(false)}
+                      className={dropdownItemClass}
+                    >
+                      <span className="font-bold text-navy-900 group-hover:text-royal-800 group-focus-visible:text-royal-800 transition-colors duration-150 block">
+                        {t('programs')}
+                      </span>
+                      <span className="text-slate-500 group-hover:text-royal-700/90 group-focus-visible:text-royal-700/90 transition-colors duration-150">
+                        {t('safetySkillingCertifications')}
+                      </span>
+                    </LocaleLink>
 
+                  </div>
                 </div>
               )}
 
@@ -749,7 +821,7 @@ export default function Navbar() {
 
               <button
                 onClick={() => setAboutDropdownOpen(!aboutDropdownOpen)}
-                className="w-full flex justify-between items-center px-3 py-2.5 rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                className="w-full flex justify-between items-center px-3 py-2.5 rounded-lg text-sm font-semibold text-slate-700 transition-colors duration-150 hover:text-royal-800 hover:bg-lightBlue-50 focus-visible:outline-none focus-visible:text-royal-800 focus-visible:bg-lightBlue-50"
               >
                 {t('about')}
 
@@ -764,7 +836,7 @@ export default function Navbar() {
                   <LocaleLink
                     href="/about"
                     onClick={closeMobileMenu}
-                    className="block px-3 py-2 text-xs text-slate-600"
+                    className={mobileSubLink}
                   >
                     {t('aboutOverview')}
                   </LocaleLink>
@@ -772,7 +844,7 @@ export default function Navbar() {
                   <LocaleLink
                     href="/about#overview"
                     onClick={closeMobileMenu}
-                    className="block px-3 py-2 text-xs text-slate-600"
+                    className={mobileSubLink}
                   >
                     {t('historyVisionMission')}
                   </LocaleLink>
@@ -780,7 +852,7 @@ export default function Navbar() {
                   <LocaleLink
                     href="/about#office-bearers"
                     onClick={closeMobileMenu}
-                    className="block px-3 py-2 text-xs text-slate-600"
+                    className={mobileSubLink}
                   >
                     {t('officeBearers')}
                   </LocaleLink>
@@ -788,7 +860,7 @@ export default function Navbar() {
                   <LocaleLink
                     href="/about#management-committee"
                     onClick={closeMobileMenu}
-                    className="block px-3 py-2 text-xs text-slate-600"
+                    className={mobileSubLink}
                   >
                     Management Committee
                   </LocaleLink>
@@ -796,7 +868,7 @@ export default function Navbar() {
                   <LocaleLink
                     href="/about#charter-members"
                     onClick={closeMobileMenu}
-                    className="block px-3 py-2 text-xs text-slate-600"
+                    className={mobileSubLink}
                   >
                     {t('charterMembers')}
                   </LocaleLink>
@@ -831,7 +903,7 @@ export default function Navbar() {
 
               <button
                 onClick={() => setEventsDropdownOpen(!eventsDropdownOpen)}
-                className="w-full flex justify-between items-center px-3 py-2.5 rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                className="w-full flex justify-between items-center px-3 py-2.5 rounded-lg text-sm font-semibold text-slate-700 transition-colors duration-150 hover:text-royal-800 hover:bg-lightBlue-50 focus-visible:outline-none focus-visible:text-royal-800 focus-visible:bg-lightBlue-50"
               >
                 {t('eventsCalendar')}
 
@@ -846,7 +918,7 @@ export default function Navbar() {
                   <LocaleLink
                     href="/events"
                     onClick={closeMobileMenu}
-                    className="block px-3 py-2 text-xs text-slate-600"
+                    className={mobileSubLink}
                   >
                     {t('events')}
                   </LocaleLink>
@@ -854,7 +926,7 @@ export default function Navbar() {
                   <LocaleLink
                     href="/programs"
                     onClick={closeMobileMenu}
-                    className="block px-3 py-2 text-xs text-slate-600"
+                    className={mobileSubLink}
                   >
                     {t('programs')}
                   </LocaleLink>
@@ -934,7 +1006,7 @@ export default function Navbar() {
                   <Link
                     href="/admin"
                     onClick={closeMobileMenu}
-                    className="block px-3 py-2 text-sm font-bold text-royal-700"
+                    className="block px-3 py-2 text-sm font-bold text-royal-700 rounded-lg transition-colors duration-150 hover:text-royal-800 hover:bg-lightBlue-50 focus-visible:outline-none focus-visible:text-royal-800 focus-visible:bg-lightBlue-50"
                   >
                     <ShieldCheck className="w-4 h-4 inline mr-2" />
                     {t('adminDashboard')}
@@ -946,7 +1018,7 @@ export default function Navbar() {
                     <Link
                       href="/member"
                       onClick={closeMobileMenu}
-                      className="block px-3 py-2 text-sm font-bold text-royal-700"
+                      className="block px-3 py-2 text-sm font-bold text-royal-700 rounded-lg transition-colors duration-150 hover:text-royal-800 hover:bg-lightBlue-50"
                     >
                       <Building2 className="w-4 h-4 inline mr-2" />
                       {t('memberDashboard')}
@@ -955,7 +1027,7 @@ export default function Navbar() {
                     <Link
                       href="/member/networking"
                       onClick={closeMobileMenu}
-                      className="block px-3 py-2 text-sm text-slate-700"
+                      className="block px-3 py-2 text-sm text-slate-700 rounded-lg transition-colors duration-150 hover:text-royal-800 hover:bg-lightBlue-50"
                     >
                       <Users className="w-4 h-4 inline mr-2" />
                       {t('memberNetworking')}
@@ -964,7 +1036,7 @@ export default function Navbar() {
                     <Link
                       href="/member/grievances"
                       onClick={closeMobileMenu}
-                      className="block px-3 py-2 text-sm text-slate-700"
+                      className="block px-3 py-2 text-sm text-slate-700 rounded-lg transition-colors duration-150 hover:text-royal-800 hover:bg-lightBlue-50"
                     >
                       <HelpCircle className="w-4 h-4 inline mr-2" />
                       {t('grievances')}

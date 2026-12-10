@@ -3,21 +3,19 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
-  Building2,
   Search,
   CheckCircle2,
-  XCircle,
   Eye,
   EyeOff,
-  Edit3,
   ExternalLink,
-  ShieldCheck,
 } from 'lucide-react';
 
 export default function AdminMembersPage() {
   const [companies, setCompanies] = useState<any[]>([]);
   const [search, setSearch] = useState('');
+  const [visibilityFilter, setVisibilityFilter] = useState<'ALL' | 'LISTED' | 'HIDDEN'>('ALL');
   const [loading, setLoading] = useState(true);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
 
   useEffect(() => {
     fetchCompanies();
@@ -26,7 +24,10 @@ export default function AdminMembersPage() {
   const fetchCompanies = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/members?search=${encodeURIComponent(search)}&limit=100`);
+      const res = await fetch(
+        `/api/members?all=true&sort=membership_asc&search=${encodeURIComponent(search)}&limit=100`,
+        { cache: 'no-store' }
+      );
       const data = await res.json();
       if (data.companies) {
         setCompanies(data.companies);
@@ -39,17 +40,31 @@ export default function AdminMembersPage() {
   };
 
   const togglePublic = async (companyId: string, currentVal: boolean) => {
+    setTogglingId(companyId);
     try {
-      await fetch(`/api/members/${companyId}`, {
+      const res = await fetch(`/api/members/${companyId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ isPublic: !currentVal }),
       });
-      fetchCompanies();
+      if (res.ok) {
+        setCompanies((prev) =>
+          prev.map((c) => (c.id === companyId ? { ...c, isPublic: !currentVal } : c))
+        );
+      }
     } catch (err) {
       console.error(err);
+    } finally {
+      setTogglingId(null);
     }
   };
+
+  const filteredCompanies = companies.filter((c) => {
+    const listed = Boolean(c.isPublic && c.status === 'ACTIVE');
+    if (visibilityFilter === 'LISTED') return listed;
+    if (visibilityFilter === 'HIDDEN') return !listed;
+    return true;
+  });
 
   return (
     <div className="space-y-6">
@@ -63,15 +78,32 @@ export default function AdminMembersPage() {
           </p>
         </div>
 
-        <div className="w-full sm:w-72 relative">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-          <input
-            type="text"
-            placeholder="Search by company or membership no..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 border border-slate-300 rounded-xl text-xs bg-white"
-          />
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+          <select
+            value={visibilityFilter}
+            onChange={(e) => setVisibilityFilter(e.target.value as 'ALL' | 'LISTED' | 'HIDDEN')}
+            aria-label="Filter by directory visibility"
+            className="px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white font-semibold text-slate-700"
+          >
+            <option value="ALL">All Companies ({companies.length})</option>
+            <option value="LISTED">
+              Publicly Listed ({companies.filter((c) => c.isPublic && c.status === 'ACTIVE').length})
+            </option>
+            <option value="HIDDEN">
+              Hidden ({companies.filter((c) => !(c.isPublic && c.status === 'ACTIVE')).length})
+            </option>
+          </select>
+
+          <div className="w-full sm:w-72 relative">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+            <input
+              type="text"
+              placeholder="Search by company or membership no..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full pl-10 pr-4 py-2 border border-slate-300 rounded-xl text-xs bg-white"
+            />
+          </div>
         </div>
       </div>
 
@@ -91,37 +123,66 @@ export default function AdminMembersPage() {
                   <th className="py-3 px-4">Sector</th>
                   <th className="py-3 px-4">Address</th>
                   <th className="py-3 px-4">Contact</th>
-                  <th className="py-3 px-4">Directory Status</th>
+                  <th className="py-3 px-4">Directory Visibility</th>
                   <th className="py-3 px-4 text-right">Profile</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {companies.map((c) => (
-                  <tr key={c.id} className="hover:bg-slate-50/60 transition-colors">
-                    <td className="py-3.5 px-4 font-mono font-bold text-royal-800">{c.membershipNo}</td>
-                    <td className="py-3.5 px-4 font-bold text-navy-900">{c.name}</td>
-                    <td className="py-3.5 px-4 text-slate-600">{c.sector}</td>
-                    <td className="py-3.5 px-4 text-slate-500 max-w-xs truncate">{c.address}</td>
-                    <td className="py-3.5 px-4 text-slate-600">
-                      <div>{c.contactEmail}</div>
-                      <span className="text-[10px] text-slate-400">{c.contactPhone}</span>
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <span className="inline-flex items-center gap-1 font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded text-[10px] border border-emerald-200">
-                        <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Active Listed
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-4 text-right">
-                      <Link
-                        href={`/members/${c.id}`}
-                        target="_blank"
-                        className="text-royal-700 font-bold hover:underline inline-flex items-center gap-1"
-                      >
-                        View <ExternalLink className="w-3 h-3" />
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
+                {filteredCompanies.map((c) => {
+                  const listed = Boolean(c.isPublic && c.status === 'ACTIVE');
+                  return (
+                    <tr key={c.id} className="hover:bg-slate-50/60 transition-colors">
+                      <td className="py-3.5 px-4 font-mono font-bold text-royal-800 whitespace-nowrap">
+                        {c.membershipNo}
+                      </td>
+                      <td className="py-3.5 px-4 font-bold text-navy-900">{c.name}</td>
+                      <td className="py-3.5 px-4 text-slate-600">{c.sector}</td>
+                      <td className="py-3.5 px-4 text-slate-500 max-w-xs truncate">{c.address}</td>
+                      <td className="py-3.5 px-4 text-slate-600">
+                        <div>{c.contactEmail || <span className="text-slate-400">—</span>}</div>
+                        <span className="text-[10px] text-slate-400">{c.contactPhone}</span>
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <div className="flex items-center gap-2">
+                          {listed ? (
+                            <span className="inline-flex items-center gap-1 font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded text-[10px] border border-emerald-200">
+                              <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Publicly Listed
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded text-[10px] border border-slate-200">
+                              <EyeOff className="w-3 h-3 text-slate-500" /> Hidden ({c.status})
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            disabled={togglingId === c.id}
+                            onClick={() => togglePublic(c.id, Boolean(c.isPublic))}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded border border-slate-200 text-[10px] font-bold text-royal-700 hover:bg-royal-50 disabled:opacity-50"
+                          >
+                            {c.isPublic ? (
+                              <>
+                                <EyeOff className="w-3 h-3" /> Unlist
+                              </>
+                            ) : (
+                              <>
+                                <Eye className="w-3 h-3" /> Publish
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                        <Link
+                          href={`/members/${encodeURIComponent(c.profileSlug || c.id)}`}
+                          target="_blank"
+                          className="text-royal-700 font-bold hover:underline inline-flex items-center gap-1"
+                        >
+                          View <ExternalLink className="w-3 h-3" />
+                        </Link>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

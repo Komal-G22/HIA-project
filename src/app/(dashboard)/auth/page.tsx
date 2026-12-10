@@ -17,6 +17,8 @@ import {
   CheckCircle2,
   AlertCircle,
   X,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 
 function AuthContent() {
@@ -29,6 +31,7 @@ function AuthContent() {
   // Login form state
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [loginErrorCode, setLoginErrorCode] = useState('');
@@ -215,21 +218,33 @@ function AuthContent() {
                   </button>
                 </div>
 
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                <div>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
 
-                  <input
-                    type="password"
-                    name="password"
-                    required
-                    maxLength={128}
-                    value={password}
-                    onChange={(e) => { setPassword(e.target.value); validate('password', e.target.value, 'required'); }}
-                    onBlur={() => validate('password', password, 'required')}
-                    aria-invalid={Boolean(fieldErrors.password)}
-                    placeholder="Enter your password"
-                    className={`w-full pl-10 pr-4 py-2.5 rounded-xl border text-xs focus:ring-2 focus:ring-royal-700 ${fieldErrors.password ? 'border-red-500' : 'border-slate-300'}`}
-                  />
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      name="password"
+                      required
+                      maxLength={128}
+                      value={password}
+                      onChange={(e) => { setPassword(e.target.value); validate('password', e.target.value, 'required'); }}
+                      onBlur={() => validate('password', password, 'required')}
+                      aria-invalid={Boolean(fieldErrors.password)}
+                      placeholder="Enter your password"
+                      className={`w-full pl-10 pr-10 py-2.5 rounded-xl border text-xs focus:ring-2 focus:ring-royal-700 ${fieldErrors.password ? 'border-red-500' : 'border-slate-300'}`}
+                    />
+
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      title={showPassword ? 'Hide password' : 'Show password'}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 focus:outline-none focus:text-royal-700 p-0.5 rounded"
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
                   <FieldValidationMessage error={fieldErrors.password} valid={validFields.password} />
                 </div>
               </div>

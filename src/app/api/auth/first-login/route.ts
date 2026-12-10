@@ -3,7 +3,7 @@ import prisma from '@/backend/db';
 import { authRateLimit } from '@/backend/services/authRateLimit';
 import { sendMemberCredentials } from '@/backend/services/memberLoginService';
 import { isRecord, normalizeEmail } from '@/lib/shared/validation';
-import { isPlaceholderEmail, normalizeMemberCode, PLACEHOLDER_EMAIL_DOMAIN } from '@/lib/shared/memberCode';
+import { isPlaceholderEmail, normalizeMemberCode } from '@/lib/shared/memberCode';
 
 /**
  * First-time member login: a member enters their HIA code and email, and the
@@ -29,15 +29,35 @@ export async function POST(req: Request) {
 
     const user = await prisma.user.findUnique({
       where: { memberCode: code },
-      select: { id: true, email: true, tempPasswordSentAt: true, mustChangePassword: true },
+      select: {
+        id: true,
+        email: true,
+        role: true,
+        tempPasswordSentAt: true,
+        mustChangePassword: true,
+        company: {
+          select: {
+            id: true,
+            membershipNo: true,
+            contactEmail: true,
+            status: true,
+          },
+        },
+      },
     });
-    if (!user) {
+    if (!user || user.role !== 'MEMBER' || !user.company) {
       return NextResponse.json(
         { error: `We could not find member code ${code}. Please check it or contact the HIA Secretariat.` },
         { status: 404 }
       );
     }
-    if (!isPlaceholderEmail(user.email) || user.tempPasswordSentAt || !user.mustChangePassword) {
+    if (user.company.status !== 'ACTIVE') {
+      return NextResponse.json(
+        { error: 'Your HIA membership is pending approval or inactive. Please contact the HIA Secretariat.' },
+        { status: 403 }
+      );
+    }
+    if (user.tempPasswordSentAt || !user.mustChangePassword) {
       return NextResponse.json(
         {
           error:
@@ -48,15 +68,57 @@ export async function POST(req: Request) {
       );
     }
 
-    const emailTaken = await prisma.user.findUnique({ where: { email }, select: { id: true } });
-    if (emailTaken) {
+    const userRegisteredEmail = !isPlaceholderEmail(user.email) ? normalizeEmail(user.email) : null;
+    const companyRegisteredEmail = user.company.contactEmail ? normalizeEmail(user.company.contactEmail) : null;
+    const registeredEmail = userRegisteredEmail ?? companyRegisteredEmail;
+
+    // When a registered email already exists on the member or company record, require an exact match
+    // so an unauthorized user cannot request another member's credentials.
+    if (registeredEmail && email !== registeredEmail) {
       return NextResponse.json(
-        { error: 'This email is already used by another HIA account. Please use a different email.' },
-        { status: 409 }
+        {
+          error:
+            'The email address does not match the registered email for this HIA member code. Please contact the HIA Secretariat.',
+        },
+        { status: 403 }
       );
     }
 
-    await prisma.user.update({ where: { id: user.id }, data: { email } });
+    const needsUserEmailBind = isPlaceholderEmail(user.email);
+    const originalPlaceholderEmail = user.email;
+
+    if (needsUserEmailBind) {
+      const emailTaken = await prisma.user.findFirst({
+        where: { email: { equals: email, mode: 'insensitive' }, NOT: { id: user.id } },
+        select: { id: true },
+      });
+      if (emailTaken) {
+        return NextResponse.json(
+          { error: 'This email is already used by another HIA account. Please use a different email.' },
+          { status: 409 }
+        );
+      }
+
+      const claimed = await prisma.user.updateMany({
+        where: {
+          id: user.id,
+          email: originalPlaceholderEmail,
+          tempPasswordSentAt: null,
+          mustChangePassword: true,
+        },
+        data: { email },
+      });
+      if (claimed.count !== 1) {
+        return NextResponse.json(
+          {
+            error:
+              'Login details for this member code have already been sent. Check your email, use "Forgot Password", or contact the HIA Secretariat.',
+            code: 'ALREADY_SENT',
+          },
+          { status: 409 }
+        );
+      }
+    }
 
     let results;
     try {
@@ -66,11 +128,13 @@ export async function POST(req: Request) {
     }
 
     if (!results[0]?.ok) {
-      // Undo so the member can try again once email works.
-      await prisma.user.update({
-        where: { id: user.id },
-        data: { email: `${code.toLowerCase()}@${PLACEHOLDER_EMAIL_DOMAIN}` },
-      });
+      // Undo placeholder binding so the member can try again once email works.
+      if (needsUserEmailBind) {
+        await prisma.user.updateMany({
+          where: { id: user.id, email, tempPasswordSentAt: null },
+          data: { email: originalPlaceholderEmail },
+        });
+      }
       console.error('[FIRST LOGIN] Sending failed for', code, results[0]?.error);
       return NextResponse.json(
         { error: 'We could not send the email right now. Please try again later or contact the HIA Secretariat.' },
@@ -79,7 +143,7 @@ export async function POST(req: Request) {
     }
 
     await prisma.company.updateMany({
-      where: { users: { some: { id: user.id } }, contactEmail: '' },
+      where: { id: user.company.id, contactEmail: '' },
       data: { contactEmail: email },
     });
 

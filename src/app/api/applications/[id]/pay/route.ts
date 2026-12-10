@@ -43,28 +43,79 @@ export async function POST(
       );
     }
 
-    // Generate new membership number: HIA-2026-0XXX
-    const companyCount = await prisma.company.count();
-    const membershipNo = `HIA-2026-${(100 + companyCount + 1).toString().padStart(4, '0')}`;
+    // Generate a unique membership number: HIA-2026-0XXX
+    const existingNumberCount = await prisma.company.count();
+    let seq = 100 + existingNumberCount + 1;
+    let candidateMembershipNo = `HIA-2026-${seq.toString().padStart(4, '0')}`;
+    while (
+      await prisma.company.findUnique({
+        where: { membershipNo: candidateMembershipNo },
+        select: { id: true },
+      })
+    ) {
+      seq += 1;
+      candidateMembershipNo = `HIA-2026-${seq.toString().padStart(4, '0')}`;
+    }
 
     // Perform atomic transaction
     const result = await prisma.$transaction(async (tx) => {
-      // 1. Create company in directory
-      const newCompany = await tx.company.create({
-        data: {
-          name: application.companyName,
-          membershipNo,
-          sector: application.industryType,
-          address: application.companyAddress,
-          contactEmail: application.email,
-          contactPhone: application.phone,
-          productsServices: application.businessDescription || 'Industrial manufacturing & services',
-          description: `${application.companyName} is an approved member of Harohalli Industrial Association operating in KIADB Harohalli.`,
-          isPublic: true,
-          status: 'ACTIVE',
-          validUntil: new Date('2028-03-31'),
-        },
-      });
+      // 1. Reuse linked/matching company record if it already exists, otherwise create a new active public company.
+      let existingCompany = application.companyId
+        ? await tx.company.findUnique({ where: { id: application.companyId } })
+        : null;
+
+      if (!existingCompany) {
+        existingCompany = await tx.company.findFirst({
+          where: {
+            OR: [
+              { contactEmail: { equals: application.email, mode: 'insensitive' } },
+              { name: { equals: application.companyName, mode: 'insensitive' } },
+            ],
+          },
+        });
+      }
+
+      const membershipNo = existingCompany?.membershipNo || candidateMembershipNo;
+      const newCompany = existingCompany
+        ? await tx.company.update({
+            where: { id: existingCompany.id },
+            data: {
+              name: existingCompany.name || application.companyName,
+              membershipNo,
+              sector:
+                existingCompany.sector && existingCompany.sector !== 'Not specified'
+                  ? existingCompany.sector
+                  : application.industryType,
+              address: existingCompany.address || application.companyAddress,
+              contactEmail: existingCompany.contactEmail || application.email,
+              contactPhone: existingCompany.contactPhone || application.phone,
+              productsServices:
+                existingCompany.productsServices ||
+                application.businessDescription ||
+                'Industrial manufacturing & services',
+              description:
+                existingCompany.description ||
+                `${application.companyName} is an approved member of Harohalli Industrial Association operating in KIADB Harohalli.`,
+              isPublic: true,
+              status: 'ACTIVE',
+              validUntil: existingCompany.validUntil || new Date('2028-03-31'),
+            },
+          })
+        : await tx.company.create({
+            data: {
+              name: application.companyName,
+              membershipNo,
+              sector: application.industryType,
+              address: application.companyAddress,
+              contactEmail: application.email,
+              contactPhone: application.phone,
+              productsServices: application.businessDescription || 'Industrial manufacturing & services',
+              description: `${application.companyName} is an approved member of Harohalli Industrial Association operating in KIADB Harohalli.`,
+              isPublic: true,
+              status: 'ACTIVE',
+              validUntil: new Date('2028-03-31'),
+            },
+          });
 
       // 2. Check if a user with this email already exists, else create login for representative
       let user = await tx.user.findUnique({
@@ -150,6 +201,17 @@ export async function POST(
     } catch (error) {
       console.error('[MEMBERSHIP ACTIVATION] Account email delivery failed:', error);
       emailSetupMessage = 'Membership activation completed, but account email delivery failed. Use the resend option on the sign-in page.';
+    }
+
+    try {
+      const { revalidatePath } = await import('next/cache');
+      for (const locale of ['en', 'kn', 'hi', 'ta', 'te']) {
+        revalidatePath(`/${locale}/members`);
+        revalidatePath(`/${locale}/members/${result.company.id}`);
+        revalidatePath(`/${locale}/members/${result.membershipNo}`);
+      }
+    } catch {
+      // Ignore outside Next.js request runtime.
     }
 
     return NextResponse.json({

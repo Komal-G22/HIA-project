@@ -84,6 +84,7 @@ export async function POST(req: Request) {
       profileImageUrl: string | null;
       emailVerified: boolean;
       passwordSetupComplete: boolean;
+      memberCode: string | null;
       mustChangePassword: boolean;
       companyId: string | null;
       company: {
@@ -107,6 +108,7 @@ export async function POST(req: Request) {
           profileImageUrl: true,
           emailVerified: true,
           passwordSetupComplete: true,
+          memberCode: true,
           mustChangePassword: true,
           companyId: true,
           company: {
@@ -153,6 +155,7 @@ export async function POST(req: Request) {
           profileImageUrl: null,
           emailVerified: true,
           passwordSetupComplete: true,
+          memberCode: null,
           mustChangePassword: false,
         };
       }
@@ -225,7 +228,7 @@ export async function POST(req: Request) {
       membershipNo: user.company?.membershipNo ?? null,
       phone: user.phone,
       profileImageUrl: user.profileImageUrl,
-      memberCode: memberCode,
+      memberCode: user.memberCode ?? memberCode,
       mustChangePassword: user.mustChangePassword,
     };
 
