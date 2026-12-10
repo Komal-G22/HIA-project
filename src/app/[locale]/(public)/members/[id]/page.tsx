@@ -18,12 +18,17 @@ import {
   X,
   ShieldCheck,
 } from 'lucide-react';
+import CompanyProfileHeader, { type CompanyProfile } from '@/frontend/components/company/CompanyProfileHeader';
+import CompanyOverview from '@/frontend/components/company/CompanyOverview';
+import CompanyProfileEditor from '@/frontend/components/company/CompanyProfileEditor';
 
 export default function CompanyProfilePage() {
   const params = useParams();
   const id = params?.id as string;
 
   const [company, setCompany] = useState<any>(null);
+  const [canEdit, setCanEdit] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -47,6 +52,7 @@ export default function CompanyProfilePage() {
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Failed to load profile.');
         setCompany(data.company);
+        setCanEdit(Boolean(data.canEdit));
       } catch (err: any) {
         setError(err.message || 'Failed to load profile');
         setCompany(null);
@@ -135,195 +141,76 @@ export default function CompanyProfilePage() {
     );
   }
 
+  const openInquiry = () => {
+    setInquirySuccess(false);
+    setInquiryModalOpen(true);
+  };
+
+  const contactButton = (
+    <button
+      type="button"
+      onClick={openInquiry}
+      className="inline-flex items-center gap-2 rounded-full bg-navy-900 px-5 py-2 text-sm font-bold text-white hover:bg-royal-900"
+    >
+      <Mail className="h-4 w-4 text-lime" /> Contact Company
+    </button>
+  );
+
   return (
-    <div className="min-h-screen bg-slate-50 py-10">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6">
-        {/* Breadcrumb Back */}
-        <div className="mb-6">
-          <Link
-            href="/members"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-royal-700 hover:text-navy-900"
-          >
-            <ArrowLeft className="w-4 h-4" /> Back to Members Directory
-          </Link>
-        </div>
+    <div className="min-h-screen bg-slate-50 py-8 sm:py-10">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
+        <Link
+          href="/members"
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-royal-700 hover:text-navy-900"
+        >
+          <ArrowLeft className="w-4 h-4" /> Back to Members Directory
+        </Link>
 
-        {/* Company Header Card */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-sm mb-8">
-          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-            <div className="flex items-center gap-5">
-              <div className="w-20 h-20 rounded-2xl bg-slate-100 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center shadow-sm">
-                <img
-                  src={
-                    company.logo ||
-                    'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?w=200&auto=format&fit=crop&q=80'
-                  }
-                  alt={company.name}
-                  data-no-translate="true"
-                  className="w-full h-full object-cover"
-                />
-              </div>
-              <div>
-                <div className="flex items-center gap-2.5 mb-1.5">
-                  <span className="font-mono text-xs font-bold px-2.5 py-0.5 rounded bg-royal-50 text-royal-800 border border-royal-200" data-no-translate="true">
-                    {company.membershipNo || 'HIA Member'}
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                    <ShieldCheck className="w-3 h-3 text-emerald-600" /> Verified Member
-                  </span>
-                </div>
-                <h1 className="text-2xl sm:text-3xl font-black text-navy-900 leading-tight" data-no-translate="true">
-                  {company.name}
-                </h1>
-                <p className="text-sm font-semibold text-royal-700 mt-1">{company.sector}</p>
-              </div>
-            </div>
-
-            <button
-              onClick={() => {
-                setInquirySuccess(false);
-                setInquiryModalOpen(true);
-              }}
-              className="px-6 py-3 rounded-xl bg-navy-900 hover:bg-royal-900 text-white font-bold text-sm transition-colors shadow-md flex items-center gap-2"
-            >
-              <Mail className="w-4 h-4 text-lime" />
-              Contact & Inquiry
-            </button>
+        {canEdit && (company.isPublic === false || company.status !== 'ACTIVE') && (
+          <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+            Only you and HIA administrators can see this page. It will appear in the public Members Directory once
+            the HIA Secretariat lists it.
           </div>
-        </div>
+        )}
 
-        {/* Main Details Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Left Column: Overview & Products */}
-          <div className="lg:col-span-2 space-y-8">
-            <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-sm">
-              <h2 className="text-lg font-black text-navy-900 mb-4 pb-2 border-b border-slate-100">
-                Company Introduction
-              </h2>
-              <p className="text-slate-700 text-sm leading-relaxed whitespace-pre-line">
-                {company.description ||
-                  `${company.name} is a premier enterprise based in KIADB Harohalli Industrial Area, operating under full statutory compliance with HIA membership.`}
-              </p>
-            </div>
+        <CompanyProfileHeader
+          company={company as CompanyProfile}
+          canEdit={canEdit}
+          onEdit={() => setEditing(true)}
+          secondaryAction={contactButton}
+        />
 
-            <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-sm">
-              <h2 className="text-lg font-black text-navy-900 mb-4 pb-2 border-b border-slate-100">
-                Products & Services
-              </h2>
-              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-700 leading-relaxed font-medium">
-                {company.productsServices}
-              </div>
-            </div>
-
-            {/* Published Opportunities */}
-            {company.opportunities && company.opportunities.length > 0 && (
-              <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-sm">
-                <h2 className="text-lg font-black text-navy-900 mb-4 pb-2 border-b border-slate-100">
-                  Open Opportunities at {company.name}
-                </h2>
-                <div className="space-y-3">
-                  {company.opportunities.map((opp: any) => (
-                    <div
-                      key={opp.id}
-                      className="p-4 rounded-xl border border-slate-200 bg-lightBlue-50/50 flex items-center justify-between"
-                    >
-                      <div>
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-royal-700 bg-royal-100 px-2 py-0.5 rounded">
-                          {opp.opportunityType}
-                        </span>
-                        <h4 className="font-bold text-navy-900 text-sm mt-1">{opp.title}</h4>
-                        <p className="text-xs text-slate-500 mt-0.5">{opp.location} • {opp.employmentType}</p>
-                      </div>
-                      <Link
-                        href={`/opportunities/${opp.id}`}
-                        className="px-3 py-1.5 rounded-lg bg-navy-900 text-white text-xs font-bold hover:bg-royal-900"
-                      >
-                        View & Apply
-                      </Link>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Right Column: Published Contact Details & Verification */}
-          <div className="space-y-6">
-            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-              <h3 className="text-sm font-bold uppercase tracking-wider text-navy-900 mb-4 pb-2 border-b border-slate-100">
-                Published Contact Details
-              </h3>
-              <ul className="space-y-4 text-xs text-slate-700">
-                <li className="flex items-start gap-3">
-                  <MapPin className="w-4 h-4 text-royal-700 shrink-0 mt-0.5" />
-                  <div>
-                    <strong className="block text-navy-900 font-semibold mb-0.5">Factory Location:</strong>
-                    <span data-no-translate="true">{company.address}</span>
-                  </div>
-                </li>
-
-                <li className="flex items-center gap-3">
-                  <Mail className="w-4 h-4 text-royal-700 shrink-0" />
-                  <div>
-                    <strong className="block text-navy-900 font-semibold mb-0.5">Official Email:</strong>
-                    <a href={`mailto:${company.contactEmail}`} className="text-royal-700 hover:underline">
-                      {company.contactEmail}
-                    </a>
-                  </div>
-                </li>
-
-                <li className="flex items-center gap-3">
-                  <Phone className="w-4 h-4 text-royal-700 shrink-0" />
-                  <div>
-                    <strong className="block text-navy-900 font-semibold mb-0.5">Telephone / Desk:</strong>
-                    <span>{company.contactPhone}</span>
-                  </div>
-                </li>
-
-                {company.website && (
-                  <li className="flex items-center gap-3">
-                    <Globe className="w-4 h-4 text-royal-700 shrink-0" />
-                    <div>
-                      <strong className="block text-navy-900 font-semibold mb-0.5">Website:</strong>
-                      <a
-                        href={company.website}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-royal-700 hover:underline"
-                      >
-                        {company.website}
-                      </a>
-                    </div>
-                  </li>
-                )}
-              </ul>
-
-              <div className="mt-6 pt-4 border-t border-slate-100 text-[11px] text-slate-400">
-                <p>
-                  * Private internal financial and management data is protected under HIA Privacy Guidelines.
-                  Only authorized public contact coordinates are displayed.
+        <CompanyOverview
+          company={company as CompanyProfile}
+          canEdit={canEdit}
+          onEdit={() => setEditing(true)}
+          aside={
+            canEdit ? undefined : (
+              <section className="rounded-2xl border border-lightBlue-200 bg-lightBlue-50 p-5 sm:p-6">
+                <h2 className="mb-2 text-sm font-bold text-navy-900">Interested in working with {company.name}?</h2>
+                <p className="mb-4 text-xs leading-relaxed text-slate-600">
+                  Send a business inquiry. It is delivered through the HIA Secretariat.
                 </p>
-              </div>
-            </div>
-
-            <div className="bg-lightBlue-50 border border-lightBlue-200 rounded-2xl p-6">
-              <h4 className="font-bold text-navy-900 text-sm mb-2">Need B2B Procurement Assistance?</h4>
-              <p className="text-xs text-slate-600 mb-4 leading-relaxed">
-                Connect directly with {company.name}'s authorized industrial liaison representative or contact HIA Secretariat for assisted business matching.
-              </p>
-              <button
-                onClick={() => {
-                  setInquirySuccess(false);
-                  setInquiryModalOpen(true);
-                }}
-                className="w-full py-2.5 rounded-lg bg-royal-700 hover:bg-royal-800 text-white text-xs font-bold transition-colors"
-              >
-                Send Direct Message
-              </button>
-            </div>
-          </div>
-        </div>
+                <button
+                  type="button"
+                  onClick={openInquiry}
+                  className="w-full rounded-lg bg-royal-700 py-2.5 text-xs font-bold text-white hover:bg-royal-800"
+                >
+                  Send inquiry
+                </button>
+              </section>
+            )
+          }
+        />
       </div>
+
+      {editing && (
+        <CompanyProfileEditor
+          company={company as CompanyProfile}
+          onClose={() => setEditing(false)}
+          onSaved={(updated) => setCompany(updated)}
+        />
+      )}
 
       {/* Inquiry Modal */}
       {inquiryModalOpen && (

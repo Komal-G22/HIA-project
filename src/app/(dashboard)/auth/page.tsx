@@ -248,8 +248,16 @@ function AuthContent() {
               </div>
 
             </form>
+            <Link
+              href="/auth/first-login"
+              className="block rounded-xl border border-lime bg-lime/10 px-4 py-3 text-center text-xs text-navy-900 hover:bg-lime/20"
+            >
+              <span className="font-bold">HIA member signing in for the first time?</span>
+              <br />
+              Get your username and password by email
+            </Link>
             <p className="text-center text-xs text-slate-500">
-              Need a portal account?{' '}
+              New company applying for membership?{' '}
               <Link href="/auth/register" className="font-bold text-royal-700 hover:underline">
                 Register here
               </Link>

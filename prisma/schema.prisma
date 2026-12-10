@@ -46,6 +46,8 @@ model Company {
   contactPhone     String
   productsServices String
   description      String
+  overview         String? // short "About company" summary shown at the top of the profile
+  gallery          String? // JSON array of { url, caption } company images
   establishedYear  String?
   employeeCount    String?
   isPublic         Boolean   @default(true)

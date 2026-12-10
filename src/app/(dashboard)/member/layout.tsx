@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import MemberSidebar from '@/frontend/components/members/MemberSidebar';
 import MemberHeader from '@/frontend/components/members/MemberHeader';
 import LoadingSpinner from '@/frontend/components/common/LoadingSpinner';
+import { MemberCompanyProvider } from '@/frontend/components/company/MemberCompanyContext';
 
 export default function MemberLayout({
   children,
@@ -69,7 +70,9 @@ export default function MemberLayout({
         onLogout={handleLogout}
       />
 
-      <main className="flex-1 p-4 sm:p-8 overflow-y-auto">{children}</main>
+      <main className="flex-1 min-w-0 p-4 sm:p-8 overflow-y-auto">
+        <MemberCompanyProvider companyId={user?.companyId}>{children}</MemberCompanyProvider>
+      </main>
     </div>
   );
 }

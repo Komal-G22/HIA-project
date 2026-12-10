@@ -74,3 +74,6 @@ Thumbs.db
 .cache/
 .vercel
 .env*
+
+# Local development uploads (production uses Vercel Blob)
+/public/uploads/
