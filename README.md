@@ -1,236 +1,468 @@
-# Harohalli Industrial Association (HIA) – Official Enterprise Portal
+# 🏭 Harohalli Industrial Association (HIA)
 
-Welcome to the official, full-stack website and enterprise management portal for the **Harohalli Industrial Association (HIA)**.
+### Official Enterprise Portal & Industrial Management Platform
 
-This portal serves over 450 member industries in the KIADB Harohalli Industrial Area (Phases 1, 2, and 3), Ramanagara District, Karnataka. It delivers public discovery, statutory membership enrollment workflows, event registrations with strict participant quotas, an industrial grievance portal, a members-only B2B networking hub, employment opportunities, and an executive administration console.
+**Connecting Industries. Enabling Growth. Strengthening Harohalli.**
+
+Welcome to the official repository of the **Harohalli Industrial Association (HIA)** — a modern, full-stack digital platform designed to connect industries, streamline association operations, and strengthen the industrial ecosystem of the KIADB Harohalli Industrial Area, Karnataka.
+
+The platform brings together public industry discovery, digital membership management, event registrations, industrial grievance management, member networking, employment opportunities, and administrative operations in one unified portal.
 
 ---
 
-## 🏗️ Architectural Overview & Structure
+## 🌐 Project Overview
 
-The project is structured according to clean architecture principles for **Next.js 14 App Router**, clearly segregating browser/client frontend components from server-only backend services, database operations, and utilities.
+The HIA Enterprise Portal is designed to serve industries across the KIADB Harohalli Industrial Area, including Phases 1, 2, and 3.
 
-```
+It provides a centralized digital ecosystem for:
+
+- Industrial discovery and public member directories.
+- Online membership applications and enrollment.
+- Member profiles and company information management.
+- Events, workshops, and industrial registrations.
+- Grievance submission and resolution tracking.
+- Business-to-business (B2B) networking.
+- Industrial employment and job opportunities.
+- Administrative management and website content control.
+
+The platform aims to improve accessibility, transparency, operational efficiency, and communication between the association and its member industries.
+
+---
+
+## ✨ Key Features
+
+### 🏢 Public Website
+- Modern, responsive corporate website.
+- Industrial information and association overview.
+- Public membership directory.
+- Company profiles and business information.
+- Events, programs, announcements, and resources.
+- Contact and membership application facilities.
+
+### 👥 Membership Management
+- Online membership application workflow.
+- Application scrutiny and approval process.
+- Membership status management.
+- Company profile creation and updates.
+- Membership directory with search and sector filters.
+- Public visibility controls for member companies.
+
+### 📅 Events & Programs
+- Event and workshop management.
+- Online participant registration.
+- Delegate quota management.
+- Duplicate registration prevention.
+- Event information and registration tracking.
+- Attendee privacy controls.
+
+### 🛡️ Industrial Grievance Management
+- Online infrastructure grievance submission.
+- Grievance reference tracking.
+- Status updates and resolution workflow.
+- Administrative grievance management.
+
+### 🤝 B2B Networking
+- Member-to-member business communication.
+- Supplier and business discovery.
+- Networking inquiry management.
+- Member-focused business collaboration.
+
+### 💼 Employment & Opportunities
+- Industrial vacancy management.
+- Job opportunity publishing.
+- Candidate applications.
+- Employment-related information management.
+
+### ⚙️ Administration Console
+- Administrative dashboard.
+- Membership application management.
+- Member directory visibility controls.
+- Event and registration management.
+- Grievance management.
+- Website content management.
+- Administrative operations and access control.
+
+---
+
+## 🛠️ Technology Stack
+
+| Category | Technologies |
+|---|---|
+| Frontend | React, Next.js 15, TypeScript |
+| Styling | Tailwind CSS |
+| Backend | Next.js API Routes, Node.js |
+| Database | PostgreSQL (Neon) |
+| ORM | Prisma |
+| Authentication | JWT-based authentication and session management |
+| AI & Translation | Google Gemini |
+| Deployment | Vercel |
+| Version Control | Git and GitHub |
+
+---
+
+## 🏗️ Project Architecture
+
+The project follows a modular architecture that separates frontend components, backend business logic, API handlers, and database operations.
+
+```text
 HIA/
-├── prisma/                          # Database Domain
-│   ├── dev.db                       # Relational SQLite database
-│   ├── schema.prisma                # Relational Prisma schema
-│   └── seed.js                      # Harohalli industries & demo seeding script
+│
+├── backend/                         # Server-side architecture
+│   ├── api/                         # API response utilities
+│   ├── auth/                        # Authentication and sessions
+│   ├── db/                          # Prisma database client
+│   ├── middleware/                  # Authorization and RBAC
+│   ├── services/                    # Business logic services
+│   ├── utils/                       # Server-side utilities
+│   └── validators/                  # Input validation
+│
+├── frontend/                        # Reusable frontend architecture
+│   ├── components/
+│   │   ├── admin/                   # Admin components
+│   │   ├── common/                  # Reusable UI primitives
+│   │   ├── dashboard/               # Dashboard widgets
+│   │   ├── forms/                   # Interactive forms
+│   │   ├── home/                    # Homepage components
+│   │   ├── layout/                  # Navigation and layouts
+│   │   └── members/                 # Member components
+│   │
+│   └── styles/
+│       └── globals.css              # Global styles and theme
+│
+├── prisma/                          # Database schema and Prisma setup
+│   └── schema.prisma
+│
+├── public/                          # Static assets and public resources
 │
 ├── src/
-│   ├── app/                         # Pages & API Routing (Next.js 14 App Router)
-│   │   ├── (public pages)           # /, /about, /industries, /members, /events, /programs,
-│   │   │                            # /resources, /opportunities, /contact, /join, /auth
-│   │   ├── member/                  # Member Portal (/member/*)
-│   │   ├── admin/                   # Secretariat Admin Console (/admin/*)
-│   │   └── api/                     # REST API Route Handlers (/api/*)
-│   │
-│   ├── components/                  # Frontend UI & Layout Architecture
-│   │   ├── ui/                      # Reusable UI primitives (Button, Badge, Card, Modal, Input, etc.)
-│   │   ├── layout/                  # Navigation & branding (Navbar, Footer, PageHeader, SectionHeader)
-│   │   ├── forms/                   # Dedicated workflow forms (EventRegistration, Grievance, Inquiry, etc.)
-│   │   ├── dashboard/               # Reusable analytics components (StatCard, ActivityFeed, QuickActions)
-│   │   ├── member/                  # Member portal layout components (MemberSidebar, MemberHeader)
-│   │   └── admin/                   # Admin portal layout components (AdminSidebar, AdminHeader)
-│   │
-│   ├── server/                      # Server-Only Backend Architecture
-│   │   ├── db.ts                    # Prisma Client singleton
-│   │   ├── auth.ts                  # JWT token signing, verification & session resolver
-│   │   ├── rbac.ts                  # Role-Based Access Control guards (requireAdmin, requireMember)
-│   │   ├── validators/              # Server-side validation rules (GSTIN, PAN, participant limit)
-│   │   ├── services/                # Encapsulated business logic:
-│   │   │   ├── applicationService.ts # Onboarding, scrutiny & HIA membership number generation
-│   │   │   ├── eventService.ts       # Event queries, 2-delegate quotas & attendee privacy
-│   │   │   ├── memberService.ts      # Public directory queries, search, sector filters
-│   │   │   ├── grievanceService.ts   # Infrastructure ticket lodging, status transitions
-│   │   │   ├── inquiryService.ts     # Contact desk routing & response management
-│   │   │   ├── networkingService.ts  # B2B messaging & supplier matchmaking
-│   │   │   └── opportunityService.ts # Industrial vacancies & job application processing
-│   │   └── utils/
-│   │       ├── uploads.ts           # File upload MIME & size validation
-│   │       └── logger.ts            # Audit trail & server logger
-│   │
-│   └── lib/                         # Shared Utilities & Compatibility Bridge
-│       ├── utils.ts                 # Client/server safe formatters (cn, formatCurrency, formatDate)
-│       ├── auth.ts                  # Backward-compatible re-export from server/auth
-│       ├── prisma.ts                # Backward-compatible re-export from server/db
-│       └── server/                  # Barrel export for server services
+│   └── app/
+│       ├── (dashboard)/             # Dashboard and authentication pages
+│       ├── [locale]/                # Localized public website
+│       └── api/                     # API route handlers
 │
-├── .env                             # Local environment variables
-├── .env.example                     # Environment variables template
-├── .gitignore                       # Git ignore rules for Next.js, Node & build cache
-├── package.json                     # Dependencies & scripts
-├── test-e2e.js                      # Automated 23-point verification test suite
-├── tailwind.config.js               # Corporate branding color palette
-└── tsconfig.json                    # TypeScript compiler configuration
+├── .env.example                     # Environment variable template
+├── .gitignore                       # Git ignore configuration
+├── package.json                     # Dependencies and scripts
+├── package-lock.json                # Dependency lockfile
+├── tsconfig.json                    # TypeScript configuration
+└── README.md                        # Project documentation
 ```
 
----
-
-## 🎨 Design System & Corporate Branding
-
-The visual language follows modern industrial corporate design standards:
-- **Primary Color:** Dark Navy Blue (`#0A192F` / `#0F2444`)
-- **Secondary Color:** Royal Blue (`#1D4ED8` / `#2563EB`)
-- **Accent Color:** Lime Green (`#84CC16` / `#A3E635`)
-- **Backgrounds:** Clean White (`#FFFFFF`) and Light Blue (`#F0F7FF`)
-- **Brand Integrity:** Exclusively branded as **Harohalli Industrial Association (HIA)** (no mentions of BIA or AIA).
+*Note: This is a high-level architecture overview. Individual files and additional directories may exist beyond those shown.*
 
 ---
 
-## 💻 Frontend Architecture
+## 🎨 Frontend Architecture
 
-The frontend is built with React 18, Next.js 14 App Router, and Tailwind CSS:
-1. **Pages & Routing (`src/app/`):**
-   - **Public Pages:** `/`, `/about`, `/industries`, `/members`, `/members/[id]`, `/events`, `/events/[id]`, `/programs`, `/resources`, `/opportunities`, `/opportunities/[id]`, `/contact`, `/join`, `/application-status`, `/auth`.
-   - **Member Portal (`/member`):** Dashboard, company profile, registrations, invoices, grievances, B2B networking desk, job management, and confidential resources.
-   - **Admin Console (`/admin`):** Executive overview, application scrutiny, member directory controls, event management with attendee privacy toggle, grievance redressal, and CMS content editor.
-2. **Reusable UI Primitives (`src/components/ui/`):**
-   - `Button`: Primary, secondary, accent, outline, and danger buttons with loading states.
-   - `Badge`: Status badges for membership, grievance, and payment statuses.
-   - `Card`: Semantic container cards with header, content, and footer subdivisions.
-   - `Modal`: Accessible backdrop dialogs with Escape key and focus containment.
-   - `Input`: Accessible input fields with validation error displays and helper text.
-   - `LoadingSpinner`: Accessible loading states.
-   - `Alert`: Alert banners for success, info, warning, and error states.
-3. **Layout Components (`src/components/layout/`):**
-   - `Navbar`: Global sticky navigation with dropdown menus, mobile drawer, and session indicator.
-   - `Footer`: Official association footer with secretariat coordinates and statutory disclaimer.
-   - `PageHeader`: Standardized hero header with breadcrumb navigation.
-   - `SectionHeader`: Section titles with lime badge accents.
-4. **Interactive Workflow Forms (`src/components/forms/`):**
-   - `ContactInquiryForm`: Inquiry submission with auto-selected categories.
-   - `EventRegistrationForm`: 2-delegate registration form with capacity and duplicate validation.
-   - `GrievanceSubmissionForm`: Infrastructure ticket submission with reference tracking.
-   - `JobApplicationForm`: Candidate application with resume and qualification fields.
-   - `MembershipApplicationForm`: Multi-section membership application with statutory documents.
-5. **Dashboard Widgets (`src/components/dashboard/`):**
-   - `StatCard`: KPI metric cards with trend indicators.
-   - `ActivityFeed`: Recent association milestones and audit timeline.
-   - `QuickActions`: Role-specific shortcut cards.
-6. **Portal Chrome (`src/components/member/` & `src/components/admin/`):**
-   - `MemberSidebar` & `MemberHeader`: Member navigation shell.
-   - `AdminSidebar` & `AdminHeader`: Admin navigation shell.
+The frontend is organized into reusable React components and page-specific modules to maintain consistency and simplify development.
+
+### Component Modules
+
+| Directory | Responsibility |
+|---|---|
+| `frontend/components/common/` | Buttons, badges, cards, modals, inputs, and alerts |
+| `frontend/components/layout/` | Navbar, footer, page headers, and shared layouts |
+| `frontend/components/home/` | Homepage banners, statistics, announcements, and galleries |
+| `frontend/components/members/` | Member cards, filters, and member navigation |
+| `frontend/components/admin/` | Administration navigation and layout |
+| `frontend/components/dashboard/` | Statistics, activity feeds, and quick actions |
+| `frontend/components/forms/` | Membership, event, inquiry, grievance, and job forms |
+| `frontend/styles/` | Global styles and design tokens |
+
+### Frontend Design Principles
+
+- Component reusability.
+- Responsive layouts.
+- Consistent visual design.
+- Modular page organization.
+- Maintainable styling.
+- Accessible user interactions.
 
 ---
 
 ## ⚙️ Backend Architecture
 
-The backend isolates server logic into distinct, maintainable modules:
-1. **API Route Handlers (`src/app/api/`):**
-   - Clean, lightweight HTTP controllers handling request validation, invoking domain services, and returning JSON responses.
-2. **Authentication & Session (`src/server/auth.ts`):**
-   - Issues 7-day signed JWT tokens stored in HTTP-only `hia_session` cookies.
-   - Verifies session tokens against the SQLite database on each request.
-3. **Role-Based Authorization (`src/server/rbac.ts`):**
-   - Guards endpoints with typed helper functions: `requireAdmin()`, `requireMember()`, and `requireAuth()`.
-4. **Domain Services (`src/server/services/`):**
-   - `applicationService`: Manages onboarding, reviews, and converts paid applications into active member companies with `HIA-2026-XXXX` numbers.
-   - `eventService`: Enforces 2-participant limits per company, verifies registration capacity, checks duplicates, and toggles attendee visibility.
-   - `memberService`: Handles directory queries, search, sectoral filtering, and company profile updates.
-   - `grievanceService`: Dockets infrastructure complaints (`GRV-2026-XXXX`) and manages status escalation (Submitted -> In Progress -> Resolved).
-   - `inquiryService`: Processes public inquiries (`INQ-2026-XXXX`) across 5 departments.
-   - `networkingService`: Facilitates member-to-member B2B messaging and supplier directory.
-   - `opportunityService`: Manages industrial recruitment notices and job applications.
-5. **Validation (`src/server/validators/`):**
-   - Validates Indian GSTIN, PAN, phone numbers, email addresses, and event participant limits.
-6. **File Upload Simulation (`src/server/utils/uploads.ts`):**
-   - Validates file MIME types, enforces 10 MB limits, and generates secure storage paths.
-7. **Audit Logging (`src/server/utils/logger.ts`):**
-   - Records all administrative and member actions in the relational `AuditLog` table.
+The backend contains server-side functionality responsible for authentication, database operations, authorization, validation, and application business logic.
+
+### Backend Modules
+
+| Directory | Responsibility |
+|---|---|
+| `backend/db/` | Prisma client initialization |
+| `backend/auth/` | JWT authentication and session handling |
+| `backend/middleware/` | Role-based access control |
+| `backend/validators/` | Input and business data validation |
+| `backend/utils/` | File upload validation and logging |
+| `backend/api/` | Standardized API responses |
+| `backend/services/` | Application-specific business logic |
+
+### Business Services
+
+The service layer organizes functionality into dedicated modules:
+
+- `applicationService.ts` — Membership enrollment, application scrutiny, and payment workflows.
+- `eventService.ts` — Event queries, registrations, delegate quotas, and attendee privacy.
+- `memberService.ts` — Public member directory, search, filtering, and company profile updates.
+- `grievanceService.ts` — Industrial grievance tracking and resolution workflows.
+- `inquiryService.ts` — Public inquiry handling and response management.
+- `networkingService.ts` — B2B messaging and supplier directory operations.
+- `opportunityService.ts` — Industrial vacancies and job application management.
+
+### Security Principles
+
+- Server-side database access.
+- Authentication and authorization checks.
+- Role-based access control.
+- Input validation.
+- Protected administrative operations.
+- Separation of frontend and backend responsibilities.
+
+Client components should communicate with backend functionality through supported API routes rather than directly importing server-only modules.
 
 ---
 
 ## 🗄️ Database Architecture
 
-The database uses **Prisma ORM** with **SQLite** (`prisma/dev.db`):
-- **Core Entities:**
-  - `User`: Accounts with role-based access (`ADMIN`, `MEMBER`, `APPLICANT`).
-  - `Company`: Member enterprises with membership numbers, sectors, and public contact information.
-  - `MembershipApplication` & `MembershipDocument`: Statutory onboarding applications and verification documents.
-  - `Event`, `EventRegistration` & `EventParticipant`: Conclaves and workshops supporting multi-delegate registrations.
-  - `Program`: Training and skill development programs.
-  - `Resource`: Policy documents and circulars with public vs. member-only download flags.
-  - `ContactInquiry`: Public service desk inquiries.
-  - `Opportunity` & `JobApplication`: Recruitment and industrial procurement notices.
-  - `NetworkingInquiry` & `Supplier`: B2B private inquiries and verified vendor listings.
-  - `Grievance`: Infrastructure tickets with agency assignment and resolution tracking.
-  - `Notification`, `Announcement`, `AuditLog`, `SiteContent`: Communication feeds and audit tracking.
+The application uses **PostgreSQL with Prisma ORM**, with the database hosted on Neon.
+
+Prisma provides structured database access and type-safe queries.
+
+### Core Database Domains
+
+| Domain | Description |
+|---|---|
+| Users | Authentication, accounts, and user roles |
+| Companies | Member companies and business profiles |
+| Membership Applications | Membership enrollment and verification |
+| Events | Events, registrations, and participants |
+| Programs | Training and industrial development programs |
+| Resources | Association documents and resources |
+| Contact Inquiries | Public inquiries and communication |
+| Grievances | Infrastructure complaints and tracking |
+| Opportunities | Industrial vacancies and job applications |
+| Networking | B2B inquiries and supplier information |
+| Notifications | Platform notifications and announcements |
+| Audit Logs | Administrative and operational activity |
+| Site Content | Website content management |
 
 ---
 
-## 🔑 Demonstration Accounts
+## 🔐 Authentication & Authorization
 
-The database comes pre-seeded with realistic sample accounts:
+The platform uses server-side authentication and role-based access control to manage access to protected features.
 
-| Role | Email | Password | Access Level |
-|---|---|---|---|
-| **Administrator** | `admin@hia.org` | `admin123` | Full Admin Console (`/admin`) |
-| **Active Member** | `member@abcmanufacturing.com` | `member123` | ABC Manufacturing Pvt. Ltd. (`/member`) |
-| **Active Member** | `contact@harohalliengineering.com` | `member123` | Harohalli Engineering Works (`/member`) |
-| **Applicant** | `applicant@newtechind.com` | `applicant123` | NewTech Automation (`/application-status`) |
+### User Roles
 
-*(One-click quick-fill buttons are available on the Login page at `/auth`).*
+| Role | Access |
+|---|---|
+| ADMIN | Administrative dashboard and management operations |
+| MEMBER | Member dashboard and authorized member services |
+| APPLICANT | Membership application and application status |
+
+### Security Considerations
+
+- Protected authentication routes.
+- Server-side role verification.
+- Restricted administrative functionality.
+- Secure session handling.
+- Environment-based secret management.
+
+**Demonstration credentials are intentionally not published in this repository.** Access requires authorized account credentials.
 
 ---
 
-## 🛠️ Environment Variables
+## 🌍 Multilingual Support
 
-The project requires the following environment variables (defined in `.env` and documented in `.env.example`):
+The HIA website supports multiple languages to improve accessibility for its users.
 
-| Variable Name | Purpose | Example / Default |
+Supported languages:
+
+- English
+- Kannada
+- Hindi
+- Tamil
+- Telugu
+
+The translation system uses Google Gemini for supported translation workflows.
+
+---
+
+## 🎨 HIA Design System
+
+The website follows a consistent corporate identity based on HIA branding.
+
+| Design Token | Color | Usage |
 |---|---|---|
-| `DATABASE_URL` | SQLite database connection URL | `"file:./dev.db"` |
-| `JWT_SECRET` | Secret key for signing session tokens | Secure token string |
-| `NEXTAUTH_URL` | Application root URL | `"http://localhost:3000"` |
-| `NEXTAUTH_SECRET` | NextAuth compatibility secret | Secure secret string |
-| `NEXT_PUBLIC_SITE_URL`| Public canonical URL for meta tags | `"http://localhost:3000"` |
-| `PAYMENT_GATEWAY_MODE`| Payment gateway driver | `"sandbox"` or `"live"` |
-| `SMS_PROVIDER` | Notification SMS provider | `"mock"` or `"twilio"` |
-| `EMAIL_PROVIDER` | Notification email provider | `"mock"` or `"resend"` |
+| Primary Navy | `#0A192F` | Main brand identity |
+| Deep Navy | `#0F2444` | Dark sections and surfaces |
+| Royal Blue | `#1D4ED8` | Primary interactive elements |
+| Secondary Blue | `#2563EB` | Highlights and accents |
+| Accent Lime | `#84CC16` | Brand highlights |
+| Light Lime | `#A3E635` | Secondary accents |
+| Light Blue | `#F0F7FF` | Background surfaces |
+| White | `#FFFFFF` | Main content backgrounds |
+
+**Branding guideline:** Maintain consistent use of the official Harohalli Industrial Association identity throughout the platform.
 
 ---
 
-## 🚀 How to Run the Project
+## 🚀 Getting Started
 
-### 1. Installation
-Ensure Node.js (v18+) and npm are installed. Install dependencies:
+Follow these instructions to set up the project locally.
+
+### Prerequisites
+
+Make sure the following tools are installed:
+
+- Node.js
+- npm
+- Git
+- PostgreSQL database access
+
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/Komal-G22/HIA-project.git
+```
+
+### 2. Navigate to the Project
+
+```bash
+cd HIA-project
+```
+
+### 3. Install Dependencies
+
 ```bash
 npm install
 ```
 
-### 2. Generate Prisma Client
+### 4. Configure Environment Variables
+
+Create a local `.env` file using `.env.example` as a reference.
+
+Configure the required values, including:
+
+```env
+DATABASE_URL="your_postgresql_connection_string"
+JWT_SECRET="your_secure_secret"
+NEXT_PUBLIC_SITE_URL="http://localhost:3000"
+```
+
+Other environment variables may be required depending on the enabled integrations and application features.
+
+**Important:** Never commit `.env` files, API keys, database credentials, or authentication secrets to GitHub.
+
+### 5. Generate Prisma Client
+
 ```bash
 npx prisma generate
 ```
 
-### 3. Database Setup (Optional if `dev.db` is already present)
-```bash
-# Push schema changes to SQLite (preserves data unless --force-reset is passed)
-npx prisma db push
+### 6. Start the Development Server
 
-# Re-seed sample data if starting with a clean database
-npm run db:seed
-```
-
-### 4. Run Development Server
 ```bash
 npm run dev
 ```
-Open **[http://localhost:3000](http://localhost:3000)** in your browser.
 
-### 5. Build for Production
-```bash
-npm run build
-npm start
+### 7. Open the Application
+
+Visit:
+
+```text
+http://localhost:3000
 ```
 
-### 6. Run Automated Verification Tests
-```bash
-node test-e2e.js
-```
-Executes all **23 automated tests** covering database seeding, duplicate event registrations, the 2-person participant limit, sandbox fee payment, grievance status escalation, and B2B inquiries.
+*Database schema changes should only be applied after verifying the target database and reviewing the required migration or schema-update procedure. Do not run production database commands as part of routine local setup.*
 
 ---
 
-*Harohalli Industrial Association (HIA) — Building a Stronger Harohalli Industrial Community.*
+## 🧪 Development & Verification
+
+Useful development commands:
+
+| Command | Purpose |
+|---|---|
+| `npm run dev` | Start the development server |
+| `npm run build` | Create a production build |
+| `npm start` | Start the production server |
+| `npx tsc --noEmit` | Check TypeScript errors |
+| `npx prisma generate` | Generate Prisma Client |
+
+Run only the verification scripts and database setup commands that are present and configured in the repository.
+
+---
+
+## ☁️ Deployment
+
+The project uses Vercel for deployment.
+
+Typical deployment workflow:
+
+1. Push approved changes to the GitHub repository.
+2. Vercel detects the connected GitHub branch.
+3. The deployment build runs.
+4. Review the build and deployment logs.
+5. Verify the production website after deployment.
+
+Production environment variables must be configured securely in the deployment environment.
+
+---
+
+## 🔒 Repository Security
+
+Security is an important part of the HIA platform.
+
+Please follow these guidelines:
+
+- Never publish passwords or demonstration credentials.
+- Never commit `.env` files.
+- Never expose database connection strings.
+- Never publish API keys, JWT secrets, or access tokens.
+- Keep private member information out of public documentation.
+- Use authorized access for administrative operations.
+- Review code changes before merging into the production branch.
+
+---
+
+## 📌 Project Goals
+
+The HIA Enterprise Portal aims to:
+
+- Digitize association operations.
+- Simplify membership management.
+- Improve industrial communication.
+- Strengthen business collaboration.
+- Improve access to industrial opportunities.
+- Provide a centralized digital platform for member industries.
+- Support the long-term digital growth of the Harohalli industrial ecosystem.
+
+---
+
+## 👨‍💻 Development & Contributions
+
+This project is maintained through Git and GitHub.
+
+Repository: [HIA-project](https://github.com/Komal-G22/HIA-project)
+
+Contributions and improvements should follow the existing project architecture, coding conventions, and security practices.
+
+---
+
+## 🏭 About Harohalli Industrial Association
+
+**Harohalli Industrial Association (HIA)** represents and supports the industrial community in the Harohalli industrial area of Karnataka.
+
+The digital portal is intended to strengthen industry connectivity, improve access to association services, and support a more connected industrial ecosystem.
+
+---
+
+<div align="center">
+
+### HAROHALLI INDUSTRIAL ASSOCIATION
+
+**Connecting Industries. Enabling Growth.**
+
+*Building a Stronger Harohalli Industrial Community.*
+
+</div>
