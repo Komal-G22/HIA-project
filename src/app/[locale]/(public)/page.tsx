@@ -22,6 +22,7 @@ import prisma from '@/backend/db';
 import { translateBatch, type TranslationItem } from '@/backend/services/translationService';
 import { shouldSkipTranslation } from '@/lib/shared/translationPrivacy';
 import { HOME_PAGE_DEFAULTS } from '@/lib/cms/siteContentDefaults';
+import HomePageAdminEditor from '@/frontend/components/admin/HomePageAdminEditor';
 
 function mergeHomeContent(defaults: any, saved: any): any {
   if (Array.isArray(defaults)) return Array.isArray(saved) ? saved : defaults;
@@ -838,6 +839,7 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+      <HomePageAdminEditor />
     </div>
   );
 }

@@ -5,6 +5,7 @@ import prisma, { isMissingColumnError } from '@/backend/db';
 import { signToken, SESSION_COOKIE, SESSION_DURATION } from '@/backend/auth';
 import { authRateLimit } from '@/backend/services/authRateLimit';
 import { isRecord, normalizeEmail } from '@/lib/shared/validation';
+import { normalizeMemberCode } from '@/lib/shared/memberCode';
 
 function getSafeDatabaseTarget() {
   const connectionString = process.env.DATABASE_URL;
@@ -42,16 +43,26 @@ export async function POST(req: Request) {
     if (!isRecord(body)) {
       return NextResponse.json({ error: 'Please provide valid login details.' }, { status: 400 });
     }
-    const email = normalizeEmail(body.email);
+    // The login field accepts either a registered email or an HIA member code (e.g. HIA01).
+    const identifier =
+      typeof body.username === 'string' ? body.username : typeof body.email === 'string' ? body.email : '';
+    const memberCode = identifier.includes('@') ? null : normalizeMemberCode(identifier);
+    const email = memberCode ? null : normalizeEmail(identifier);
+    const where = memberCode ? { memberCode } : { email: email ?? '' };
 
     const password =
       typeof body.password === 'string'
         ? body.password
         : '';
 
-    if (!email || !password.trim()) {
+    if ((!email && !memberCode) || !password.trim()) {
       return NextResponse.json(
-        { error: !email ? 'Please enter a valid email address.' : 'Password is required.' },
+        {
+          error:
+            !email && !memberCode
+              ? 'Enter your registered email or your HIA member code (e.g. HIA01).'
+              : 'Password is required.',
+        },
         { status: 400 }
       );
     }
@@ -73,6 +84,7 @@ export async function POST(req: Request) {
       profileImageUrl: string | null;
       emailVerified: boolean;
       passwordSetupComplete: boolean;
+      mustChangePassword: boolean;
       companyId: string | null;
       company: {
         id: string;
@@ -84,7 +96,7 @@ export async function POST(req: Request) {
 
     try {
       user = await prisma.user.findUnique({
-        where: { email },
+        where,
         select: {
           id: true,
           email: true,
@@ -95,6 +107,7 @@ export async function POST(req: Request) {
           profileImageUrl: true,
           emailVerified: true,
           passwordSetupComplete: true,
+          mustChangePassword: true,
           companyId: true,
           company: {
             select: {
@@ -113,8 +126,9 @@ export async function POST(req: Request) {
       console.warn(
         '[LOGIN] Pending User columns missing in database (P2022); using base User schema fallback until migrations are applied.'
       );
+      if (memberCode) throw lookupError;
       const baseUser = await prisma.user.findUnique({
-        where: { email },
+        where: { email: email ?? '' },
         select: {
           id: true,
           email: true,
@@ -139,6 +153,7 @@ export async function POST(req: Request) {
           profileImageUrl: null,
           emailVerified: true,
           passwordSetupComplete: true,
+          mustChangePassword: false,
         };
       }
     }
@@ -210,6 +225,8 @@ export async function POST(req: Request) {
       membershipNo: user.company?.membershipNo ?? null,
       phone: user.phone,
       profileImageUrl: user.profileImageUrl,
+      memberCode: memberCode,
+      mustChangePassword: user.mustChangePassword,
     };
 
     const response = NextResponse.json({

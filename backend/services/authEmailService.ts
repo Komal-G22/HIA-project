@@ -2,6 +2,7 @@ import 'server-only';
 
 import { createHash, randomBytes } from 'crypto';
 import prisma from '@/backend/db';
+import { sendGmail } from '@/backend/services/mailer';
 
 export type AuthTokenPurpose = 'EMAIL_VERIFICATION' | 'PASSWORD_SETUP' | 'PASSWORD_RESET';
 
@@ -43,7 +44,7 @@ function hashToken(token: string): string {
   return createHash('sha256').update(token, 'utf8').digest('hex');
 }
 
-function escapeHtml(value: string): string {
+export function escapeHtml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -52,7 +53,7 @@ function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
-function getBaseUrl(): string {
+export function getBaseUrl(): string {
   const url = process.env.NEXT_PUBLIC_SITE_URL;
   if (!url) throw new Error('NEXT_PUBLIC_SITE_URL is not configured.');
   return url.replace(/\/+$/, '');
@@ -91,9 +92,14 @@ async function sendEmail(params: {
   expiry: string;
 }) {
   const provider = process.env.EMAIL_PROVIDER;
+  if (provider === 'gmail') {
+    const { html, text } = renderEmail(params);
+    await sendGmail({ to: params.to, subject: params.subject, html, text });
+    return;
+  }
   if (provider !== 'resend') {
     throw new Error(
-      'Email provider is not configured. Set EMAIL_PROVIDER=resend and configure EMAIL_API_KEY and EMAIL_FROM.'
+      'Email provider is not configured. Set EMAIL_PROVIDER=gmail (with GMAIL_USER and GMAIL_APP_PASSWORD) or EMAIL_PROVIDER=resend.'
     );
   }
   const apiKey = process.env.EMAIL_API_KEY;

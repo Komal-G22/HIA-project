@@ -21,6 +21,7 @@ import {
   BriefcaseBusiness,
   Contact,
   FileText,
+  KeyRound,
 } from 'lucide-react';
 import LanguageSwitcher from '@/frontend/components/layout/LanguageSwitcher';
 import { Avatar } from '@/frontend/components/common/Avatar';
@@ -44,6 +45,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
     { label: 'Overview & Reports', href: '/admin', icon: LayoutDashboard },
     { label: 'Membership Applications', href: '/admin/applications', icon: FileCheck },
     { label: 'Manage Member Companies', href: '/admin/members', icon: Building2 },
+    { label: 'Member Logins', href: '/admin/member-logins', icon: KeyRound },
     { label: 'Events & Conclaves', href: '/admin/events', icon: Calendar },
     { label: 'Announcements & Ticker', href: '/admin/announcements', icon: Megaphone },
     { label: 'Industrial Grievances', href: '/admin/grievances', icon: AlertOctagon },
