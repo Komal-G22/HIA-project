@@ -401,3 +401,10 @@ export const HOME_PAGE_DEFAULTS = {
     },
   ],
 };
+
+export const HOME_STATISTICS_DEFAULTS = {
+  totalMemberIndustries: '450+',
+  industrialAcresDeveloped: '3,200+',
+  directEmploymentGenerated: '65,000+',
+  annualExportTurnover: '₹4,800 Cr+',
+};

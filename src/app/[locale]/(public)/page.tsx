@@ -21,27 +21,12 @@ import {
 import prisma from '@/backend/db';
 import { translateBatch, type TranslationItem } from '@/backend/services/translationService';
 import { shouldSkipTranslation } from '@/lib/shared/translationPrivacy';
-import { HOME_PAGE_DEFAULTS } from '@/lib/cms/siteContentDefaults';
-import { emptyContentShape } from '@/lib/cms/emptyContentShape';
+import { HOME_PAGE_DEFAULTS, HOME_STATISTICS_DEFAULTS } from '@/lib/cms/siteContentDefaults';
+import { contentWithFallback } from '@/lib/cms/contentFallback';
 import HomePageAdminEditor from '@/frontend/components/admin/HomePageAdminEditor';
 
 function mergeHomeContent(defaults: any, saved: any): any {
-  if (Array.isArray(defaults)) return Array.isArray(saved) ? saved : defaults;
-  if (defaults && typeof defaults === 'object') {
-    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return defaults;
-    return Object.fromEntries(
-      Object.keys({ ...defaults, ...saved }).map((key) => [
-        key,
-        key in saved
-          ? key in defaults
-            ? mergeHomeContent(defaults[key], saved[key])
-            : saved[key]
-          : defaults[key],
-      ])
-    );
-  }
-  if (typeof defaults === 'string') return typeof saved === 'string' ? saved : defaults;
-  return saved === undefined ? defaults : saved;
+  return contentWithFallback(defaults, saved);
 }
 
 type HomepageEvent = {
@@ -193,13 +178,12 @@ export default async function HomePage() {
     console.warn('[HIA] Homepage: could not fetch CMS content:', err);
   }
 
-  const cmsStats = cms.home_statistics || {};
+  const cmsStats = mergeHomeContent(HOME_STATISTICS_DEFAULTS, cms.home_statistics);
   const hero = cms.home_hero || {};
-  const homeCms = mergeHomeContent(emptyContentShape(HOME_PAGE_DEFAULTS), cms.home_cms);
+  const homeCms = mergeHomeContent(HOME_PAGE_DEFAULTS, cms.home_cms);
   const publishedGallery = Array.isArray(homeCms.gallery)
     ? homeCms.gallery.filter((item: any) => typeof item?.image === 'string' && item.image.trim())
     : [];
-  const hasPublishedStats = Object.values(cmsStats).some((value) => typeof value === 'string' && value.trim());
   const getHomeSectionOrder = (name: string, fallback: number) => {
     const value = Number(homeCms.sectionOrder?.[name]);
     return Number.isInteger(value) ? value : fallback;
@@ -316,9 +300,7 @@ export default async function HomePage() {
         <div
           className="absolute inset-0 opacity-15 bg-cover bg-center mix-blend-luminosity"
           style={{
-            backgroundImage: typeof hero.bannerImage === 'string' && hero.bannerImage.trim()
-              ? `url('${hero.bannerImage}')`
-              : undefined,
+            backgroundImage: `url('${hero.bannerImage || 'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?w=1600&auto=format&fit=crop&q=80'}')`,
           }}
         ></div>
         <div className="absolute inset-0 bg-gradient-to-r from-navy-900 via-navy-900/95 to-royal-900/80"></div>
@@ -441,7 +423,6 @@ export default async function HomePage() {
       )}
 
       {/* 3. ASSOCIATION HIGHLIGHTS & STATISTICS */}
-      {hasPublishedStats && (
       <section
         style={{ order: getHomeSectionOrder('statistics', 2), display: isHomeSectionVisible('statistics') ? undefined : 'none' }}
         className="py-16 bg-white border-b border-slate-200"
@@ -457,7 +438,6 @@ export default async function HomePage() {
           </div>
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
-            {cmsStats.totalMemberIndustries && (
             <div className="bg-lightBlue-50 border border-lightBlue-200 rounded-xl p-6 text-center card-hover-effect">
               <div className="w-12 h-12 rounded-lg bg-navy-900 text-lime flex items-center justify-center mx-auto mb-4 shadow">
                 <Building2 className="w-6 h-6" />
@@ -468,9 +448,7 @@ export default async function HomePage() {
               <p className="text-sm font-semibold text-slate-700">{t('memberIndustries')}</p>
               <p className="text-xs text-slate-500 mt-1">{t('acrossPhases')}</p>
             </div>
-            )}
 
-            {cmsStats.industrialAcresDeveloped && (
             <div className="bg-lightBlue-50 border border-lightBlue-200 rounded-xl p-6 text-center card-hover-effect">
               <div className="w-12 h-12 rounded-lg bg-royal-700 text-white flex items-center justify-center mx-auto mb-4 shadow">
                 <MapPin className="w-6 h-6" />
@@ -481,9 +459,7 @@ export default async function HomePage() {
               <p className="text-sm font-semibold text-slate-700">{t('acresDeveloped')}</p>
               <p className="text-xs text-slate-500 mt-1">{t('industrialHub')}</p>
             </div>
-            )}
 
-            {cmsStats.directEmploymentGenerated && (
             <div className="bg-lightBlue-50 border border-lightBlue-200 rounded-xl p-6 text-center card-hover-effect">
               <div className="w-12 h-12 rounded-lg bg-lime-dark text-white flex items-center justify-center mx-auto mb-4 shadow">
                 <Users className="w-6 h-6" />
@@ -494,9 +470,7 @@ export default async function HomePage() {
               <p className="text-sm font-semibold text-slate-700">{t('workforceEmployed')}</p>
               <p className="text-xs text-slate-500 mt-1">{t('directIndirectJobs')}</p>
             </div>
-            )}
 
-            {cmsStats.annualExportTurnover && (
             <div className="bg-lightBlue-50 border border-lightBlue-200 rounded-xl p-6 text-center card-hover-effect">
               <div className="w-12 h-12 rounded-lg bg-navy-800 text-lime flex items-center justify-center mx-auto mb-4 shadow">
                 <TrendingUp className="w-6 h-6" />
@@ -507,11 +481,9 @@ export default async function HomePage() {
               <p className="text-sm font-semibold text-slate-700">{t('annualEconomicOutput')}</p>
               <p className="text-xs text-slate-500 mt-1">{t('globalDomesticSupply')}</p>
             </div>
-            )}
           </div>
         </div>
       </section>
-      )}
 
       {/* 4. UPCOMING EVENTS PREVIEW */}
       <section
@@ -548,7 +520,7 @@ export default async function HomePage() {
                   className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm flex flex-col card-hover-effect"
                 >
                   <div className="relative h-48 bg-slate-200">
-                    {evt.bannerImage && <img src={evt.bannerImage} alt={translated(`event:${evt.id}:title`, evt.title)} className="w-full h-full object-cover" />}
+                    <img src={evt.bannerImage || 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=1000&auto=format&fit=crop&q=80'} alt={translated(`event:${evt.id}:title`, evt.title)} className="w-full h-full object-cover" />
                     <div className="absolute top-3 right-3 bg-navy-900/90 text-lime font-bold text-xs px-2.5 py-1 rounded shadow">
                       {evt.registrationFee === 0
                         ? t('freeForMembers')
@@ -647,18 +619,12 @@ export default async function HomePage() {
 
                   <div className="flex items-center gap-3 mb-3">
                     <div className="w-12 h-12 rounded-lg bg-slate-100 border border-slate-200 overflow-hidden shrink-0">
-                      {company.logo ? (
-                        <img
-                          src={company.logo}
-                          alt={`${company.name} logo`}
-                          data-no-translate="true"
-                          className="w-full h-full object-contain"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center text-slate-500" aria-hidden="true">
-                          <Building2 className="h-6 w-6" />
-                        </div>
-                      )}
+                      <img
+                        src={company.logo || 'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?w=100&auto=format&fit=crop&q=80'}
+                        alt={company.name}
+                        data-no-translate="true"
+                        className="w-full h-full object-cover"
+                      />
                     </div>
                     <h3 className="font-bold text-navy-900 leading-tight" data-no-translate="true">
                       {company.name}
@@ -797,11 +763,11 @@ export default async function HomePage() {
               <div key={`${item.image}-${index}`} className="group relative rounded-xl overflow-hidden h-52 bg-slate-100">
                 <img
                   src={item.image}
-                  alt={item.alt || ''}
+                  alt={item.alt || (item.altKey ? t(item.altKey) : '')}
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-navy-900/90 via-transparent to-transparent flex items-end p-4">
-                  {item.caption && <p className="text-white font-semibold text-xs">{item.caption}</p>}
+                  <p className="text-white font-semibold text-xs">{item.caption || (item.captionKey ? t(item.captionKey) : '')}</p>
                 </div>
               </div>
             ))}

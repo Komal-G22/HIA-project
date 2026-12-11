@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useLocale } from 'next-intl';
 import { ABOUT_PAGE_DEFAULTS } from '@/lib/cms/siteContentDefaults';
-import { emptyContentShape } from '@/lib/cms/emptyContentShape';
+import { contentWithFallback } from '@/lib/cms/contentFallback';
 import {
   Building2,
   Target,
@@ -56,33 +56,13 @@ function mergeAboutContent(saved: any, locale: string) {
     saved && typeof saved === 'object' && saved[locale] && typeof saved[locale] === 'object'
       ? saved[locale]
       : saved;
-  const merge = (defaults: any, value: any): any => {
-    if (Array.isArray(defaults)) return Array.isArray(value) ? value : defaults;
-    if (defaults && typeof defaults === 'object') {
-      if (!value || typeof value !== 'object' || Array.isArray(value)) return defaults;
-      return Object.fromEntries(
-        Object.keys({ ...defaults, ...value }).map((key) => [
-          key,
-          key in value
-            ? key in defaults
-              ? merge(defaults[key], value[key])
-              : value[key]
-            : defaults[key],
-        ])
-      );
-    }
-    if (typeof defaults === 'string') return typeof value === 'string' ? value : defaults;
-    if (typeof defaults === 'number') return typeof value === 'number' ? value : defaults;
-    if (typeof defaults === 'boolean') return typeof value === 'boolean' ? value : defaults;
-    return value === undefined ? defaults : value;
-  };
-  return merge(emptyContentShape(ABOUT_PAGE_DEFAULTS), localized);
+  return contentWithFallback(ABOUT_PAGE_DEFAULTS, localized);
 }
 
 export default function AboutPage() {
   const locale = useLocale();
-  const [teamName, setTeamName] = useState('');
-  const [tenure, setTenure] = useState('');
+  const [teamName, setTeamName] = useState('Team Sankalana');
+  const [tenure, setTenure] = useState('2026–2028');
   const [officeBearers, setOfficeBearers] = useState<any[]>([]);
   const [managementCommittee, setManagementCommittee] = useState<any[]>([]);
   const [charterMembers, setCharterMembers] = useState<any[]>([]);
@@ -97,17 +77,11 @@ export default function AboutPage() {
         if (data.contents) {
           const bearerContent = data.contents.office_bearers_2026_2028;
           if (Array.isArray(bearerContent)) {
-            setOfficeBearers(bearerContent.filter((bearer: any) =>
-              bearer && typeof bearer.name === 'string' && bearer.name.trim() &&
-              typeof bearer.designation === 'string' && bearer.designation.trim()
-            ));
+            setOfficeBearers(bearerContent);
           } else if (bearerContent && Array.isArray(bearerContent.officeBearers)) {
-            setTeamName(typeof bearerContent.teamName === 'string' ? bearerContent.teamName : '');
-            setTenure(typeof bearerContent.tenure === 'string' ? bearerContent.tenure : '');
-            setOfficeBearers(bearerContent.officeBearers.filter((bearer: any) =>
-              bearer && typeof bearer.name === 'string' && bearer.name.trim() &&
-              typeof bearer.designation === 'string' && bearer.designation.trim()
-            ));
+            setTeamName(bearerContent.teamName || 'Team Sankalana');
+            setTenure(bearerContent.tenure || '2026–2028');
+            setOfficeBearers(bearerContent.officeBearers);
           }
 
           if (Array.isArray(data.contents.management_committee_2026_2028)) {
@@ -351,12 +325,12 @@ export default function AboutPage() {
           >
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 pb-4 border-b border-slate-200">
               <div>
-                {teamName && <h3 className="text-2xl font-black text-navy-900">{teamName}</h3>}
-                <p className="text-sm font-semibold text-royal-800 mt-1">{aboutCms.leadership.officeBearersHeading}{tenure ? ` — ${tenure}` : ""}</p>
+                <h3 className="text-2xl font-black text-navy-900">{teamName}</h3>
+                <p className="text-sm font-semibold text-royal-800 mt-1">{aboutCms.leadership.officeBearersHeading} — {tenure}</p>
                 <p className="text-xs text-slate-500 mt-1">{aboutCms.leadership.officeBearersDescription}</p>
               </div>
               <span className="self-start sm:self-auto text-xs font-bold px-3 py-1.5 rounded-lg bg-lime/20 text-lime-dark border border-lime/30">
-                {tenure ? `${aboutCms.leadership.activeTerm}: ${tenure}` : aboutCms.leadership.officeBearersHeading}
+                {aboutCms.leadership.activeTerm}: {tenure}
               </span>
             </div>
 

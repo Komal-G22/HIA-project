@@ -21,25 +21,10 @@ import {
 import { getLocale } from 'next-intl/server';
 import prisma from '@/backend/db';
 import { INDUSTRIES_PAGE_DEFAULTS } from '@/lib/cms/siteContentDefaults';
-import { emptyContentShape } from '@/lib/cms/emptyContentShape';
+import { contentWithFallback } from '@/lib/cms/contentFallback';
 
 function mergeIndustryContent(defaults: any, saved: any): any {
-  if (Array.isArray(defaults)) return Array.isArray(saved) ? saved : defaults;
-  if (defaults && typeof defaults === 'object') {
-    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return defaults;
-    return Object.fromEntries(
-      Object.keys({ ...defaults, ...saved }).map((key) => [
-        key,
-        key in saved
-          ? key in defaults
-            ? mergeIndustryContent(defaults[key], saved[key])
-            : saved[key]
-          : defaults[key],
-      ])
-    );
-  }
-  if (typeof defaults === 'string') return typeof saved === 'string' ? saved : defaults;
-  return saved === undefined ? defaults : saved;
+  return contentWithFallback(defaults, saved);
 }
 
 export default async function IndustriesPage() {
@@ -57,7 +42,7 @@ export default async function IndustriesPage() {
     savedIndustriesCms?.[locale] && typeof savedIndustriesCms[locale] === 'object'
       ? savedIndustriesCms[locale]
       : savedIndustriesCms;
-  const industriesCms = mergeIndustryContent(emptyContentShape(INDUSTRIES_PAGE_DEFAULTS), localeContent);
+  const industriesCms = mergeIndustryContent(INDUSTRIES_PAGE_DEFAULTS, localeContent);
   const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
     factory: Factory,
     wrench: Wrench,

@@ -4,7 +4,7 @@ import React, { Suspense, useState, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useLocale } from 'next-intl';
 import { CONTACT_PAGE_DEFAULTS } from '@/lib/cms/siteContentDefaults';
-import { emptyContentShape } from '@/lib/cms/emptyContentShape';
+import { contentWithFallback } from '@/lib/cms/contentFallback';
 import {
   FieldValidationMessage,
   useFieldValidation,
@@ -45,7 +45,7 @@ function ContactContent() {
   const [submitting, setSubmitting] = useState(false);
   const [submittedRef, setSubmittedRef] = useState<string | null>(null);
   const [error, setError] = useState('');
-  const [contactCms, setContactCms] = useState<any>(() => emptyContentShape(CONTACT_PAGE_DEFAULTS));
+  const [contactCms, setContactCms] = useState<any>(() => CONTACT_PAGE_DEFAULTS);
 
   useEffect(() => {
     if (preCategory) setCategory(preCategory);
@@ -58,14 +58,7 @@ function ContactContent() {
             data.content[locale] && typeof data.content[locale] === 'object'
               ? data.content[locale]
               : data.content;
-          const emptyDefaults = emptyContentShape(CONTACT_PAGE_DEFAULTS);
-          setContactCms({
-            ...emptyDefaults,
-            ...localized,
-            serviceCards: Array.isArray(localized.serviceCards)
-              ? localized.serviceCards
-              : [],
-          });
+          setContactCms(contentWithFallback(CONTACT_PAGE_DEFAULTS, localized));
         }
       })
       .catch(() => {});

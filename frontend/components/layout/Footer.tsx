@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { getLocale } from 'next-intl/server';
 import prisma from '@/backend/db';
+import { contentWithFallback } from '@/lib/cms/contentFallback';
 import {
   Building2,
   MapPin,
@@ -15,16 +16,23 @@ import {
 export default async function Footer() {
   const t = await getTranslations('footer');
   const locale = await getLocale();
-  let contact: Record<string, any> = {};
+  let savedContact: Record<string, any> = {};
   try {
     const saved = await prisma.siteContent.findUnique({ where: { key: 'contact_details' } });
     if (saved?.isPublished) {
       const value = JSON.parse(saved.value);
-      contact = value?.[locale] && typeof value[locale] === 'object' ? value[locale] : value;
+      savedContact = value?.[locale] && typeof value[locale] === 'object' ? value[locale] : value;
     }
   } catch (error) {
     console.warn('[HIA] Footer contact CMS could not be loaded:', error);
   }
+  const contact = contentWithFallback({
+    address: t('administrativeAddress'),
+    phone: '+91 80 2782 5000 / +91 98450 12345',
+    email: 'info@harohalli-ia.org / secretariat@hia.org',
+    workingHours: t('officeHours'),
+    directionsUrl: 'https://www.google.com/maps/search/?api=1&query=HIA+Administrative+Centre+Plot+No+1+2nd+Phase+Main+Spine+Road+KIADB+Harohalli+Industrial+Area+Ramanagara+District+Karnataka+562112',
+  }, savedContact);
   const phones = typeof contact.phone === 'string' ? contact.phone.split(/\s*[/,;|]\s*/).filter(Boolean) : [];
   const emails = typeof contact.email === 'string' ? contact.email.split(/\s*[/,;|]\s*/).filter(Boolean) : [];
 

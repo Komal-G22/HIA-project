@@ -8,8 +8,7 @@ import StructuredContentEditor, {
   MediaLibraryProvider,
   type MediaLibraryAsset,
 } from '@/frontend/components/admin/StructuredContentEditor';
-import { HOME_PAGE_DEFAULTS } from '@/lib/cms/siteContentDefaults';
-import { emptyContentShape } from '@/lib/cms/emptyContentShape';
+import { HOME_PAGE_DEFAULTS, HOME_STATISTICS_DEFAULTS } from '@/lib/cms/siteContentDefaults';
 import { PUBLIC_MESSAGE_DEFAULTS } from '@/lib/cms/publicMessageDefaults';
 
 type TabId = 'hero' | 'statistics' | 'textEn' | 'textKn' | 'sections';
@@ -79,7 +78,7 @@ export default function HomePageAdminEditor() {
   const [mediaAssets, setMediaAssets] = useState<MediaLibraryAsset[]>([]);
 
   const [hero, setHero] = useState<Record<string, unknown>>({});
-  const [statistics, setStatistics] = useState<Record<string, unknown>>({});
+  const [statistics, setStatistics] = useState<Record<string, unknown>>(HOME_STATISTICS_DEFAULTS);
   const [messages, setMessages] = useState<any>(PUBLIC_MESSAGE_DEFAULTS);
   const [sections, setSections] = useState<any>(HOME_PAGE_DEFAULTS);
 
@@ -117,9 +116,9 @@ export default function HomePageAdminEditor() {
         description: savedHero.description || '',
         bannerImage: savedHero.bannerImage || '',
       });
-      setStatistics(isPlainObject(contents.home_statistics) ? contents.home_statistics : {});
+      setStatistics(mergeDefaults(HOME_STATISTICS_DEFAULTS, contents.home_statistics));
       setMessages(mergedMessages);
-      setSections(mergeDefaults(emptyContentShape(HOME_PAGE_DEFAULTS), contents.home_cms));
+      setSections(mergeDefaults(HOME_PAGE_DEFAULTS, contents.home_cms));
       if (mediaRes.ok) {
         const media = await mediaRes.json();
         if (Array.isArray(media.assets)) setMediaAssets(media.assets);
