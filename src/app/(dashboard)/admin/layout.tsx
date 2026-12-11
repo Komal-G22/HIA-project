@@ -64,7 +64,7 @@ export default function AdminLayout({
         onLogout={handleLogout}
       />
 
-      <main className="flex-1 p-4 sm:p-8 overflow-y-auto">{children}</main>
+      <main className="min-w-0 flex-1 p-4 sm:p-8 overflow-y-auto">{children}</main>
     </div>
   );
 }

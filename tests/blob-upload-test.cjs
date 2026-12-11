@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 const ts = require('typescript');
 
 const root = path.join(__dirname, '..');
@@ -37,6 +38,9 @@ const originalEnv = {
 const mediaPutCalls = [];
 const prisma = {
   mediaAsset: {
+    async findFirst() {
+      return null;
+    },
     async create({ data }) {
       return { id: 'media-test', ...data };
     },
@@ -56,6 +60,9 @@ const mediaRoute = compile(
   'src/app/api/media/route.ts',
   {
     'next/server': { NextResponse: responseApi },
+    'fs/promises': { async mkdir() {}, async writeFile() {} },
+    crypto,
+    path,
     '@vercel/blob': {
       async put(pathname, _file, options) {
         mediaPutCalls.push({ pathname, options });
@@ -185,7 +192,7 @@ async function run() {
 
   currentUser = { id: 'admin-test', email: 'admin@example.invalid', role: 'ADMIN' };
   const imageForm = new FormData();
-  imageForm.set('file', new File(['image bytes'], 'banner.png', { type: 'image/png' }));
+  imageForm.set('file', new File([Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])], 'banner.png', { type: 'image/png' }));
   imageForm.set('key', 'home-banner');
   const publicUpload = await mediaRoute.POST(
     new Request('https://hia.local/api/media', { method: 'POST', body: imageForm })

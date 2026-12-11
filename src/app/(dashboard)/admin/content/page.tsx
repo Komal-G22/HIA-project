@@ -16,13 +16,6 @@ import {
 } from 'lucide-react';
 import StructuredContentEditor, { MediaLibraryProvider } from '@/frontend/components/admin/StructuredContentEditor';
 import { ABOUT_PPT_DRAFT } from '@/lib/cms/aboutPptDraft';
-import {
-  ABOUT_PAGE_DEFAULTS,
-  CONTACT_PAGE_DEFAULTS,
-  HOME_PAGE_DEFAULTS,
-  INDUSTRIES_PAGE_DEFAULTS,
-} from '@/lib/cms/siteContentDefaults';
-import { PUBLIC_MESSAGE_DEFAULTS } from '@/lib/cms/publicMessageDefaults';
 
 const CMS_PAGE_OPTIONS = [
   { key: 'home_hero', title: 'Homepage Hero', section: 'HOME' },
@@ -42,29 +35,6 @@ function parseStoredValue(value: string): unknown {
   } catch {
     return value;
   }
-}
-
-function mergeContentDefaults(defaults: any, saved: any): any {
-  if (
-    defaults &&
-    saved &&
-    typeof defaults === 'object' &&
-    typeof saved === 'object' &&
-    !Array.isArray(defaults) &&
-    !Array.isArray(saved)
-  ) {
-    return Object.fromEntries(
-      Object.keys({ ...defaults, ...saved }).map((key) => [
-        key,
-        key in saved
-          ? key in defaults
-            ? mergeContentDefaults(defaults[key], saved[key])
-            : saved[key]
-          : defaults[key],
-      ])
-    );
-  }
-  return saved === undefined ? defaults : saved;
 }
 
 function ContentPreview({ value, label = 'Content' }: { value: unknown; label?: string }) {
@@ -156,16 +126,13 @@ function TranslationReviewRow({
 }
 
 export default function AdminContentPage() {
-  const [stats, setStats] = useState<any>({
-    totalMemberIndustries: '450+',
-    industrialAcresDeveloped: '3,200+',
-    directEmploymentGenerated: '65,000+',
-    annualExportTurnover: '₹4,800 Cr+',
-  });
+  const [stats, setStats] = useState<any>({});
 
   const [officeBearers, setOfficeBearers] = useState<any[]>([]);
-  const [officeBearerTeamName, setOfficeBearerTeamName] = useState('Team Sankalana');
-  const [officeBearerTenure, setOfficeBearerTenure] = useState('2026–2028');
+  const [officeBearerUpload, setOfficeBearerUpload] = useState<{ index: number; progress: number } | null>(null);
+  const [officeBearerMessage, setOfficeBearerMessage] = useState('');
+  const [officeBearerTeamName, setOfficeBearerTeamName] = useState('');
+  const [officeBearerTenure, setOfficeBearerTenure] = useState('');
   const [managementCommittee, setManagementCommittee] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -173,15 +140,7 @@ export default function AdminContentPage() {
   const [cmsKey, setCmsKey] = useState('home_hero');
   const [cmsTitle, setCmsTitle] = useState('Homepage Hero');
   const [cmsSection, setCmsSection] = useState('HOME');
-  const [cmsValue, setCmsValue] = useState(
-    JSON.stringify({
-      heading: 'Harohalli',
-      headingHighlight: 'Industrial',
-      headingEnd: 'Association',
-      description: 'Official portal of Harohalli Industrial Association.',
-      bannerImage: '',
-    }, null, 2)
-  );
+  const [cmsValue, setCmsValue] = useState('{}');
   const [cmsPublished, setCmsPublished] = useState(false);
   const [cmsContents, setCmsContents] = useState<Record<string, any>>({});
   const [cmsEntries, setCmsEntries] = useState<any[]>([]);
@@ -204,15 +163,7 @@ export default function AdminContentPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to load CMS content');
       if (data.contents) {
-        const mergedContents = {
-          ...data.contents,
-          about_cms: mergeContentDefaults(ABOUT_PAGE_DEFAULTS, data.contents.about_cms),
-          industries_cms: mergeContentDefaults(INDUSTRIES_PAGE_DEFAULTS, data.contents.industries_cms),
-          contact_details: mergeContentDefaults(CONTACT_PAGE_DEFAULTS, data.contents.contact_details),
-          home_cms: mergeContentDefaults(HOME_PAGE_DEFAULTS, data.contents.home_cms),
-          website_messages: mergeContentDefaults(PUBLIC_MESSAGE_DEFAULTS, data.contents.website_messages),
-        };
-        setCmsContents(mergedContents);
+        setCmsContents(data.contents);
         setCmsEntries(data.entries || []);
         const requestedKey = new URLSearchParams(window.location.search).get('key');
         const initialKey = requestedKey || cmsKey;
@@ -223,8 +174,8 @@ export default function AdminContentPage() {
           setCmsTitle(selectedEntry?.title || selectedOption?.title || initialKey);
           setCmsSection(selectedEntry?.section || selectedOption?.section || 'GENERAL');
         }
-        if (mergedContents[initialKey] !== undefined) {
-          setCmsValue(JSON.stringify(mergedContents[initialKey], null, 2));
+        if (data.contents[initialKey] !== undefined) {
+          setCmsValue(JSON.stringify(data.contents[initialKey], null, 2));
         } else {
           setCmsValue(JSON.stringify({}, null, 2));
         }
@@ -236,8 +187,8 @@ export default function AdminContentPage() {
           if (Array.isArray(bearerContent)) {
             setOfficeBearers(bearerContent);
           } else if (bearerContent && Array.isArray(bearerContent.officeBearers)) {
-            setOfficeBearerTeamName(bearerContent.teamName || 'Team Sankalana');
-            setOfficeBearerTenure(bearerContent.tenure || '2026–2028');
+            setOfficeBearerTeamName(bearerContent.teamName || '');
+            setOfficeBearerTenure(bearerContent.tenure || '');
             setOfficeBearers(bearerContent.officeBearers);
           }
         }
@@ -273,14 +224,7 @@ export default function AdminContentPage() {
     setCmsTitle(entry?.title || option?.title || key);
     setCmsSection(entry?.section || option?.section || 'GENERAL');
     setCmsPublished(Boolean(entry?.isPublished));
-    const defaults: Record<string, unknown> = {
-      about_cms: ABOUT_PAGE_DEFAULTS,
-      industries_cms: INDUSTRIES_PAGE_DEFAULTS,
-      contact_details: CONTACT_PAGE_DEFAULTS,
-      home_cms: HOME_PAGE_DEFAULTS,
-      website_messages: PUBLIC_MESSAGE_DEFAULTS,
-    };
-    setCmsValue(JSON.stringify(cmsContents[key] ?? defaults[key] ?? {}, null, 2));
+    setCmsValue(JSON.stringify(cmsContents[key] ?? {}, null, 2));
     setCmsHistory([]);
     setCmsPreview(null);
     loadCmsHistory(key).catch((error) => alert(error.message));
@@ -311,7 +255,7 @@ export default function AdminContentPage() {
     e.preventDefault();
     setSaving(true);
     try {
-      await fetch('/api/content', {
+      const response = await fetch('/api/content', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -323,10 +267,13 @@ export default function AdminContentPage() {
           },
         }),
       });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'Could not save office bearer details.');
       setSaveSuccess(true);
+      setOfficeBearerMessage('Office bearer details saved and published.');
       setTimeout(() => setSaveSuccess(false), 3000);
     } catch (err) {
-      alert('Error updating content');
+      setOfficeBearerMessage(err instanceof Error ? err.message : 'Error updating content.');
     } finally {
       setSaving(false);
     }
@@ -551,7 +498,7 @@ export default function AdminContentPage() {
                 onClick={() => {
                   if (!window.confirm('Replace the description, images, introduction and history in this editor with the presentation content?')) return;
                   const current = cmsStructuredValue && typeof cmsStructuredValue === 'object' ? cmsStructuredValue : {};
-                  setCmsValue(JSON.stringify({ ...ABOUT_PAGE_DEFAULTS, ...(current as object), ...ABOUT_PPT_DRAFT }, null, 2));
+                  setCmsValue(JSON.stringify({ ...(current && typeof current === 'object' && !Array.isArray(current) ? current as object : {}), ...ABOUT_PPT_DRAFT }, null, 2));
                 }}
                 className="shrink-0 rounded-lg bg-royal-700 px-3 py-2 text-[11px] font-bold text-white"
               >
@@ -792,55 +739,88 @@ export default function AdminContentPage() {
 
           <div className="space-y-4">
             {officeBearers.map((ob, idx) => (
-              <div key={idx} className="p-4 rounded-xl border border-slate-200 bg-slate-50/60 grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Name</label>
-                  <input
-                    type="text"
-                    value={ob.name}
-                    onChange={(e) => {
-                      const updated = [...officeBearers];
-                      updated[idx].name = e.target.value;
-                      setOfficeBearers(updated);
-                    }}
-                    className="w-full px-3 py-1.5 border border-slate-300 rounded-lg bg-white"
-                  />
+              <div key={idx} className="grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-slate-50/60 p-4 sm:grid-cols-[6rem_minmax(0,1fr)]">
+                <div className="flex flex-col items-center gap-2">
+                  {ob.image ? <img src={ob.image} alt={ob.name ? `Photograph of ${ob.name}` : 'Office bearer preview'} className="h-24 w-24 rounded-full border border-slate-200 bg-white object-cover" /> : <div className="flex h-24 w-24 items-center justify-center rounded-full border border-dashed border-slate-300 bg-white text-center text-[10px] text-slate-500">No photo</div>}
+                  <label className="cursor-pointer rounded-lg border border-royal-700 bg-white px-3 py-2 text-center text-[11px] font-bold text-royal-700 hover:bg-royal-50">
+                    {ob.image ? 'Change photo' : 'Select file'}
+                    <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={officeBearerUpload !== null} onChange={(event) => {
+                      const file = event.currentTarget.files?.[0];
+                      event.currentTarget.value = '';
+                      if (!file) return;
+                      const previewUrl = URL.createObjectURL(file);
+                      const previous = ob.image || '';
+                      setOfficeBearers((current) => current.map((item, itemIndex) => itemIndex === idx ? { ...item, image: previewUrl } : item));
+                      const onComplete = (url: string | null) => {
+                        URL.revokeObjectURL(previewUrl);
+                        setOfficeBearers((current) => current.map((item, itemIndex) => itemIndex === idx ? { ...item, image: url || previous } : item));
+                      };
+                      if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+                        onComplete(null);
+                        setOfficeBearerMessage(file.size > 5 * 1024 * 1024 ? 'Images must be 5 MB or smaller.' : 'Choose a JPG, PNG or WebP image.');
+                        return;
+                      }
+                      const form = new FormData(); form.append('file', file); form.append('key', 'office-bearers'); form.append('altText', ob.name || 'Office bearer');
+                      const request = new XMLHttpRequest(); request.open('POST', '/api/media');
+                      setOfficeBearerUpload({ index: idx, progress: 0 }); setOfficeBearerMessage('Uploading photograph…');
+                      request.upload.onprogress = (progressEvent) => { if (progressEvent.lengthComputable) setOfficeBearerUpload({ index: idx, progress: Math.round(progressEvent.loaded / progressEvent.total * 100) }); };
+                      request.onload = () => {
+                        setOfficeBearerUpload(null);
+                        let result: any = {}; try { result = JSON.parse(request.responseText); } catch { /* invalid response */ }
+                        if (request.status < 200 || request.status >= 300 || !result.asset?.url) { onComplete(null); setOfficeBearerMessage(result.error || 'Photograph upload failed.'); return; }
+                        onComplete(result.asset.url); setOfficeBearerMessage('Photograph uploaded. Save the office bearer details to publish it.');
+                      };
+                      request.onerror = () => { setOfficeBearerUpload(null); onComplete(null); setOfficeBearerMessage('Photograph upload failed. Check your connection and try again.'); };
+                      request.send(form);
+                    }} />
+                  </label>
+                  {ob.image && <button type="button" className="text-[11px] font-semibold text-red-600 hover:underline" onClick={() => setOfficeBearers((current) => current.map((item, itemIndex) => itemIndex === idx ? { ...item, image: '' } : item))}>Remove photo</button>}
+                  {officeBearerUpload?.index === idx && <span className="text-[10px] text-slate-500">Uploading {officeBearerUpload.progress}%</span>}
                 </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Designation</label>
-                  <input
-                    type="text"
-                    value={ob.designation}
-                    onChange={(e) => {
-                      const updated = [...officeBearers];
-                      updated[idx].designation = e.target.value;
-                      setOfficeBearers(updated);
-                    }}
-                    className="w-full px-3 py-1.5 border border-slate-300 rounded-lg bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Official Photograph URL</label>
-                  <input
-                    type="text"
-                    value={ob.image || ''}
-                    onChange={(e) => {
-                      const updated = [...officeBearers];
-                      updated[idx].image = e.target.value;
-                      setOfficeBearers(updated);
-                    }}
-                    className="w-full px-3 py-1.5 border border-slate-300 rounded-lg bg-white"
-                    placeholder="/images/office-bearer.jpg"
-                  />
+                <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+                  <label className="block font-bold text-slate-700">Name<input type="text" value={ob.name || ''} onChange={(e) => setOfficeBearers((current) => current.map((item, itemIndex) => itemIndex === idx ? { ...item, name: e.target.value } : item))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal" /></label>
+                  <label className="block font-bold text-slate-700">Designation<input type="text" value={ob.designation || ''} onChange={(e) => setOfficeBearers((current) => current.map((item, itemIndex) => itemIndex === idx ? { ...item, designation: e.target.value } : item))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal" /></label>
+                  <label className="block font-bold text-slate-700 sm:col-span-2">Optional image URL<input type="url" value={ob.image?.startsWith('blob:') ? '' : ob.image || ''} onChange={(e) => setOfficeBearers((current) => current.map((item, itemIndex) => itemIndex === idx ? { ...item, image: e.target.value } : item))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal" placeholder="https://…" /></label>
+                  <button type="button" onClick={() => setOfficeBearers((current) => current.filter((_, itemIndex) => itemIndex !== idx))} className="justify-self-start rounded-lg px-3 py-2 text-[11px] font-bold text-red-600 hover:bg-red-50">Remove office bearer</button>
                 </div>
               </div>
             ))}
           </div>
 
-          <div className="pt-2 flex justify-end">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <button type="button" onClick={() => setOfficeBearers((current) => [...current, { name: '', designation: '', image: '' }])} className="rounded-lg border border-slate-300 bg-white px-4 py-2 font-bold text-slate-700 hover:bg-slate-50">Add office bearer</button>
+            <p role="status" className="text-xs text-slate-600">{officeBearerMessage}</p>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+            <button
+              type="button"
+              disabled={saving || officeBearerUpload !== null}
+              onClick={async () => {
+                setOfficeBearerMessage('');
+                try {
+                  const response = await fetch('/api/content?key=office_bearers_2026_2028', { cache: 'no-store' });
+                  const result = await response.json();
+                  if (!response.ok) throw new Error(result.error || 'Could not reload saved office bearer details.');
+                  const saved = result.content;
+                  if (Array.isArray(saved)) {
+                    setOfficeBearers(saved);
+                    setOfficeBearerTeamName('');
+                    setOfficeBearerTenure('');
+                  } else {
+                    setOfficeBearers(Array.isArray(saved?.officeBearers) ? saved.officeBearers : []);
+                    setOfficeBearerTeamName(typeof saved?.teamName === 'string' ? saved.teamName : '');
+                    setOfficeBearerTenure(typeof saved?.tenure === 'string' ? saved.tenure : '');
+                  }
+                } catch (error) {
+                  setOfficeBearerMessage(error instanceof Error ? error.message : 'Could not reload saved details.');
+                }
+              }}
+              className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            >Cancel edits</button>
             <button
               type="submit"
-              disabled={saving}
+              disabled={saving || officeBearerUpload !== null}
               className="px-5 py-2 bg-navy-900 hover:bg-royal-900 text-white font-bold text-xs rounded-xl shadow flex items-center gap-1.5"
             >
               <Save className="w-3.5 h-3.5 text-lime" /> Update Office Bearers

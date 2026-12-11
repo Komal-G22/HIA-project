@@ -130,7 +130,7 @@ export async function POST(req: Request) {
     const validStatuses = ['UPCOMING', 'COMPLETED', 'CANCELLED'];
     const safeBanner = typeof bannerImage === 'string' && bannerImage.trim()
       ? bannerImage.trim()
-      : 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=1000&auto=format&fit=crop&q=80';
+      : '';
     if (Number.isNaN(eventDate.getTime()) || Number.isNaN(closingDate.getTime())) {
       return NextResponse.json({ error: 'Event and registration dates must be valid.' }, { status: 400 });
     }

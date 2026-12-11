@@ -69,7 +69,7 @@ export async function POST(req: Request) {
     if (!title || !category) {
       return NextResponse.json({ error: 'Title and category are required' }, { status: 400 });
     }
-    const resourceUrl = typeof fileUrl === 'string' ? fileUrl.trim() : '/docs/sample_doc.pdf';
+    const resourceUrl = typeof fileUrl === 'string' ? fileUrl.trim() : '';
     if (!isSafeResourceUrl(resourceUrl)) {
       return NextResponse.json({ error: 'File URL must be a relative path or HTTP(S) URL.' }, { status: 400 });
     }
@@ -84,7 +84,7 @@ export async function POST(req: Request) {
         category,
         fileType: fileType || 'PDF',
         fileUrl: resourceUrl,
-        fileSize: fileSize || '1.5 MB',
+        fileSize: fileSize || null,
         isMemberOnly: Boolean(isMemberOnly),
       },
     });

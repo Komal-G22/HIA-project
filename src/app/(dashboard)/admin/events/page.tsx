@@ -363,7 +363,7 @@ export default function AdminEventsPage() {
                 />
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Date *</label>
                   <input
@@ -417,7 +417,7 @@ export default function AdminEventsPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Registration Fee (₹ per person)</label>
                   <input

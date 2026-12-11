@@ -194,11 +194,7 @@ export default function EventsPage() {
                   >
                     {/* Banner Image */}
                     <div className="md:w-5/12 h-52 md:h-auto relative bg-slate-200 shrink-0">
-                      <img
-                        src={evt.bannerImage}
-                        alt={evt.title}
-                        className="w-full h-full object-cover"
-                      />
+                      {evt.bannerImage && <img src={evt.bannerImage} alt={evt.title} className="w-full h-full object-cover" />}
                       <div className="absolute top-3 left-3 bg-navy-900/90 text-white font-bold text-xs px-2.5 py-1 rounded shadow flex items-center gap-1.5">
                         <Tag className="w-3 h-3 text-lime" />
                         {evt.registrationFee === 0 ? 'Complimentary' : `₹${evt.registrationFee} / person`}

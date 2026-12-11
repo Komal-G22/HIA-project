@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { put } from '@vercel/blob';
+import { createHash } from 'crypto';
 import { mkdir, writeFile } from 'fs/promises';
 import path from 'path';
 import prisma from '@/backend/db';
@@ -61,19 +62,33 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     return NextResponse.json({ error: 'The file is not a valid image.' }, { status: 400 });
   }
 
-  const fileName = `${kind}-${Date.now()}.${extension}`;
+  const digest = createHash('sha256').update(bytes).digest('hex');
+  const key = `company:${id}:${kind}`;
+  const fileName = `${digest}.${extension}`;
   let url: string;
   let pathname: string;
+  const usesBlob = Boolean(process.env.BLOB_READ_WRITE_TOKEN?.trim());
+  const blobPath = `hia-companies/${id}/${kind}/${fileName}`;
+  const localPath = `/uploads/companies/${id}/${kind}/${fileName}`;
+  const existingAsset = await prisma.mediaAsset.findFirst({
+    where: { key, pathname: usesBlob ? blobPath : localPath },
+  });
+  if (existingAsset) {
+    const asset = existingAsset.isRemoved
+      ? await prisma.mediaAsset.update({ where: { id: existingAsset.id }, data: { isRemoved: false } })
+      : existingAsset;
+    return NextResponse.json({ success: true, url: asset.url, reused: true });
+  }
 
-  if (process.env.BLOB_READ_WRITE_TOKEN?.trim()) {
-    const uploaded = await put(`hia-companies/${id}/${fileName}`, file, { access: 'public', addRandomSuffix: true });
+  if (usesBlob) {
+    const uploaded = await put(blobPath, file, { access: 'public', addRandomSuffix: false });
     url = uploaded.url;
     pathname = uploaded.pathname;
-  } else if (process.env.NODE_ENV !== 'production') {
-    const folder = path.join(process.cwd(), 'public', 'uploads', 'companies', id);
+  } else if (process.env.NODE_ENV === 'development') {
+    const folder = path.join(process.cwd(), 'public', 'uploads', 'companies', id, kind);
     await mkdir(folder, { recursive: true });
     await writeFile(path.join(folder, fileName), bytes);
-    url = `/uploads/companies/${id}/${fileName}`;
+    url = localPath;
     pathname = url;
   } else {
     return NextResponse.json({ error: 'Image storage is not configured.' }, { status: 503 });
@@ -81,7 +96,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
   await prisma.mediaAsset.create({
     data: {
-      key: `company:${id}:${kind}`,
+      key,
       url,
       pathname,
       originalName: file.name.slice(0, 200),

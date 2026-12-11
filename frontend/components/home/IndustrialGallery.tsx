@@ -1,30 +1,14 @@
 import React from 'react';
-import Image from 'next/image';
 import Badge from '../common/Badge';
 
-export const IndustrialGallery: React.FC = () => {
-  const images = [
-    {
-      src: 'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?auto=format&fit=crop&q=80&w=800',
-      caption: 'Automated Precision Machining Hub',
-      phase: 'Phase 1',
-    },
-    {
-      src: 'https://images.unsplash.com/photo-1504917599217-d4dc5ebe6122?auto=format&fit=crop&q=80&w=800',
-      caption: 'Heavy Engineering & Fabrication',
-      phase: 'Phase 2',
-    },
-    {
-      src: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&q=80&w=800',
-      caption: 'Automotive Components Manufacturing',
-      phase: 'Phase 1',
-    },
-    {
-      src: 'https://images.unsplash.com/photo-1587293852726-70cdb56c2866?auto=format&fit=crop&q=80&w=800',
-      caption: 'Modern Logistics & Warehousing Hub',
-      phase: 'Phase 3',
-    },
-  ];
+export interface IndustrialGalleryImage {
+  src: string;
+  caption: string;
+  phase?: string;
+}
+
+export const IndustrialGallery: React.FC<{ images?: IndustrialGalleryImage[] }> = ({ images = [] }) => {
+  if (images.length === 0) return null;
 
   return (
     <div className="py-16 bg-slate-50 border-b border-slate-200">
@@ -48,11 +32,10 @@ export const IndustrialGallery: React.FC = () => {
               className="relative group rounded-2xl overflow-hidden border border-slate-200 shadow-sm bg-white"
             >
               <div className="aspect-[4/3] relative overflow-hidden bg-slate-100">
-                <Image
+                <img
                   src={item.src}
                   alt={item.caption}
-                  fill
-                  className="object-cover group-hover:scale-105 transition-transform duration-300"
+                  className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                 />
               </div>
               <div className="p-4 bg-white">

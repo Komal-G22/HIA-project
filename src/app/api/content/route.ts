@@ -9,6 +9,7 @@ import {
 } from '@/lib/shared/validation';
 
 const MAX_CONTENT_LENGTH = 1024 * 1024;
+export const dynamic = 'force-dynamic';
 const CONTENT_ACTIONS = ['draft', 'publish', 'unpublish', 'restore'] as const;
 type ContentAction = (typeof CONTENT_ACTIONS)[number];
 
@@ -393,6 +394,32 @@ export async function PUT(req: Request) {
             console.warn('[HIA Pretranslate] SiteContent translation warning:', error);
           }
         });
+      }
+    }
+
+    if (action !== 'draft') {
+      try {
+        const { revalidatePath } = await import('next/cache');
+        const affectedPaths: Record<string, string[]> = {
+          home_hero: ['/'],
+          home_statistics: ['/'],
+          home_cms: ['/'],
+          about_cms: ['/about'],
+          office_bearers_2026_2028: ['/about'],
+          management_committee_2026_2028: ['/about'],
+          charter_members: ['/about'],
+          industries_cms: ['/industries'],
+          contact_details: ['/contact'],
+          website_messages: ['/'],
+        };
+        const locales = ['en', 'kn'];
+        for (const route of affectedPaths[key] || []) {
+          for (const locale of locales) {
+            revalidatePath(route === '/' ? `/${locale}` : `/${locale}${route}`);
+          }
+        }
+      } catch {
+        // Ignore when the route is invoked outside the Next.js request runtime.
       }
     }
 

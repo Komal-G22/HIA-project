@@ -134,6 +134,10 @@ export default function CompanyProfileEditor({
   };
 
   const upload = async (file: File, kind: 'logo' | 'gallery'): Promise<string | null> => {
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setMessage({ type: 'error', text: `${file.name} must be JPG, PNG or WebP.` });
+      return null;
+    }
     if (file.size > 5 * 1024 * 1024) {
       setMessage({ type: 'error', text: `${file.name} is larger than 5 MB.` });
       return null;
@@ -154,10 +158,14 @@ export default function CompanyProfileEditor({
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
+    const previous = form.logo;
+    const preview = URL.createObjectURL(file);
+    set('logo', preview);
     setUploading('logo');
     setMessage(null);
     const url = await upload(file, 'logo');
-    if (url) set('logo', url);
+    URL.revokeObjectURL(preview);
+    set('logo', url || previous);
     setUploading(null);
   };
 
@@ -170,14 +178,21 @@ export default function CompanyProfileEditor({
       setMessage({ type: 'error', text: 'You can add up to 12 photos.' });
       return;
     }
+    const selectedFiles = files.slice(0, room);
+    const previews = selectedFiles.map((file) => ({ file, url: URL.createObjectURL(file) }));
+    setForm((current) => ({ ...current, gallery: [...current.gallery, ...previews.map(({ url }) => ({ url, caption: '' }))] }));
     setUploading('gallery');
     setMessage(null);
-    const added: Array<{ url: string; caption: string }> = [];
-    for (const file of files.slice(0, room)) {
+    for (const { file, url: previewUrl } of previews) {
       const url = await upload(file, 'gallery');
-      if (url) added.push({ url, caption: '' });
+      URL.revokeObjectURL(previewUrl);
+      setForm((current) => ({
+        ...current,
+        gallery: url
+          ? current.gallery.map((item) => item.url === previewUrl ? { ...item, url } : item)
+          : current.gallery.filter((item) => item.url !== previewUrl),
+      }));
     }
-    setForm((current) => ({ ...current, gallery: [...current.gallery, ...added] }));
     setUploading(null);
   };
 
@@ -233,7 +248,7 @@ export default function CompanyProfileEditor({
       <form
         onSubmit={save}
         onClick={(event) => event.stopPropagation()}
-        className="flex h-full w-full max-w-2xl flex-col bg-slate-50 shadow-2xl"
+        className="flex h-[100dvh] w-full max-w-2xl flex-col bg-slate-50 shadow-2xl"
         aria-label="Edit company profile"
         noValidate
       >
@@ -252,7 +267,10 @@ export default function CompanyProfileEditor({
           <fieldset className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
             <legend className="px-1 text-sm font-bold text-navy-900">Company identity</legend>
             <div className="flex items-center gap-4">
-              <CompanyLogo company={{ logo: form.logo || null, name: form.name || company.name }} />
+              {form.logo ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={form.logo} alt={`${form.name || company.name} logo preview`} className="h-20 w-20 shrink-0 rounded-xl border border-slate-200 bg-white object-contain p-1" />
+              ) : <CompanyLogo company={{ logo: null, name: form.name || company.name }} />}
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
@@ -272,6 +290,7 @@ export default function CompanyProfileEditor({
                     <Trash2 className="h-4 w-4" /> Remove
                   </button>
                 )}
+                <label className="w-full text-xs text-slate-500">Or enter an image URL<input type="url" value={form.logo.startsWith('blob:') ? '' : form.logo} onChange={(event) => set('logo', event.target.value)} placeholder="https://…" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800" /></label>
                 <p className="w-full text-xs text-slate-500">JPG, PNG or WebP, up to 5 MB. A square image works best.</p>
               </div>
               <input ref={logoInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={onLogoChosen} />
@@ -409,7 +428,7 @@ export default function CompanyProfileEditor({
                 {form.gallery.map((image, index) => (
                   <li key={image.url} className="rounded-xl border border-slate-200 p-2">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={image.url} alt="" className="aspect-[4/3] w-full rounded-lg object-cover" />
+                    <img src={image.url} alt={image.caption || 'Company photo preview'} className="aspect-[4/3] w-full rounded-lg object-cover" />
                     <input
                       value={image.caption}
                       onChange={(e) =>
@@ -420,6 +439,13 @@ export default function CompanyProfileEditor({
                       }
                       maxLength={160}
                       placeholder="Caption (optional)"
+                      className="mt-2 w-full rounded-lg border border-slate-300 px-2 py-1 text-xs"
+                    />
+                    <input
+                      type="url"
+                      value={image.url}
+                      onChange={(e) => set('gallery', form.gallery.map((item, i) => i === index ? { ...item, url: e.target.value } : item))}
+                      placeholder="Image URL"
                       className="mt-2 w-full rounded-lg border border-slate-300 px-2 py-1 text-xs"
                     />
                     <button

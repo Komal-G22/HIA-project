@@ -2,6 +2,8 @@
 import React from 'react';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
+import { getLocale } from 'next-intl/server';
+import prisma from '@/backend/db';
 import {
   Building2,
   MapPin,
@@ -12,6 +14,19 @@ import {
 
 export default async function Footer() {
   const t = await getTranslations('footer');
+  const locale = await getLocale();
+  let contact: Record<string, any> = {};
+  try {
+    const saved = await prisma.siteContent.findUnique({ where: { key: 'contact_details' } });
+    if (saved?.isPublished) {
+      const value = JSON.parse(saved.value);
+      contact = value?.[locale] && typeof value[locale] === 'object' ? value[locale] : value;
+    }
+  } catch (error) {
+    console.warn('[HIA] Footer contact CMS could not be loaded:', error);
+  }
+  const phones = typeof contact.phone === 'string' ? contact.phone.split(/\s*[/,;|]\s*/).filter(Boolean) : [];
+  const emails = typeof contact.email === 'string' ? contact.email.split(/\s*[/,;|]\s*/).filter(Boolean) : [];
 
   return (
     <footer className="bg-navy-900 text-slate-300 pt-16 pb-8 border-t border-navy-800">
@@ -143,69 +158,36 @@ export default async function Footer() {
             <ul className="space-y-4 text-sm text-slate-300">
 
               {/* Clickable Office Address */}
-              <li className="flex items-start gap-2.5">
+              {contact.address && <li className="flex items-start gap-2.5">
                 <MapPin className="w-4 h-4 text-lime shrink-0 mt-1" />
-                <a
-                  href="https://www.google.com/maps/search/?api=1&query=HIA+Administrative+Centre%2C+Plot+No.+1%2C+2nd+Phase+Main+Spine+Road%2C+KIADB+Harohalli+Industrial+Area%2C+Ramanagara+District%2C+Karnataka+562112"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-lime transition-colors hover:underline"
-                  aria-label={t('openMap')}
-                  data-no-translate="true"
-                >
-                  {t('administrativeAddress')}
-                </a>
-              </li>
+                {contact.directionsUrl ? (
+                  <a href={contact.directionsUrl} target="_blank" rel="noopener noreferrer" className="hover:text-lime transition-colors hover:underline" aria-label={t('openMap')} data-no-translate="true">{contact.address}</a>
+                ) : <span data-no-translate="true">{contact.address}</span>}
+              </li>}
 
               {/* Clickable Phone Numbers */}
-              <li className="flex items-start gap-2.5">
+              {phones.length > 0 && <li className="flex items-start gap-2.5">
                 <Phone className="w-4 h-4 text-lime shrink-0 mt-1" />
                 <div className="flex flex-col gap-1">
-                  <a
-                    href="tel:+918027825000"
-                    className="hover:text-lime transition-colors hover:underline"
-                    aria-label={t('callSecretariat080')}
-                  >
-                    +91 80 2782 5000
-                  </a>
-
-                  <a
-                    href="tel:+919845012345"
-                    className="hover:text-lime transition-colors hover:underline"
-                    aria-label={t('callSecretariat984')}
-                  >
-                    +91 98450 12345
-                  </a>
+                  {phones.map((phone: string) => <a key={phone} href={`tel:${phone.replace(/[^+\d]/g, '')}`} className="hover:text-lime transition-colors hover:underline" data-no-translate="true">{phone}</a>)}
                 </div>
-              </li>
+              </li>}
 
               {/* Clickable Email Addresses */}
-              <li className="flex items-start gap-2.5">
+              {emails.length > 0 && <li className="flex items-start gap-2.5">
                 <Mail className="w-4 h-4 text-lime shrink-0 mt-1" />
                 <div className="flex flex-col gap-1">
-                  <a
-                    href="mailto:info@harohalli-ia.org"
-                    className="hover:text-lime transition-colors hover:underline break-all"
-                  >
-                    info@harohalli-ia.org
-                  </a>
-
-                  <a
-                    href="mailto:secretariat@hia.org"
-                    className="hover:text-lime transition-colors hover:underline break-all"
-                  >
-                    secretariat@hia.org
-                  </a>
+                  {emails.map((email: string) => <a key={email} href={`mailto:${email}`} className="hover:text-lime transition-colors hover:underline break-all" data-no-translate="true">{email}</a>)}
                 </div>
-              </li>
+              </li>}
 
               {/* Office Timings */}
-              <li className="flex items-start gap-2.5">
+              {contact.workingHours && <li className="flex items-start gap-2.5">
                 <Clock className="w-4 h-4 text-lime shrink-0 mt-1" />
                 <span>
-                  {t('officeHours')}
+                  {contact.workingHours}
                 </span>
-              </li>
+              </li>}
 
             </ul>
           </div>

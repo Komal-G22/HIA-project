@@ -15,6 +15,11 @@ const companies = {
 };
 
 const prisma = {
+  auditLog: {
+    async create() {
+      return { id: 'audit-test' };
+    },
+  },
   company: {
     async findUnique({ where }) {
       return companies[where.id] ? { ...companies[where.id], users: [] } : null;

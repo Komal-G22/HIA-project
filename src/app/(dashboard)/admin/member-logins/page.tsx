@@ -195,7 +195,7 @@ export default function MemberLoginsPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
         <div className="rounded-xl bg-white p-4 shadow-sm">
           <p className="text-2xl font-bold text-navy-900">{logins.length}</p>
           <p className="text-xs text-slate-500">Member logins</p>

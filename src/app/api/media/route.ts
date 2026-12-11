@@ -1,5 +1,8 @@
 import { NextResponse } from 'next/server';
-import { put, del } from '@vercel/blob';
+import { put } from '@vercel/blob';
+import { createHash } from 'crypto';
+import { mkdir, writeFile } from 'fs/promises';
+import path from 'path';
 import prisma from '@/backend/db';
 import { getCurrentUser } from '@/backend/auth';
 
@@ -9,6 +12,13 @@ const ALLOWED_TYPES = new Set([
   'image/webp',
 ]);
 const MAX_SIZE = 5 * 1024 * 1024;
+
+function hasValidSignature(bytes: Uint8Array, type: string): boolean {
+  if (type === 'image/jpeg') return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  if (type === 'image/png') return [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((byte, index) => bytes[index] === byte);
+  if (type === 'image/webp') return String.fromCharCode(...bytes.slice(0, 4)) === 'RIFF' && String.fromCharCode(...bytes.slice(8, 12)) === 'WEBP';
+  return false;
+}
 
 export async function GET(req: Request) {
   try {
@@ -56,7 +66,7 @@ export async function POST(req: Request) {
     }
 
     const token = process.env.BLOB_READ_WRITE_TOKEN?.trim();
-    if (!token) {
+    if (!token && process.env.NODE_ENV !== 'development') {
       return NextResponse.json(
         { error: 'Image storage is not configured.' },
         { status: 503 }
@@ -86,19 +96,50 @@ export async function POST(req: Request) {
       );
     }
 
-    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '-');
-    const pathname = `hia-cms/${key}/${Date.now()}-${safeName}`;
-    const uploaded = await put(pathname, file, {
-      access: 'public',
-      token,
-      addRandomSuffix: false,
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (!hasValidSignature(bytes, file.type)) {
+      return NextResponse.json({ error: 'The file content is not a valid JPG, PNG, or WebP image.' }, { status: 400 });
+    }
+
+    const safeKey = key.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 80) || 'cms';
+    const extension = file.type === 'image/jpeg' ? 'jpg' : file.type === 'image/png' ? 'png' : 'webp';
+    const digest = createHash('sha256').update(bytes).digest('hex');
+    const fileName = `${digest}.${extension}`;
+    let url: string;
+    let pathname: string;
+    const blobPath = `hia-cms/${safeKey}/${fileName}`;
+    const localPath = `/uploads/cms/${safeKey}/${fileName}`;
+    const existingAsset = await prisma.mediaAsset.findFirst({
+      where: { key, pathname: token ? blobPath : localPath },
     });
+    if (existingAsset) {
+      const asset = existingAsset.isRemoved
+        ? await prisma.mediaAsset.update({ where: { id: existingAsset.id }, data: { isRemoved: false, altText: altText || null } })
+        : existingAsset;
+      return NextResponse.json({ success: true, asset, reused: true });
+    }
+    if (token) {
+      pathname = blobPath;
+      const uploaded = await put(pathname, file, {
+        access: 'public',
+        token,
+        addRandomSuffix: false,
+      });
+      url = uploaded.url;
+      pathname = uploaded.pathname;
+    } else {
+      const directory = path.join(process.cwd(), 'public', 'uploads', 'cms', safeKey);
+      await mkdir(directory, { recursive: true });
+      await writeFile(path.join(directory, fileName), bytes);
+      url = localPath;
+      pathname = localPath;
+    }
 
     const asset = await prisma.mediaAsset.create({
       data: {
         key,
-        url: uploaded.url,
-        pathname: uploaded.pathname,
+        url,
+        pathname,
         originalName: file.name,
         mimeType: file.type,
         size: file.size,
@@ -132,7 +173,6 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ error: 'Media asset not found.' }, { status: 404 });
     }
 
-    await del(asset.url);
     await prisma.mediaAsset.update({
       where: { id },
       data: { isRemoved: true },

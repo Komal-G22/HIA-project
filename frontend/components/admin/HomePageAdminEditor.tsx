@@ -9,6 +9,7 @@ import StructuredContentEditor, {
   type MediaLibraryAsset,
 } from '@/frontend/components/admin/StructuredContentEditor';
 import { HOME_PAGE_DEFAULTS } from '@/lib/cms/siteContentDefaults';
+import { emptyContentShape } from '@/lib/cms/emptyContentShape';
 import { PUBLIC_MESSAGE_DEFAULTS } from '@/lib/cms/publicMessageDefaults';
 
 type TabId = 'hero' | 'statistics' | 'textEn' | 'textKn' | 'sections';
@@ -40,13 +41,6 @@ const TABS: Array<{ id: TabId; label: string; help: string }> = [
     help: 'Show or hide sections, change their order (0 = first), and edit the photo gallery.',
   },
 ];
-
-const STAT_DEFAULTS = {
-  totalMemberIndustries: '450+',
-  industrialAcresDeveloped: '3,200+',
-  directEmploymentGenerated: '65,000+',
-  annualExportTurnover: '₹4,800 Cr+',
-};
 
 const DATA_LINKS = [
   { href: '/admin/announcements', label: 'Announcements bar' },
@@ -85,7 +79,7 @@ export default function HomePageAdminEditor() {
   const [mediaAssets, setMediaAssets] = useState<MediaLibraryAsset[]>([]);
 
   const [hero, setHero] = useState<Record<string, unknown>>({});
-  const [statistics, setStatistics] = useState<Record<string, unknown>>(STAT_DEFAULTS);
+  const [statistics, setStatistics] = useState<Record<string, unknown>>({});
   const [messages, setMessages] = useState<any>(PUBLIC_MESSAGE_DEFAULTS);
   const [sections, setSections] = useState<any>(HOME_PAGE_DEFAULTS);
 
@@ -123,9 +117,9 @@ export default function HomePageAdminEditor() {
         description: savedHero.description || '',
         bannerImage: savedHero.bannerImage || '',
       });
-      setStatistics(mergeDefaults(STAT_DEFAULTS, contents.home_statistics));
+      setStatistics(isPlainObject(contents.home_statistics) ? contents.home_statistics : {});
       setMessages(mergedMessages);
-      setSections(mergeDefaults(HOME_PAGE_DEFAULTS, contents.home_cms));
+      setSections(mergeDefaults(emptyContentShape(HOME_PAGE_DEFAULTS), contents.home_cms));
       if (mediaRes.ok) {
         const media = await mediaRes.json();
         if (Array.isArray(media.assets)) setMediaAssets(media.assets);

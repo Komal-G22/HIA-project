@@ -4,6 +4,7 @@ import React, { Suspense, useState, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useLocale } from 'next-intl';
 import { CONTACT_PAGE_DEFAULTS } from '@/lib/cms/siteContentDefaults';
+import { emptyContentShape } from '@/lib/cms/emptyContentShape';
 import {
   FieldValidationMessage,
   useFieldValidation,
@@ -44,12 +45,12 @@ function ContactContent() {
   const [submitting, setSubmitting] = useState(false);
   const [submittedRef, setSubmittedRef] = useState<string | null>(null);
   const [error, setError] = useState('');
-  const [contactCms, setContactCms] = useState<any>(CONTACT_PAGE_DEFAULTS);
+  const [contactCms, setContactCms] = useState<any>(() => emptyContentShape(CONTACT_PAGE_DEFAULTS));
 
   useEffect(() => {
     if (preCategory) setCategory(preCategory);
     if (preSubject) setSubject(preSubject);
-    fetch('/api/content?key=contact_details')
+    fetch('/api/content?key=contact_details', { cache: 'no-store' })
       .then((res) => res.json())
       .then((data) => {
         if (data.content) {
@@ -57,12 +58,13 @@ function ContactContent() {
             data.content[locale] && typeof data.content[locale] === 'object'
               ? data.content[locale]
               : data.content;
+          const emptyDefaults = emptyContentShape(CONTACT_PAGE_DEFAULTS);
           setContactCms({
-            ...CONTACT_PAGE_DEFAULTS,
+            ...emptyDefaults,
             ...localized,
             serviceCards: Array.isArray(localized.serviceCards)
               ? localized.serviceCards
-              : CONTACT_PAGE_DEFAULTS.serviceCards,
+              : [],
           });
         }
       })
@@ -96,14 +98,16 @@ function ContactContent() {
       color: 'hover:border-amber-600',
     },
   ];
-  const serviceCards = CONTACT_PAGE_DEFAULTS.serviceCards.map((defaultCard) => {
+  const serviceCards = serviceCardPresentation.map((presentation) => {
     const savedCard = contactCms.serviceCards?.find(
-      (card: any) => card.id === defaultCard.id
+      (card: any) => card.id === presentation.id
     );
-    const presentation = serviceCardPresentation.find(
-      (card) => card.id === defaultCard.id
-    );
-    return { ...defaultCard, ...savedCard, ...presentation, desc: savedCard?.description || defaultCard.description };
+    return {
+      id: presentation.id,
+      title: savedCard?.title || presentation.id,
+      desc: typeof savedCard?.description === 'string' ? savedCard.description : '',
+      ...presentation,
+    };
   });
 
   const handleCardClick = (catId: string) => {
@@ -176,11 +180,10 @@ function ContactContent() {
               Secretariat Desk & Member Support
             </span>
             <h1 className="text-4xl font-black text-white tracking-tight leading-tight mb-3">
-              {contactCms.heading || 'Contact Harohalli Industrial Association'}
+              {contactCms.heading}
             </h1>
             <p className="text-slate-300 text-base leading-relaxed">
-              {contactCms.description ||
-                'Select an inquiry category below to connect directly with the specialized desk at the HIA Secretariat.'}
+              {contactCms.description}
             </p>
           </div>
         </div>
@@ -459,42 +462,40 @@ function ContactContent() {
                 {contactCms.addressHeading}
               </h3>
               <ul className="space-y-4 text-xs text-slate-700">
-                <li className="flex items-start gap-3">
+                {contactCms.address && <li className="flex items-start gap-3">
                   <MapPin className="w-4 h-4 text-royal-700 shrink-0 mt-0.5" />
                   <div>
                     <strong className="block text-navy-900 font-bold mb-0.5">{contactCms.addressLabel}</strong>
-                    <span>
-                      {contactCms.address || 'Plot No. 1, 2nd Phase Main Spine Road, KIADB Harohalli Industrial Area, Ramanagara District, Karnataka – 562112'}
-                    </span>
+                    <span>{contactCms.address}</span>
                   </div>
-                </li>
+                </li>}
 
-                <li className="flex items-center gap-3">
+                {contactCms.phone && <li className="flex items-center gap-3">
                   <Phone className="w-4 h-4 text-royal-700 shrink-0" />
                   <div>
                     <strong className="block text-navy-900 font-bold mb-0.5">{contactCms.telephoneLabel}</strong>
-                    <span>{contactCms.phone || '+91 80 2782 5000 / +91 98450 12345'}</span>
+                    <span>{contactCms.phone}</span>
                   </div>
-                </li>
+                </li>}
 
-                <li className="flex items-center gap-3">
+                {contactCms.email && <li className="flex items-center gap-3">
                   <Mail className="w-4 h-4 text-royal-700 shrink-0" />
                   <div>
                     <strong className="block text-navy-900 font-bold mb-0.5">{contactCms.emailLabel}</strong>
-                    <span>{contactCms.email || 'info@harohalli-ia.org / secretariat@hia.org'}</span>
+                    <span>{contactCms.email}</span>
                   </div>
-                </li>
+                </li>}
 
-                <li className="flex items-center gap-3">
+                {contactCms.workingHours && <li className="flex items-center gap-3">
                   <Clock className="w-4 h-4 text-royal-700 shrink-0" />
                   <div>
                     <strong className="block text-navy-900 font-bold mb-0.5">{contactCms.workingHoursLabel}</strong>
                     <span>{contactCms.workingHours}</span>
                   </div>
-                </li>
+                </li>}
               </ul>
 
-              <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs">
+              {contactCms.directionsUrl && <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs">
                 <span className="text-slate-500 font-medium">{contactCms.directionsPrompt}</span>
                 <a
                   href={contactCms.directionsUrl}
@@ -504,10 +505,10 @@ function ContactContent() {
                 >
                   {contactCms.directionsLabel} <ExternalLink className="w-3.5 h-3.5" />
                 </a>
-              </div>
+              </div>}
             </div>
 
-            <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm h-64">
+            {contactCms.mapEmbedUrl && <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm h-64">
               <iframe
                 title="HIA Location Map"
                 width="100%"
@@ -516,7 +517,7 @@ function ContactContent() {
                 loading="lazy"
                 src={contactCms.mapEmbedUrl}
               ></iframe>
-            </div>
+            </div>}
           </div>
         </div>
       </div>

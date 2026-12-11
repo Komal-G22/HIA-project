@@ -48,12 +48,12 @@ export async function POST(req: Request) {
         title,
         category,
         description,
-        schedule: schedule || 'To be announced',
-        location: location || 'HIA Training Centre, Harohalli',
-        fee: fee || 'Sponsored for HIA Members',
-        targetAudience: targetAudience || 'All Industrial Personnel',
+        schedule: schedule || '',
+        location: location || '',
+        fee: fee || '',
+        targetAudience: targetAudience || '',
         pastRecords: pastRecords || '',
-        image: image || 'https://images.unsplash.com/photo-1581092335397-9583fe92d232?w=600&auto=format&fit=crop&q=80',
+        image: image || null,
       },
     });
 
