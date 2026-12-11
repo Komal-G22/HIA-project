@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import SafeImage from '../common/SafeImage';
 import { Building2, Calendar, Globe, Mail, MapPin, Phone, Users, Factory, Pencil, Image as ImageIcon, Briefcase } from 'lucide-react';
 import type { CompanyProfile } from './CompanyProfileHeader';
 
@@ -172,10 +173,10 @@ export default function CompanyOverview({
                       className="group block w-full overflow-hidden rounded-xl border border-slate-200 text-left"
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
+                      <SafeImage
                         src={image.url}
                         alt={image.caption || `${company.name} photo ${index + 1}`}
-                        className="aspect-[4/3] w-full object-cover transition-transform group-hover:scale-105"
+                        className="aspect-[4/3] w-full bg-white object-contain p-1 transition-transform group-hover:scale-105"
                       />
                     </button>
                     {image.caption && <p className="mt-1 truncate text-xs text-slate-500">{image.caption}</p>}
@@ -283,7 +284,7 @@ export default function CompanyOverview({
         >
           <figure className="max-h-full max-w-4xl" onClick={(event) => event.stopPropagation()}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={gallery[activeImage].url} alt={gallery[activeImage].caption} className="max-h-[80vh] rounded-xl" />
+            <SafeImage src={gallery[activeImage].url} alt={gallery[activeImage].caption || `${company.name} company photo`} className="max-h-[80vh] rounded-xl" />
             {gallery[activeImage].caption && (
               <figcaption className="mt-2 text-center text-sm text-white">{gallery[activeImage].caption}</figcaption>
             )}

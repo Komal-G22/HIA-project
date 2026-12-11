@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import SafeImage from '@/frontend/components/common/SafeImage';
 import { useParams, useRouter } from 'next/navigation';
 import {
   FieldValidationMessage,
@@ -258,7 +259,7 @@ export default function EventDetailPage() {
         {/* Hero Banner & Title Card */}
         <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm mb-8">
           <div className="relative h-64 sm:h-80 w-full bg-slate-900">
-            <img src={event.bannerImage || 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=1000&auto=format&fit=crop&q=80'} alt={event.title} className="w-full h-full object-cover opacity-80" />
+            <SafeImage src={event.bannerImage || 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=1000&auto=format&fit=crop&q=80'} alt={event.title} className="w-full h-full object-cover opacity-80" />
             <div className="absolute inset-0 bg-gradient-to-t from-navy-900 via-navy-900/40 to-transparent"></div>
 
             <div className="absolute bottom-6 left-6 right-6 text-white">

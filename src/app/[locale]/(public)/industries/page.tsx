@@ -1,5 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
+import SafeImage from '@/frontend/components/common/SafeImage';
 import {
   Factory,
   Wrench,
@@ -267,7 +268,7 @@ export default async function IndustriesPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
             {industriesCms.gallery.map((image: any, index: number) => (
               <div key={index} className="rounded-lg overflow-hidden h-48 bg-slate-100 border border-slate-200">
-                <img src={image.image} alt={image.alt} className="w-full h-full object-cover" />
+                <SafeImage src={image.image} alt={image.alt || 'Industry photo'} className="w-full h-full object-cover" />
               </div>
             ))}
           </div>

@@ -3,6 +3,7 @@
 import React, { useRef, useState } from 'react';
 import { X, Loader2, Upload, Trash2, CheckCircle2, AlertTriangle, ImagePlus } from 'lucide-react';
 import { CompanyLogo, type CompanyProfile } from './CompanyProfileHeader';
+import SafeImage from '../common/SafeImage';
 
 const SECTORS = [
   'Manufacturing',
@@ -124,6 +125,7 @@ export default function CompanyProfileEditor({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState<'logo' | 'gallery' | null>(null);
+  const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
   const [message, setMessage] = useState<{ type: 'ok' | 'error'; text: string } | null>(null);
   const logoInput = useRef<HTMLInputElement>(null);
   const galleryInput = useRef<HTMLInputElement>(null);
@@ -267,9 +269,9 @@ export default function CompanyProfileEditor({
           <fieldset className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
             <legend className="px-1 text-sm font-bold text-navy-900">Company identity</legend>
             <div className="flex items-center gap-4">
-              {form.logo ? (
+              {form.logo && failedLogoUrl !== form.logo ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={form.logo} alt={`${form.name || company.name} logo preview`} className="h-20 w-20 shrink-0 rounded-xl border border-slate-200 bg-white object-contain p-1" />
+                <img src={form.logo} alt={`${form.name || company.name} logo preview`} className="h-20 w-20 shrink-0 rounded-xl border border-slate-200 bg-white object-contain p-1" onError={() => setFailedLogoUrl(form.logo)} />
               ) : <CompanyLogo company={{ logo: null, name: form.name || company.name }} />}
               <div className="flex flex-wrap gap-2">
                 <button
@@ -428,7 +430,7 @@ export default function CompanyProfileEditor({
                 {form.gallery.map((image, index) => (
                   <li key={image.url} className="rounded-xl border border-slate-200 p-2">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={image.url} alt={image.caption || 'Company photo preview'} className="aspect-[4/3] w-full rounded-lg object-cover" />
+                    <SafeImage src={image.url} alt={image.caption || 'Company photo preview'} className="aspect-[4/3] w-full rounded-lg object-cover" />
                     <input
                       value={image.caption}
                       onChange={(e) =>

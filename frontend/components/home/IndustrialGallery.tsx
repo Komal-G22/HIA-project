@@ -1,5 +1,6 @@
 import React from 'react';
 import Badge from '../common/Badge';
+import SafeImage from '../common/SafeImage';
 
 export interface IndustrialGalleryImage {
   src: string;
@@ -32,7 +33,7 @@ export const IndustrialGallery: React.FC<{ images?: IndustrialGalleryImage[] }> 
               className="relative group rounded-2xl overflow-hidden border border-slate-200 shadow-sm bg-white"
             >
               <div className="aspect-[4/3] relative overflow-hidden bg-slate-100">
-                <img
+                <SafeImage
                   src={item.src}
                   alt={item.caption}
                   className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"

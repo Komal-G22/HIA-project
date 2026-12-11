@@ -357,6 +357,7 @@ export default function Navbar() {
                   height={80}
                   priority
                   className="w-full h-full object-contain"
+                  onError={() => setLogoUrl('/hia-logo.jpeg')}
                 />
               </div>
 

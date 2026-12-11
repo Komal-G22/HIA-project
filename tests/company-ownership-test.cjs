@@ -10,7 +10,7 @@ let currentUser = null;
 const updates = [];
 
 const companies = {
-  'company-a': { id: 'company-a', name: 'Company A', isPublic: true, status: 'ACTIVE' },
+  'company-a': { id: 'company-a', name: 'Company A', logo: 'https://old.example/logo.png', gallery: '[]', isPublic: true, status: 'ACTIVE' },
   'company-b': { id: 'company-b', name: 'Company B', isPublic: true, status: 'ACTIVE' },
 };
 
@@ -89,6 +89,19 @@ async function run() {
   assert.equal(res.status, 200, 'Member can edit their own company');
   assert.equal(companies['company-a'].description, 'Updated by owner');
 
+  const freshLogo = 'https://blob.example/company/logo-new.webp';
+  const gallery = [{ url: 'https://blob.example/company/factory.webp', caption: 'Factory' }];
+  res = await patch('company-a', { logo: freshLogo, gallery });
+  assert.equal(res.status, 200, 'Member can save replacement logo and gallery images');
+  assert.equal(companies['company-a'].logo, freshLogo, 'Replacement logo persists on the company record');
+  assert.deepEqual(JSON.parse(companies['company-a'].gallery), gallery, 'Gallery URLs persist on the company record');
+  assert.equal(res.body.company.logo, freshLogo, 'Save response returns the authoritative logo URL');
+  assert.equal(JSON.stringify(res.body.company.gallery), JSON.stringify(gallery), 'Save response returns the authoritative gallery URLs');
+  res = await patch('company-a', { logo: '', gallery: [] });
+  assert.equal(res.status, 200, 'Member can remove the company logo and gallery images');
+  assert.equal(companies['company-a'].logo, null, 'Logo removal persists as null');
+  assert.deepEqual(JSON.parse(companies['company-a'].gallery), [], 'Gallery removal persists as an empty list');
+
   res = await patch('company-a', { status: 'ACTIVE' });
   assert.equal(res.status, 403, 'Members cannot change their own membership status');
   res = await patch('company-a', { membershipNo: 'HIA999' });
@@ -106,7 +119,7 @@ async function run() {
   res = await patch('company-b', { description: 'Admin edit' });
   assert.equal(res.status, 200, 'Administrators can edit any company');
 
-  assert.deepEqual(updates.map((u) => u.id), ['company-a', 'company-b']);
+  assert.deepEqual(updates.map((u) => u.id), ['company-a', 'company-a', 'company-a', 'company-b']);
   console.log('company-ownership-test: all assertions passed (mocked database)');
 }
 

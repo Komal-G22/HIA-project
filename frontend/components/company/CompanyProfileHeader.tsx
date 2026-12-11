@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { Building2, MapPin, Pencil, ShieldCheck, Calendar, Users, Globe } from 'lucide-react';
 
@@ -47,6 +47,7 @@ export function shortLocation(address: string): string {
 }
 
 export function CompanyLogo({ company, size = 'lg' }: { company: Pick<CompanyProfile, 'logo' | 'name'>; size?: 'lg' | 'sm' }) {
+  const [failedLogo, setFailedLogo] = useState<string | null>(null);
   const box = size === 'lg' ? 'w-20 h-20 sm:w-24 sm:h-24 rounded-2xl text-2xl' : 'w-10 h-10 rounded-lg text-sm';
   const initials = company.name
     .split(/\s+/)
@@ -58,9 +59,9 @@ export function CompanyLogo({ company, size = 'lg' }: { company: Pick<CompanyPro
     <div
       className={`${box} shrink-0 overflow-hidden border border-slate-200 bg-white shadow-sm flex items-center justify-center`}
     >
-      {company.logo ? (
+      {company.logo && failedLogo !== company.logo ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={company.logo} alt={`${company.name} logo`} className="h-full w-full object-contain p-1.5" />
+        <img src={company.logo} alt={`${company.name} logo`} className="h-full w-full object-contain p-1.5" onError={() => setFailedLogo(company.logo)} />
       ) : (
         <span className="font-black text-royal-800" aria-hidden="true">
           {initials || <Building2 className="h-8 w-8" />}

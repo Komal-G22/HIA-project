@@ -48,7 +48,7 @@ export default function CompanyProfilePage() {
       setLoading(true);
       setError('');
       try {
-        const res = await fetch(`/api/members/${encodeURIComponent(id)}`);
+        const res = await fetch(`/api/members/${encodeURIComponent(id)}`, { cache: 'no-store' });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Failed to load profile.');
         setCompany(data.company);
@@ -66,7 +66,7 @@ export default function CompanyProfilePage() {
   const fetchCompany = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/members/${id}`);
+      const res = await fetch(`/api/members/${id}`, { cache: 'no-store' });
       const data = await res.json();
       if (data.company) {
         setCompany(data.company);

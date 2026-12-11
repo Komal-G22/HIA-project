@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { UserRound } from 'lucide-react';
 
 export function Avatar({
@@ -14,6 +14,8 @@ export function Avatar({
   size?: 'sm' | 'md' | 'lg';
   className?: string;
 }) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const imageFailed = Boolean(src && failedSrc === src);
   const sizes = {
     sm: 'w-9 h-9',
     md: 'w-12 h-12',
@@ -32,11 +34,12 @@ export function Avatar({
       className={`${sizes[size]} rounded-full overflow-hidden border-2 border-slate-200 bg-slate-100 flex items-center justify-center shrink-0 ${className}`}
       title={name || 'Profile'}
     >
-      {src ? (
+      {src && !imageFailed ? (
         <img
           src={src}
           alt={name ? `${name} profile picture` : 'Profile picture'}
-          className="w-full h-full object-cover"
+          className="h-full w-full object-contain p-1"
+          onError={() => setFailedSrc(src || '')}
         />
       ) : initials ? (
         <span className="text-sm font-black text-navy-900">{initials}</span>

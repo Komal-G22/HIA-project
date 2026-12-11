@@ -45,6 +45,9 @@ export async function GET(
     if (!event) {
       return NextResponse.json({ error: 'Event not found' }, { status: 404 });
     }
+    if (!event.isPublicVisible && !isAdmin) {
+      return NextResponse.json({ error: 'Event not found' }, { status: 404 });
+    }
 
     // Calculate statistics
     const totalCompanies = event.registrations.length;
@@ -102,7 +105,7 @@ export async function GET(
       },
       registeredRows,
       userCompanyRegistration,
-    });
+    }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
   } catch (error: any) {
     console.error('Error fetching event details:', error);
     return NextResponse.json({ error: 'Failed to fetch event details' }, { status: 500 });

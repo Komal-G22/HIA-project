@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import SafeImage from '@/frontend/components/common/SafeImage';
 import {
   Megaphone,
   Plus,
@@ -568,7 +569,7 @@ export default function AdminAnnouncementsPage() {
                   className="w-full px-3 py-2 border border-slate-300 rounded-xl"
                 />
                 {formImageUrl && (
-                  <img src={formImageUrl} alt="Announcement preview" className="mt-3 w-full h-40 object-cover rounded-xl border border-slate-200" />
+                  <SafeImage src={formImageUrl} alt="Announcement preview" className="mt-3 w-full h-40 object-cover rounded-xl border border-slate-200" />
                 )}
               </div>
 
@@ -681,7 +682,7 @@ export default function AdminAnnouncementsPage() {
                   className="w-full px-3 py-2 border border-slate-300 rounded-xl"
                 />
                 {formImageUrl && (
-                  <img src={formImageUrl} alt="Announcement preview" className="mt-3 w-full h-40 object-cover rounded-xl border border-slate-200" />
+                  <SafeImage src={formImageUrl} alt="Announcement preview" className="mt-3 w-full h-40 object-cover rounded-xl border border-slate-200" />
                 )}
               </div>
 

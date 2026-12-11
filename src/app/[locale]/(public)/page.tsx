@@ -1,7 +1,7 @@
 import React from 'react';
 import { getLocale, getTranslations } from 'next-intl/server';
 import Link from 'next/link';
-import Image from 'next/image';
+import SafeImage from '@/frontend/components/common/SafeImage';
 import {
   Building2,
   Users,
@@ -520,7 +520,7 @@ export default async function HomePage() {
                   className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm flex flex-col card-hover-effect"
                 >
                   <div className="relative h-48 bg-slate-200">
-                    <img src={evt.bannerImage || 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=1000&auto=format&fit=crop&q=80'} alt={translated(`event:${evt.id}:title`, evt.title)} className="w-full h-full object-cover" />
+                    <SafeImage src={evt.bannerImage || 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=1000&auto=format&fit=crop&q=80'} alt={translated(`event:${evt.id}:title`, evt.title)} className="w-full h-full object-cover" />
                     <div className="absolute top-3 right-3 bg-navy-900/90 text-lime font-bold text-xs px-2.5 py-1 rounded shadow">
                       {evt.registrationFee === 0
                         ? t('freeForMembers')
@@ -619,11 +619,11 @@ export default async function HomePage() {
 
                   <div className="flex items-center gap-3 mb-3">
                     <div className="w-12 h-12 rounded-lg bg-slate-100 border border-slate-200 overflow-hidden shrink-0">
-                      <img
+                      <SafeImage
                         src={company.logo || 'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?w=100&auto=format&fit=crop&q=80'}
                         alt={company.name}
                         data-no-translate="true"
-                        className="w-full h-full object-cover"
+                        className="w-full h-full bg-white object-contain p-1"
                       />
                     </div>
                     <h3 className="font-bold text-navy-900 leading-tight" data-no-translate="true">
@@ -761,7 +761,7 @@ export default async function HomePage() {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             {publishedGallery.map((item: any, index: number) => (
               <div key={`${item.image}-${index}`} className="group relative rounded-xl overflow-hidden h-52 bg-slate-100">
-                <img
+                <SafeImage
                   src={item.image}
                   alt={item.alt || (item.altKey ? t(item.altKey) : '')}
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"

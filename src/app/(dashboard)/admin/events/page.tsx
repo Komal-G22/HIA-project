@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import SafeImage from '@/frontend/components/common/SafeImage';
 import {
   Calendar,
   Plus,
@@ -460,7 +461,7 @@ export default function AdminEventsPage() {
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg"
                 />
                 {bannerImage && (
-                  <img
+                  <SafeImage
                     src={bannerImage}
                     alt="Event banner preview"
                     className="mt-3 w-full h-40 object-cover rounded-xl border border-slate-200"

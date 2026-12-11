@@ -29,6 +29,7 @@ export default function JobDetailPage() {
   const id = params?.id as string;
 
   const [opp, setOpp] = useState<any>(null);
+  const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   // Application Modal State
@@ -158,11 +159,16 @@ export default function JobDetailPage() {
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
             <div className="flex items-start gap-4">
               <div className="w-16 h-16 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center shadow-sm">
-                <img
-                  src={opp.company?.logo || 'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?w=100&auto=format&fit=crop&q=80'}
-                  alt={opp.company?.name || 'Company'}
-                  className="w-full h-full object-cover"
-                />
+                {opp.company?.logo && failedLogoUrl !== opp.company.logo ? (
+                  <img
+                    src={opp.company.logo}
+                    alt={`${opp.company?.name || 'Company'} logo`}
+                    className="w-full h-full bg-white object-contain p-1"
+                    onError={() => setFailedLogoUrl(opp.company.logo)}
+                  />
+                ) : (
+                  <Building2 className="h-8 w-8 text-slate-400" aria-label={`${opp.company?.name || 'Company'} logo unavailable`} />
+                )}
               </div>
               <div>
                 <div className="flex items-center gap-2 mb-1.5">

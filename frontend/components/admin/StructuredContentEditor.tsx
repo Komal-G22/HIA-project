@@ -48,8 +48,9 @@ function ImageField({ label, value, onChange }: { label: string; value: string; 
   const fileInput = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
-  const [previewFailed, setPreviewFailed] = useState(false);
   const url = value.trim();
+  const [failedPreviewUrl, setFailedPreviewUrl] = useState<string | null>(null);
+  const previewFailed = failedPreviewUrl === url;
 
   const upload = async (file: File | undefined) => {
     if (!file) return;
@@ -64,7 +65,7 @@ function ImageField({ label, value, onChange }: { label: string; value: string; 
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.asset?.url) throw new Error(data.error || 'Failed to upload image.');
       onUploaded?.(data.asset);
-      setPreviewFailed(false);
+      setFailedPreviewUrl(null);
       onChange(data.asset.url);
     } catch (uploadError) {
       setError(uploadError instanceof Error ? uploadError.message : 'Failed to upload image.');
@@ -81,7 +82,7 @@ function ImageField({ label, value, onChange }: { label: string; value: string; 
         <div className="flex h-28 w-full shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-white sm:w-44">
           {url && !previewFailed ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={url} alt="" className="h-full w-full object-cover" onError={() => setPreviewFailed(true)} />
+            <img src={url} alt="" className="h-full w-full bg-white object-contain p-1" onError={() => setFailedPreviewUrl(url)} />
           ) : (
             <span className="px-2 text-center text-[11px] text-slate-400">
               {url ? 'Preview unavailable' : 'No image selected'}
@@ -111,7 +112,7 @@ function ImageField({ label, value, onChange }: { label: string; value: string; 
                 aria-label={`Choose ${label} from media library`}
                 onChange={(event) => {
                   if (!event.target.value) return;
-                  setPreviewFailed(false);
+                  setFailedPreviewUrl(null);
                   onChange(event.target.value);
                 }}
                 className="min-w-0 max-w-full rounded-lg border border-slate-300 px-2 py-1.5 text-[11px]"
@@ -138,7 +139,7 @@ function ImageField({ label, value, onChange }: { label: string; value: string; 
             type="text"
             value={value}
             onChange={(event) => {
-              setPreviewFailed(false);
+              setFailedPreviewUrl(null);
               onChange(event.target.value);
             }}
             placeholder="Image address (https://… or /images/…)"

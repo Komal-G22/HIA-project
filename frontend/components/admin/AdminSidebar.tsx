@@ -62,6 +62,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
     { label: 'Industries', href: '/admin/content?key=industries_cms#homepage', icon: Building2 },
     { label: 'Members Directory', href: '/admin/members', icon: Contact },
     { label: 'Events', href: '/admin/events', icon: Calendar },
+    { label: 'Programs', href: '/admin/programs', icon: BookOpen },
     { label: 'Announcements', href: '/admin/announcements', icon: Megaphone },
     { label: 'Resources', href: '/admin/resources', icon: FileText },
     { label: 'Jobs and Opportunities', href: '/admin/opportunities', icon: BriefcaseBusiness },

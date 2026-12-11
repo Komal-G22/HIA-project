@@ -26,15 +26,35 @@ export async function GET(req: Request) {
     const publicRequest = searchParams.get('public') === 'true';
     const key = searchParams.get('key');
     if (publicRequest) {
-      const assets = await prisma.mediaAsset.findMany({
-        where: {
-          isRemoved: false,
-          ...(key ? { key } : {}),
-        },
-        orderBy: { createdAt: 'desc' },
-        take: key ? 1 : 100,
+      // The public media endpoint exists for the shared website logo only.
+      // Exposing arbitrary keys here would reveal URLs for draft CMS uploads.
+      if (key !== 'logo') {
+        return NextResponse.json({ assets: [] }, { headers: { 'Cache-Control': 'no-store' } });
+      }
+      const [logoAssets, publishedContent] = await Promise.all([
+        prisma.mediaAsset.findMany({
+          where: { isRemoved: false, key },
+          orderBy: { createdAt: 'desc' },
+          take: 100,
+        }),
+        prisma.siteContent.findMany({
+          where: { isPublished: true },
+          select: { value: true },
+        }),
+      ]);
+      const publishedValues = publishedContent.map((content: { value: string }) => {
+        try { return JSON.parse(content.value); } catch { return content.value; }
       });
-      return NextResponse.json({ assets });
+      const isReferenced = (value: unknown, url: string): boolean => {
+        if (value === url) return true;
+        if (Array.isArray(value)) return value.some((item) => isReferenced(item, url));
+        if (value && typeof value === 'object') return Object.values(value).some((item) => isReferenced(item, url));
+        return false;
+      };
+      const assets = logoAssets.filter((asset: { url: string }) =>
+        publishedValues.some((value: unknown) => isReferenced(value, asset.url))
+      ).slice(0, 1);
+      return NextResponse.json({ assets }, { headers: { 'Cache-Control': 'no-store' } });
     }
 
     const user = await getCurrentUser();

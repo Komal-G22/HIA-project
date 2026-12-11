@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import SafeImage from '@/frontend/components/common/SafeImage';
 import { ArrowDown, ArrowUp, ImagePlus, Loader2, Plus, Save, Trash2, UserRound, X } from 'lucide-react';
 import { LEADERSHIP_CATEGORIES, LEADERSHIP_CATEGORY_IDS, type LeadershipCategoryId } from '@/lib/cms/leadership';
 
@@ -292,7 +293,7 @@ export default function LeadershipCategoriesAdminPage() {
           {orderedMembers.map((member, index) => (
             <article key={member.id} className="grid gap-4 rounded-xl border border-slate-200 p-4 sm:grid-cols-[5rem_minmax(0,1fr)_auto] sm:items-center">
               <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-full bg-slate-100">
-                {member.photoUrl ? <img src={member.photoUrl} alt={`Portrait of ${member.name}`} className="h-full w-full object-cover" /> : <UserRound className="h-8 w-8 text-slate-400" aria-hidden="true" />}
+                {member.photoUrl ? <SafeImage src={member.photoUrl} alt={`Portrait of ${member.name}`} className="h-full w-full object-contain p-2" /> : <UserRound className="h-8 w-8 text-slate-400" aria-hidden="true" />}
               </div>
               <div className="min-w-0">
                 <h3 className="break-words font-bold text-navy-900">{member.name}</h3>
@@ -320,7 +321,7 @@ export default function LeadershipCategoriesAdminPage() {
             <div className="grid gap-5 lg:grid-cols-[12rem_minmax(0,1fr)]">
               <div>
                 <div className="flex h-44 w-full items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white">
-                  {photoPreview || editing.photoUrl ? <img src={photoPreview || editing.photoUrl} alt="Member photograph preview" className="h-full w-full object-cover" /> : <UserRound className="h-12 w-12 text-slate-300" aria-hidden="true" />}
+                  {photoPreview || editing.photoUrl ? <SafeImage src={photoPreview || editing.photoUrl} alt="Member photograph preview" className="h-full w-full object-contain p-2" /> : <UserRound className="h-12 w-12 text-slate-300" aria-hidden="true" />}
                 </div>
                 <label className="mt-3 flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-royal-700 bg-white px-3 py-2 text-xs font-bold text-royal-800 hover:bg-royal-50">
                   <ImagePlus className="h-4 w-4" /> {editing.photoUrl ? 'Replace photograph' : 'Upload photograph'}

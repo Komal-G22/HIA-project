@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import SafeImage from '@/frontend/components/common/SafeImage';
 import {
   ShieldAlert,
   GraduationCap,
@@ -122,7 +123,7 @@ export default function ProgramsPage() {
               >
                 <div>
                   <div className="relative h-48 bg-slate-200">
-                    <img src={prog.image || 'https://images.unsplash.com/photo-1581092335397-9583fe92d232?w=600&auto=format&fit=crop&q=80'} alt={prog.title} className="w-full h-full object-cover" />
+                    <SafeImage src={prog.image || 'https://images.unsplash.com/photo-1581092335397-9583fe92d232?w=600&auto=format&fit=crop&q=80'} alt={prog.title} className="w-full h-full object-cover" />
                     <div className="absolute top-3 left-3 bg-navy-900/90 text-lime font-bold text-xs px-2.5 py-1 rounded shadow">
                       {prog.category}
                     </div>
