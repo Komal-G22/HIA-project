@@ -6,6 +6,7 @@ import { useLocale } from 'next-intl';
 import { ABOUT_PAGE_DEFAULTS } from '@/lib/cms/siteContentDefaults';
 import { contentWithFallback } from '@/lib/cms/contentFallback';
 import { LEADERSHIP_CATEGORY_IDS, type LeadershipCategoryId } from '@/lib/cms/leadership';
+import { officeBearerBiographyForLocale } from '@/lib/cms/officeBearerContent';
 import {
   Building2,
   Target,
@@ -20,13 +21,14 @@ import {
   UserRound,
 } from 'lucide-react';
 
-function OfficeBearerCard({ bearer }: { bearer: any }) {
+function OfficeBearerCard({ bearer, locale }: { bearer: any; locale: string }) {
   const [imageFailed, setImageFailed] = useState(false);
   const photoUrl = typeof bearer.image === 'string' ? bearer.image.trim() : '';
+  const biography = officeBearerBiographyForLocale(bearer, locale);
 
   return (
-    <article className="bg-white rounded-2xl border border-slate-200 p-6 text-center shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-lg">
-      <div className="w-28 h-28 rounded-full mx-auto mb-5 overflow-hidden border-[3px] border-royal-700 bg-slate-100 shadow-md">
+    <article className="flex h-full flex-col items-center rounded-2xl border border-slate-200 bg-white p-5 text-center shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-lg">
+      <div className="mb-4 h-28 w-28 shrink-0 overflow-hidden rounded-full border-[3px] border-royal-700 bg-slate-100 shadow-md">
         {photoUrl && !imageFailed ? (
           <img
             src={photoUrl}
@@ -44,10 +46,11 @@ function OfficeBearerCard({ bearer }: { bearer: any }) {
           </div>
         )}
       </div>
-      <h4 className="font-bold text-navy-900 text-base leading-tight mb-2">{bearer.name}</h4>
+      <h4 className="mb-2 font-bold leading-tight text-navy-900">{bearer.name}</h4>
       <span className="inline-block px-3 py-1 rounded-full bg-royal-50 text-royal-800 text-xs font-bold">
         {bearer.designation}
       </span>
+      {biography && <p className="mt-3 line-clamp-4 text-xs leading-relaxed text-slate-600">{biography}</p>}
     </article>
   );
 }
@@ -374,7 +377,7 @@ export default function AboutPage() {
             {officeBearers.length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
                 {officeBearers.map((bearer: any, idx: number) => (
-                  <OfficeBearerCard key={`${bearer.designation}-${idx}`} bearer={bearer} />
+                  <OfficeBearerCard key={`${bearer.designation}-${idx}`} bearer={bearer} locale={locale} />
                 ))}
               </div>
             ) : (

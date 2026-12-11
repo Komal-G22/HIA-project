@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import StructuredContentEditor, { MediaLibraryProvider } from '@/frontend/components/admin/StructuredContentEditor';
 import { ABOUT_PPT_DRAFT } from '@/lib/cms/aboutPptDraft';
+import { officeBearerValueForSave, withOfficeBearerBiography } from '@/lib/cms/officeBearerContent';
 
 const CMS_PAGE_OPTIONS = [
   { key: 'home_hero', title: 'Homepage Hero', section: 'HOME' },
@@ -129,6 +130,8 @@ export default function AdminContentPage() {
   const [stats, setStats] = useState<any>({});
 
   const [officeBearers, setOfficeBearers] = useState<any[]>([]);
+  const [officeBearerFormat, setOfficeBearerFormat] = useState<'array' | 'object'>('object');
+  const [officeBearerEnvelope, setOfficeBearerEnvelope] = useState<Record<string, any>>({});
   const [officeBearerUpload, setOfficeBearerUpload] = useState<{ index: number; progress: number } | null>(null);
   const [officeBearerMessage, setOfficeBearerMessage] = useState('');
   const [officeBearerTeamName, setOfficeBearerTeamName] = useState('');
@@ -185,11 +188,15 @@ export default function AdminContentPage() {
         if (data.contents.office_bearers_2026_2028) {
           const bearerContent = data.contents.office_bearers_2026_2028;
           if (Array.isArray(bearerContent)) {
-            setOfficeBearers(bearerContent);
+            setOfficeBearerFormat('array');
+            setOfficeBearerEnvelope({});
+            setOfficeBearers(bearerContent.map((bearer) => withOfficeBearerBiography(bearer || {})));
           } else if (bearerContent && Array.isArray(bearerContent.officeBearers)) {
-            setOfficeBearerTeamName(bearerContent.teamName || '');
-            setOfficeBearerTenure(bearerContent.tenure || '');
-            setOfficeBearers(bearerContent.officeBearers);
+            setOfficeBearerFormat('object');
+            setOfficeBearerEnvelope(bearerContent);
+            setOfficeBearerTeamName(typeof bearerContent.teamName === 'string' ? bearerContent.teamName : '');
+            setOfficeBearerTenure(typeof bearerContent.tenure === 'string' ? bearerContent.tenure : '');
+            setOfficeBearers(bearerContent.officeBearers.map((bearer: any) => withOfficeBearerBiography(bearer || {})));
           }
         }
         if (data.contents.management_committee_2026_2028) setManagementCommittee(data.contents.management_committee_2026_2028);
@@ -260,11 +267,12 @@ export default function AdminContentPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           key: 'office_bearers_2026_2028',
-          value: {
-            teamName: officeBearerTeamName,
-            tenure: officeBearerTenure,
-            officeBearers,
-          },
+          value: officeBearerValueForSave(
+            officeBearerFormat === 'array' ? [] : officeBearerEnvelope,
+            officeBearerTeamName,
+            officeBearerTenure,
+            officeBearers
+          ),
         }),
       });
       const result = await response.json().catch(() => ({}));
@@ -780,7 +788,9 @@ export default function AdminContentPage() {
                 <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
                   <label className="block font-bold text-slate-700">Name<input type="text" value={ob.name || ''} onChange={(e) => setOfficeBearers((current) => current.map((item, itemIndex) => itemIndex === idx ? { ...item, name: e.target.value } : item))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal" /></label>
                   <label className="block font-bold text-slate-700">Designation<input type="text" value={ob.designation || ''} onChange={(e) => setOfficeBearers((current) => current.map((item, itemIndex) => itemIndex === idx ? { ...item, designation: e.target.value } : item))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal" /></label>
-                  <label className="block font-bold text-slate-700 sm:col-span-2">Optional image URL<input type="url" value={ob.image?.startsWith('blob:') ? '' : ob.image || ''} onChange={(e) => setOfficeBearers((current) => current.map((item, itemIndex) => itemIndex === idx ? { ...item, image: e.target.value } : item))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal" placeholder="https://…" /></label>
+                  <label className="block font-bold text-slate-700 sm:col-span-2">Biography (English)<textarea rows={3} maxLength={2000} value={ob.biography?.en || ''} onChange={(e) => setOfficeBearers((current) => current.map((item, itemIndex) => itemIndex === idx ? { ...item, biography: { ...(item.biography || {}), en: e.target.value } } : item))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal" /></label>
+                  <label className="block font-bold text-slate-700 sm:col-span-2">ಜೀವನಚರಿತ್ರೆ (ಕನ್ನಡ)<textarea rows={3} maxLength={2000} value={ob.biography?.kn || ''} onChange={(e) => setOfficeBearers((current) => current.map((item, itemIndex) => itemIndex === idx ? { ...item, biography: { ...(item.biography || {}), kn: e.target.value } } : item))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal" /></label>
+                  <label className="block font-bold text-slate-700 sm:col-span-2">Optional image URL<input type="url" value={typeof ob.image === 'string' && ob.image.startsWith('blob:') ? '' : typeof ob.image === 'string' ? ob.image : ''} onChange={(e) => setOfficeBearers((current) => current.map((item, itemIndex) => itemIndex === idx ? { ...item, image: e.target.value } : item))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal" placeholder="https://…" /></label>
                   <button type="button" onClick={() => setOfficeBearers((current) => current.filter((_, itemIndex) => itemIndex !== idx))} className="justify-self-start rounded-lg px-3 py-2 text-[11px] font-bold text-red-600 hover:bg-red-50">Remove office bearer</button>
                 </div>
               </div>
@@ -788,7 +798,7 @@ export default function AdminContentPage() {
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <button type="button" onClick={() => setOfficeBearers((current) => [...current, { name: '', designation: '', image: '' }])} className="rounded-lg border border-slate-300 bg-white px-4 py-2 font-bold text-slate-700 hover:bg-slate-50">Add office bearer</button>
+            <button type="button" onClick={() => setOfficeBearers((current) => [...current, { name: '', designation: '', image: '', biography: { en: '', kn: '' } }])} className="rounded-lg border border-slate-300 bg-white px-4 py-2 font-bold text-slate-700 hover:bg-slate-50">Add office bearer</button>
             <p role="status" className="text-xs text-slate-600">{officeBearerMessage}</p>
           </div>
 
@@ -804,11 +814,13 @@ export default function AdminContentPage() {
                   if (!response.ok) throw new Error(result.error || 'Could not reload saved office bearer details.');
                   const saved = result.content;
                   if (Array.isArray(saved)) {
-                    setOfficeBearers(saved);
-                    setOfficeBearerTeamName('');
-                    setOfficeBearerTenure('');
+                    setOfficeBearerFormat('array');
+                    setOfficeBearerEnvelope({});
+                    setOfficeBearers(saved.map((bearer: any) => withOfficeBearerBiography(bearer || {})));
                   } else {
-                    setOfficeBearers(Array.isArray(saved?.officeBearers) ? saved.officeBearers : []);
+                    setOfficeBearerFormat('object');
+                    setOfficeBearerEnvelope(saved && typeof saved === 'object' ? saved : {});
+                    setOfficeBearers(Array.isArray(saved?.officeBearers) ? saved.officeBearers.map((bearer: any) => withOfficeBearerBiography(bearer || {})) : []);
                     setOfficeBearerTeamName(typeof saved?.teamName === 'string' ? saved.teamName : '');
                     setOfficeBearerTenure(typeof saved?.tenure === 'string' ? saved.tenure : '');
                   }
