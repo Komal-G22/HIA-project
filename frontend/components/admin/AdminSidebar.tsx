@@ -22,6 +22,7 @@ import {
   Contact,
   FileText,
   KeyRound,
+  Users,
 } from 'lucide-react';
 import LanguageSwitcher from '@/frontend/components/layout/LanguageSwitcher';
 import { Avatar } from '@/frontend/components/common/Avatar';
@@ -57,6 +58,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   const websiteNav = [
     { label: 'Homepage Editor', href: '/admin/content?key=home_hero#homepage', icon: LayoutDashboard },
     { label: 'Who We Are', href: '/admin/content?key=about_cms#homepage', icon: BookOpen },
+    { label: 'Leadership Categories', href: '/admin/content/leadership', icon: Users },
     { label: 'Industries', href: '/admin/content?key=industries_cms#homepage', icon: Building2 },
     { label: 'Members Directory', href: '/admin/members', icon: Contact },
     { label: 'Events', href: '/admin/events', icon: Calendar },

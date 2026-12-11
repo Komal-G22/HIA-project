@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useLocale } from 'next-intl';
 import { ABOUT_PAGE_DEFAULTS } from '@/lib/cms/siteContentDefaults';
 import { contentWithFallback } from '@/lib/cms/contentFallback';
+import { LEADERSHIP_CATEGORY_IDS, type LeadershipCategoryId } from '@/lib/cms/leadership';
 import {
   Building2,
   Target,
@@ -51,6 +52,33 @@ function OfficeBearerCard({ bearer }: { bearer: any }) {
   );
 }
 
+const LEADERSHIP_CATEGORY_COPY: Record<LeadershipCategoryId, { en: string; kn: string }> = {
+  key_people: { en: 'Key People', kn: 'ಪ್ರಮುಖ ವ್ಯಕ್ತಿಗಳು' },
+  previous_leaders: { en: 'Previous Leaders of HIA', kn: 'HIAಯ ಹಿಂದಿನ ನಾಯಕರು' },
+  management_committee: { en: 'Management Committee (2026–2028)', kn: 'ನಿರ್ವಹಣಾ ಸಮಿತಿ (2026–2028)' },
+  advisory_team: { en: 'Advisory Team', kn: 'ಸಲಹಾ ತಂಡ' },
+};
+function LeadershipMemberCard({ member, locale }: { member: any; locale: string }) {
+  const [imageFailed, setImageFailed] = useState(false);
+  const biography = typeof member.biography === 'string' ? member.biography.trim() : '';
+  return (
+    <article className="flex h-full flex-col items-center rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-lg">
+      <div className="mb-5 h-28 w-28 shrink-0 overflow-hidden rounded-full border-[3px] border-royal-700 bg-slate-100 shadow-md">
+        {member.photoUrl && !imageFailed ? (
+          <img src={member.photoUrl} alt={`Portrait of ${member.name}`} className="h-full w-full object-cover" onError={() => setImageFailed(true)} />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center bg-gradient-to-b from-slate-100 to-slate-200 text-slate-500" role="img" aria-label={locale === 'kn' ? `${member.name} ಅವರ ಛಾಯಾಚಿತ್ರ ಲಭ್ಯವಿಲ್ಲ` : `Photograph not available for ${member.name}`}>
+            <UserRound className="h-12 w-12" strokeWidth={1.5} />
+          </div>
+        )}
+      </div>
+      <h4 className="mb-2 text-base font-bold leading-tight text-navy-900">{member.name}</h4>
+      <span className="inline-block rounded-full bg-royal-50 px-3 py-1 text-xs font-bold text-royal-800">{member.designation}</span>
+      {biography && <p className="mt-4 text-sm leading-relaxed text-slate-600">{biography}</p>}
+    </article>
+  );
+}
+
 function mergeAboutContent(saved: any, locale: string) {
   const localized =
     saved && typeof saved === 'object' && saved[locale] && typeof saved[locale] === 'object'
@@ -64,15 +92,22 @@ export default function AboutPage() {
   const [teamName, setTeamName] = useState('Team Sankalana');
   const [tenure, setTenure] = useState('2026–2028');
   const [officeBearers, setOfficeBearers] = useState<any[]>([]);
-  const [managementCommittee, setManagementCommittee] = useState<any[]>([]);
   const [charterMembers, setCharterMembers] = useState<any[]>([]);
+  const [leadershipCategories, setLeadershipCategories] = useState<Record<string, any>>({});
   const [aboutCms, setAboutCms] = useState<any>(() => mergeAboutContent({}, locale));
 
   useEffect(() => {
     const fetchContent = async () => {
       try {
-        const res = await fetch('/api/content', { cache: 'no-store' });
+        const [res, leadershipRes] = await Promise.all([
+          fetch('/api/content', { cache: 'no-store' }),
+          fetch(`/api/leadership?locale=${locale}`, { cache: 'no-store' }),
+        ]);
         const data = await res.json();
+        if (leadershipRes.ok) {
+          const leadershipData = await leadershipRes.json();
+          setLeadershipCategories(leadershipData.categories || {});
+        }
 
         if (data.contents) {
           const bearerContent = data.contents.office_bearers_2026_2028;
@@ -84,9 +119,6 @@ export default function AboutPage() {
             setOfficeBearers(bearerContent.officeBearers);
           }
 
-          if (Array.isArray(data.contents.management_committee_2026_2028)) {
-            setManagementCommittee(data.contents.management_committee_2026_2028);
-          }
           if (Array.isArray(data.contents.charter_members)) {
             setCharterMembers(data.contents.charter_members);
           }
@@ -174,6 +206,11 @@ export default function AboutPage() {
               }`}
             >
               {item.label}
+            </a>
+          ))}
+          {LEADERSHIP_CATEGORY_IDS.filter((id) => id !== 'management_committee').map((id) => (
+            <a key={id} href={`#leadership-${id.replace(/_/g, '-')}`} className="whitespace-nowrap py-1 text-slate-600 hover:text-royal-800">
+              {LEADERSHIP_CATEGORY_COPY[id][locale === 'kn' ? 'kn' : 'en']}
             </a>
           ))}
         </div>
@@ -347,32 +384,34 @@ export default function AboutPage() {
             )}
           </section>
 
-          {/* Sub-section B: Management Committee 2026–2028 */}
-          <section
-            id="management-committee"
-            style={{ display: isSectionVisible('managementCommittee') ? undefined : 'none' }}
-            className="mb-16"
-          >
-            <div className="mb-6 pb-3 border-b border-slate-200">
-              <h3 className="text-2xl font-black text-navy-900">{aboutCms.leadership.committeeHeading}</h3>
-              <p className="text-xs text-slate-500">{aboutCms.leadership.committeeDescription}</p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-              {managementCommittee.map((mc: any, idx: number) => (
-                <div key={idx} className="bg-white rounded-xl border border-slate-200 p-4 flex items-center gap-3 shadow-sm">
-                  <div className="w-10 h-10 rounded-lg bg-navy-900 text-lime font-bold flex items-center justify-center shrink-0">
-                    {idx + 1}
-                  </div>
-                  <div>
-                    <h4 className="text-sm font-bold text-navy-900">{mc.name}</h4>
-                    <p className="text-xs font-medium text-royal-700">{mc.role}</p>
-                    <p className="text-xs text-slate-500">{mc.company}</p>
-                  </div>
+          {/* Leadership categories are independently stored in the existing SiteContent CMS. */}
+          {LEADERSHIP_CATEGORY_IDS.map((categoryId) => {
+            const category = leadershipCategories[categoryId] || { description: '', members: [] };
+            const title = LEADERSHIP_CATEGORY_COPY[categoryId][locale === 'kn' ? 'kn' : 'en'];
+            const members = Array.isArray(category.members) ? category.members : [];
+            return (
+              <section
+                key={categoryId}
+                id={categoryId === 'management_committee' ? 'management-committee' : `leadership-${categoryId.replace(/_/g, '-')}`}
+                style={categoryId === 'management_committee' ? { display: isSectionVisible('managementCommittee') ? undefined : 'none' } : undefined}
+                className="mb-16"
+              >
+                <div className="mb-6 border-b border-slate-200 pb-3">
+                  <h3 className="text-2xl font-black text-navy-900">{title}</h3>
+                  {category.description && <p className="mt-1 text-sm text-slate-600">{category.description}</p>}
                 </div>
-              ))}
-            </div>
-          </section>
+                {members.length > 0 ? (
+                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                    {members.map((member: any) => <LeadershipMemberCard key={member.id} member={member} locale={locale} />)}
+                  </div>
+                ) : (
+                  <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-8 text-center text-sm text-slate-500">
+                    {locale === 'kn' ? 'ಈ ವಿಭಾಗದ ವಿವರಗಳನ್ನು ಶೀಘ್ರದಲ್ಲೇ ಪ್ರಕಟಿಸಲಾಗುತ್ತದೆ.' : 'No members have been published in this section yet.'}
+                  </div>
+                )}
+              </section>
+            );
+          })}
 
           {/* Sub-section C: Charter Members */}
           <section

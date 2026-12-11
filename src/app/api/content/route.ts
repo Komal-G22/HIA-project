@@ -408,6 +408,7 @@ export async function PUT(req: Request) {
           office_bearers_2026_2028: ['/about'],
           management_committee_2026_2028: ['/about'],
           charter_members: ['/about'],
+          leadership_categories: ['/about'],
           industries_cms: ['/industries'],
           contact_details: ['/contact'],
           website_messages: ['/'],
