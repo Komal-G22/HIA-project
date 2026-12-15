@@ -372,7 +372,9 @@ async function run() {
   assert.equal(response.status, 400, 'Google login requires the HttpOnly nonce cookie');
 
   const loginPage = fs.readFileSync(path.join(root, 'src/app/(dashboard)/auth/page.tsx'), 'utf8');
-  assert.match(loginPage, /GoogleSignInButton/, 'Existing login page renders Google Sign-In');
+  const registrationPage = fs.readFileSync(path.join(root, 'src/app/(dashboard)/auth/register/page.tsx'), 'utf8');
+  assert.doesNotMatch(loginPage, /GoogleSignInButton|Continue with Google|or use your HIA password/i, 'Login page does not render Google Sign-In');
+  assert.doesNotMatch(registrationPage, /GoogleSignInButton|Continue with Google|or use your HIA password/i, 'Registration page does not render Google Sign-In');
   assert.match(loginPage, /Sign In to Portal/, 'Existing password login remains available');
   assert.match(loginPage, /Forgot Password/, 'Password recovery remains available');
   assert.doesNotMatch(loginPage, /Apply for New Membership/, 'Membership tab is removed from login only');

@@ -8,7 +8,6 @@ import {
   FieldValidationMessage,
   useFieldValidation,
 } from '@/components/forms/validation';
-import GoogleSignInButton from '@/frontend/components/auth/GoogleSignInButton';
 import {
   Building2,
   Lock,
@@ -149,13 +148,6 @@ function AuthContent() {
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
         <div className="bg-white py-8 px-4 shadow-xl border border-slate-200 sm:rounded-2xl sm:px-10">
           <div className="space-y-6">
-            <GoogleSignInButton redirectUrl={redirectUrl} />
-            <div className="flex items-center gap-3 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-              <span className="h-px flex-1 bg-slate-200" />
-              or use your HIA password
-              <span className="h-px flex-1 bg-slate-200" />
-            </div>
-
             <form onSubmit={handleLogin} className="space-y-5">
 
               {/* Error Message */}
