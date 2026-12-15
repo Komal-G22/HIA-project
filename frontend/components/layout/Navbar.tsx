@@ -376,7 +376,7 @@ export default function Navbar() {
                 </div>
 
                 <p className="text-[10px] sm:text-xs font-semibold text-slate-600 mt-1 whitespace-nowrap">
-                  Harohalli Industrial Association
+                  Harohalli Industrial Association<sup className="ml-0.5 align-super text-[0.65em] leading-none">®</sup>
                 </p>
 
               </div>
