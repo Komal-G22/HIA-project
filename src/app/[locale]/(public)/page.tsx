@@ -2,6 +2,7 @@ import React from 'react';
 import { getLocale, getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import SafeImage from '@/frontend/components/common/SafeImage';
+import { CompanyLogo } from '@/frontend/components/company/CompanyProfileHeader';
 import {
   Building2,
   Users,
@@ -435,6 +436,7 @@ export default async function HomePage() {
             <p className="text-3xl font-black text-navy-900 tracking-tight">
               {t('atGlance')}
             </p>
+            <p className="mt-2 text-xs text-slate-500">{t('demoFiguresNote')}</p>
           </div>
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
@@ -618,14 +620,7 @@ export default async function HomePage() {
                   </div>
 
                   <div className="flex items-center gap-3 mb-3">
-                    <div className="w-12 h-12 rounded-lg bg-slate-100 border border-slate-200 overflow-hidden shrink-0">
-                      <SafeImage
-                        src={company.logo || 'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?w=100&auto=format&fit=crop&q=80'}
-                        alt={company.name}
-                        data-no-translate="true"
-                        className="w-full h-full bg-white object-contain p-1"
-                      />
-                    </div>
+                    <CompanyLogo company={company} size="md" />
                     <h3 className="font-bold text-navy-900 leading-tight" data-no-translate="true">
                       {company.name}
                     </h3>

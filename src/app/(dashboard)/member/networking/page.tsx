@@ -2,11 +2,11 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { CompanyLogo } from '@/frontend/components/company/CompanyProfileHeader';
 import {
   Users,
   Search,
   Send,
-  Building2,
   Mail,
   MapPin,
   FileText,
@@ -221,7 +221,10 @@ export default function MemberNetworkingPage() {
                   </span>
                 </div>
 
-                <h3 className="font-bold text-navy-900 text-base mb-1" data-no-translate="true">{company.name}</h3>
+                <div className="mb-2 flex min-w-0 items-center gap-3">
+                  <CompanyLogo company={company} size="sm" />
+                  <h3 className="min-w-0 break-words font-bold text-base text-navy-900" data-no-translate="true">{company.name}</h3>
+                </div>
                 <p className="text-xs text-slate-500 mb-3 flex items-center gap-1">
                   <MapPin className="w-3.5 h-3.5 text-royal-700 shrink-0" />
                   <span className="truncate" data-no-translate="true">{company.address}</span>

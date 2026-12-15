@@ -7,6 +7,9 @@ import knMessages from '@/messages/kn.json';
 
 const BASE_MESSAGES = { en: enMessages, kn: knMessages };
 const EDITABLE_NAMESPACES = ['navigation', 'footer', 'home'] as const;
+const CANONICAL_NAVIGATION_LABELS = [
+  'home', 'about', 'industries', 'members', 'events', 'resources', 'jobs', 'contact',
+];
 
 type MessageObject = { [key: string]: string | MessageObject };
 
@@ -16,7 +19,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function mergeEditableMessages(
   base: string | MessageObject,
-  override: unknown
+  override: unknown,
+  lockedKeys: string[] = []
 ): string | MessageObject {
   if (typeof base === 'string') {
     return typeof override === 'string' && override.length <= 20_000 ? override : base;
@@ -26,7 +30,7 @@ function mergeEditableMessages(
   return Object.fromEntries(
     Object.entries(base).map(([key, value]) => [
       key,
-      mergeEditableMessages(value, override[key]),
+      lockedKeys.includes(key) ? value : mergeEditableMessages(value, override[key]),
     ])
   ) as MessageObject;
 }
@@ -53,7 +57,8 @@ export const getPublicMessageCatalog = cache(async () => {
       for (const namespace of EDITABLE_NAMESPACES) {
         nextMessages[namespace] = mergeEditableMessages(
           catalog[locale][namespace],
-          localized[namespace]
+          localized[namespace],
+          namespace === 'navigation' ? CANONICAL_NAVIGATION_LABELS : []
         );
       }
       catalog[locale] = nextMessages;

@@ -82,7 +82,7 @@ export default function ResourcesPage() {
               Official Repository
             </span>
             <h1 className="text-4xl font-black text-white tracking-tight leading-tight mb-3">
-              Resources & Downloads
+              Resources
             </h1>
             <p className="text-slate-300 text-base leading-relaxed">
               Access statutory industrial policies, KIADB building regulations, KSPCB guidelines,

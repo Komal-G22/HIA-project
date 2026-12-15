@@ -615,6 +615,14 @@ export default function Navbar() {
                   <div className="bg-white rounded-xl shadow-xl border border-slate-200 py-2 space-y-0.5">
 
                     <LocaleLink
+                      href="/about"
+                      onClick={() => setAboutDropdownOpen(false)}
+                      className={dropdownItemClass}
+                    >
+                      {t('aboutOverview')}
+                    </LocaleLink>
+
+                    <LocaleLink
                       href="/about#overview"
                       onClick={() => setAboutDropdownOpen(false)}
                       className={dropdownItemClass}
@@ -635,7 +643,7 @@ export default function Navbar() {
                       onClick={() => setAboutDropdownOpen(false)}
                       className={dropdownItemClass}
                     >
-                      Management Committee
+                      {t('managementCommittee')}
                     </LocaleLink>
 
                     <LocaleLink
@@ -723,7 +731,7 @@ export default function Navbar() {
                       className={dropdownItemClass}
                     >
                       <span className="font-bold text-navy-900 group-hover:text-royal-800 group-focus-visible:text-royal-800 transition-colors duration-150 block">
-                        {t('eventsCalendar')}
+                        {t('events')}
                       </span>
                       <span className="text-slate-500 group-hover:text-royal-700/90 group-focus-visible:text-royal-700/90 transition-colors duration-150">
                         {t('upcomingConclavesMeetings')}
@@ -855,7 +863,7 @@ export default function Navbar() {
                     onClick={closeMobileMenu}
                     className={mobileSubLink}
                   >
-                    {t('officeBearers')}
+                    {t('officeBearersTerm')}
                   </LocaleLink>
 
                   <LocaleLink
@@ -863,7 +871,7 @@ export default function Navbar() {
                     onClick={closeMobileMenu}
                     className={mobileSubLink}
                   >
-                    Management Committee
+                    {t('managementCommittee')}
                   </LocaleLink>
 
                   <LocaleLink
@@ -906,7 +914,7 @@ export default function Navbar() {
                 onClick={() => setEventsDropdownOpen(!eventsDropdownOpen)}
                 className="w-full flex justify-between items-center px-3 py-2.5 rounded-lg text-sm font-semibold text-slate-700 transition-colors duration-150 hover:text-royal-800 hover:bg-lightBlue-50 focus-visible:outline-none focus-visible:text-royal-800 focus-visible:bg-lightBlue-50"
               >
-                {t('eventsCalendar')}
+                {t('events')}
 
                 <ChevronDown className={`w-4 h-4 transition-transform ${
                   eventsDropdownOpen ? 'rotate-180' : ''

@@ -3,6 +3,8 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { Building2, MapPin, Pencil, ShieldCheck, Calendar, Users, Globe } from 'lucide-react';
+import { shortLocation } from '@/lib/companyLocation';
+export { shortLocation } from '@/lib/companyLocation';
 
 export type CompanyProfile = {
   id: string;
@@ -40,15 +42,9 @@ const STATUS_STYLE: Record<string, string> = {
   SUSPENDED: 'bg-red-50 text-red-700 border-red-200',
 };
 
-/** Short location such as "Harohalli Industrial Area" from a full address. */
-export function shortLocation(address: string): string {
-  const parts = address.split(',').map((part) => part.trim()).filter(Boolean);
-  return parts.slice(0, 2).join(', ') || address;
-}
-
-export function CompanyLogo({ company, size = 'lg' }: { company: Pick<CompanyProfile, 'logo' | 'name'>; size?: 'lg' | 'sm' }) {
+export function CompanyLogo({ company, size = 'lg' }: { company: Pick<CompanyProfile, 'logo' | 'name'>; size?: 'lg' | 'compact' | 'md' | 'sm' | 'xs' }) {
   const [failedLogo, setFailedLogo] = useState<string | null>(null);
-  const box = size === 'lg' ? 'w-20 h-20 sm:w-24 sm:h-24 rounded-2xl text-2xl' : 'w-10 h-10 rounded-lg text-sm';
+  const box = size === 'lg' ? 'w-20 h-20 sm:w-24 sm:h-24 rounded-2xl text-2xl' : size === 'compact' ? 'w-16 h-16 rounded-xl text-lg' : size === 'md' ? 'w-12 h-12 rounded-xl text-base' : size === 'xs' ? 'w-8 h-8 rounded-md text-xs' : 'w-10 h-10 rounded-lg text-sm';
   const initials = company.name
     .split(/\s+/)
     .filter((word) => /^[a-z0-9]/i.test(word))

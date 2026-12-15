@@ -114,7 +114,7 @@ export const ABOUT_PAGE_DEFAULTS = {
 };
 
 export const INDUSTRIES_PAGE_DEFAULTS = {
-  heading: 'Harohalli Industrial Area',
+  heading: 'Harohalli Industrial Association',
   description:
     'A premier industrial manufacturing hub situated along NH-948 in Ramanagara District, developed by the Karnataka Industrial Areas Development Board (KIADB) and nurtured by HIA.',
   heroBadge: 'Karnataka Industrial Corridor',

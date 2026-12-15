@@ -1,4 +1,5 @@
 import React from 'react';
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import SafeImage from '@/frontend/components/common/SafeImage';
 import {
@@ -16,13 +17,25 @@ import {
   MapPin,
   Clock,
   ArrowRight,
-  Info,
   Calendar,
+  HeartPulse,
+  Shirt,
+  Printer,
 } from 'lucide-react';
 import { getLocale } from 'next-intl/server';
 import prisma from '@/backend/db';
 import { INDUSTRIES_PAGE_DEFAULTS } from '@/lib/cms/siteContentDefaults';
 import { contentWithFallback } from '@/lib/cms/contentFallback';
+import { INDUSTRY_CATEGORIES } from '@/lib/industryCategories';
+
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale();
+  const sectionTitle = locale === 'kn' ? 'ಕೈಗಾರಿಕೆಗಳು' : 'Industries';
+  return {
+    title: `${sectionTitle} | Harohalli Industrial Association`,
+    description: 'Explore the industries, infrastructure, and industrial development of Harohalli through Harohalli Industrial Association (HIA).',
+  };
+}
 
 function mergeIndustryContent(defaults: any, saved: any): any {
   return contentWithFallback(defaults, saved);
@@ -44,6 +57,21 @@ export default async function IndustriesPage() {
       ? savedIndustriesCms[locale]
       : savedIndustriesCms;
   const industriesCms = mergeIndustryContent(INDUSTRIES_PAGE_DEFAULTS, localeContent);
+  let memberCounts: Record<string, number> = {};
+  try {
+    const grouped = await prisma.company.groupBy({
+      by: ['sector'],
+      where: { status: 'ACTIVE', isPublic: true, sector: { in: INDUSTRY_CATEGORIES.map((category) => category.en) } },
+      _count: { _all: true },
+    });
+    memberCounts = Object.fromEntries(grouped.map((row) => [row.sector, row._count._all]));
+  } catch (error) {
+    console.warn('[HIA] Industry member counts could not be loaded:', error);
+  }
+  const savedHeading = typeof industriesCms.heading === 'string' ? industriesCms.heading.trim() : '';
+  const pageHeading = !savedHeading || savedHeading === 'Harohalli Industrial Area'
+    ? 'Harohalli Industrial Association'
+    : savedHeading;
   const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
     factory: Factory,
     wrench: Wrench,
@@ -58,21 +86,10 @@ export default async function IndustriesPage() {
     building: Building,
     map: MapPin,
     clock: Clock,
+    health: HeartPulse,
+    shirt: Shirt,
+    printer: Printer,
   };
-  const sectorColors = [
-    'border-l-royal-700',
-    'border-l-navy-900',
-    'border-l-lime-dark',
-    'border-l-amber-600',
-    'border-l-blue-600',
-    'border-l-indigo-600',
-    'border-l-teal-600',
-  ];
-  const sectors = industriesCms.sectors.items.map((sector: any, index: number) => ({
-    ...sector,
-    icon: iconMap[sector.icon] || Factory,
-    color: sectorColors[index % sectorColors.length],
-  }));
   const timeline = industriesCms.timeline.items;
   const sectionOrder = industriesCms.sectionOrder || {
     overview: 0,
@@ -95,7 +112,7 @@ export default async function IndustriesPage() {
               {industriesCms.heroBadge}
             </span>
             <h1 className="text-4xl sm:text-5xl font-black text-white tracking-tight leading-tight mb-4">
-              {industriesCms.heading || 'Harohalli Industrial Area'}
+              {pageHeading}
             </h1>
             <p className="text-slate-300 text-lg leading-relaxed">
               {industriesCms.description ||
@@ -104,16 +121,6 @@ export default async function IndustriesPage() {
           </div>
         </div>
       </section>
-
-      {/* Notice Disclaimer */}
-      {industriesCms.statisticsNotice && <div className="bg-amber-50 border-b border-amber-200 py-3">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center gap-3 text-xs text-amber-800">
-          <Info className="w-4 h-4 shrink-0 text-amber-600" />
-          <span>
-            {industriesCms.statisticsNotice}
-          </span>
-        </div>
-      </div>}
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 flex flex-col gap-16">
         {/* 1. OVERVIEW & TIMELINE */}
@@ -155,54 +162,35 @@ export default async function IndustriesPage() {
           </div>
         </section>}
 
-        {/* 2. INDUSTRIAL SECTORS */}
-        {industriesCms.sections?.sectors?.isVisible !== false && <section
-          style={{ order: getSectionOrder('sectors', 1) }}
-        >
-          <div className="max-w-2xl mb-8">
-            <span className="text-xs font-bold uppercase tracking-wider text-royal-800">{industriesCms.sectors.badge}</span>
-            <h2 className="text-3xl font-black text-navy-900">{industriesCms.sectors.heading}</h2>
-            <p className="text-sm text-slate-600 mt-1">
-              {industriesCms.sectors.description}
+        <section aria-labelledby="member-industries-heading" className="order-1">
+          <div className="mb-8 max-w-3xl">
+            <span className="text-xs font-bold uppercase tracking-wider text-royal-800">HIA member directory</span>
+            <h2 id="member-industries-heading" className="mt-1 text-3xl font-black text-navy-900">
+              {locale === 'kn' ? 'ಉದ್ಯಮದ ಪ್ರಕಾರ ಸದಸ್ಯ ಕಂಪನಿಗಳು' : 'Explore Members by Industry'}
+            </h2>
+            <p className="mt-2 text-sm text-slate-600">
+              {locale === 'kn' ? 'ಪ್ರಸ್ತುತ ಸಾರ್ವಜನಿಕವಾಗಿ ಪಟ್ಟಿ ಮಾಡಲಾದ HIA ಸದಸ್ಯ ಕಂಪನಿಗಳನ್ನು ಉದ್ಯಮದ ಪ್ರಕಾರ ವೀಕ್ಷಿಸಿ.' : 'Browse currently approved and publicly listed HIA member companies by industry.'}
             </p>
           </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {sectors.map((sector, idx) => {
-              const IconComp = sector.icon;
-              return (
-                <div
-                  key={idx}
-                  className={`bg-white rounded-xl border border-slate-200 border-l-4 ${sector.color} p-6 shadow-sm card-hover-effect flex flex-col justify-between`}
-                >
-                  <div>
-                    <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center text-navy-900 mb-4">
-                      <IconComp className="w-5 h-5" />
-                    </div>
-                    <h3 className="font-bold text-navy-900 text-lg mb-2 leading-tight">
-                      {sector.name}
-                    </h3>
-                    <p className="text-xs text-slate-600 leading-relaxed mb-4">
-                      {sector.description}
-                    </p>
-                  </div>
-
-                  <div className="pt-3 border-t border-slate-100 text-xs">
-                    <div className="flex justify-between items-center text-slate-500 mb-1">
-                      <span>Scale:</span>
-                      <span className="font-semibold text-navy-900">{sector.unitsCount}</span>
-                    </div>
-                    <div className="text-slate-500">
-                      <span className="font-medium text-slate-700">Key outputs:</span> {sector.keyProducts}
-                    </div>
-                  </div>
+          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+            {INDUSTRY_CATEGORIES.map((category) => {
+              const Icon = iconMap[category.icon] || Factory;
+              return <article key={category.id} className="flex flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-royal-50 text-royal-800"><Icon className="h-5 w-5" /></div>
+                <h3 className="text-base font-bold leading-snug text-navy-900">{locale === 'kn' ? category.kn : category.en}</h3>
+                <p className="mt-2 flex-1 text-xs leading-relaxed text-slate-600">{locale === 'kn' ? category.description.kn : category.description.en}</p>
+                <div className="mt-5 flex items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                  <span className="text-xs font-semibold text-slate-600">{memberCounts[category.en] || 0} {locale === 'kn' ? 'ಕಂಪನಿಗಳು' : 'companies'}</span>
+                  <Link href={`/industries/${category.id}`} className="inline-flex items-center gap-1 rounded-lg bg-royal-700 px-3 py-2 text-xs font-bold text-white hover:bg-royal-800">
+                    {locale === 'kn' ? 'ಸದಸ್ಯರನ್ನು ನೋಡಿ' : 'View Members'} <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
                 </div>
-              );
+              </article>;
             })}
           </div>
-        </section>}
+        </section>
 
-        {/* 3. INFRASTRUCTURE & COMMON FACILITIES */}
+        {/* INFRASTRUCTURE & COMMON FACILITIES */}
         {industriesCms.sections?.infrastructure?.isVisible !== false && <section
           style={{ order: getSectionOrder('infrastructure', 2) }}
           className="bg-white rounded-2xl p-8 sm:p-10 border border-slate-200 shadow-sm"
@@ -231,7 +219,7 @@ export default async function IndustriesPage() {
           </div>
         </section>}
 
-        {/* 4. INDUSTRIAL AREA MAP & PHOTO GALLERY */}
+        {/* INDUSTRIAL AREA MAP & PHOTO GALLERY */}
         {industriesCms.sections?.map?.isVisible !== false && <section
           style={{ order: getSectionOrder('map', 3) }}
           className="bg-white rounded-2xl p-8 sm:p-10 border border-slate-200 shadow-sm"

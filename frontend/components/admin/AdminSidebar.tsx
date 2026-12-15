@@ -46,6 +46,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
     { label: 'Overview & Reports', href: '/admin', icon: LayoutDashboard },
     { label: 'Membership Applications', href: '/admin/applications', icon: FileCheck },
     { label: 'Manage Member Companies', href: '/admin/members', icon: Building2 },
+    { label: 'Industry Categories', href: '/admin/industry-categories', icon: Building2 },
     { label: 'Member Logins', href: '/admin/member-logins', icon: KeyRound },
     { label: 'Events & Conclaves', href: '/admin/events', icon: Calendar },
     { label: 'Announcements & Ticker', href: '/admin/announcements', icon: Megaphone },

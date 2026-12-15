@@ -3,13 +3,13 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
+import { CompanyLogo } from '@/frontend/components/company/CompanyProfileHeader';
 import {
   FieldValidationMessage,
   useFieldValidation,
 } from '@/components/forms/validation';
 import {
   Briefcase,
-  Building2,
   MapPin,
   Calendar,
   Clock,
@@ -29,7 +29,6 @@ export default function JobDetailPage() {
   const id = params?.id as string;
 
   const [opp, setOpp] = useState<any>(null);
-  const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   // Application Modal State
@@ -158,18 +157,7 @@ export default function JobDetailPage() {
         <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-sm mb-8">
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
             <div className="flex items-start gap-4">
-              <div className="w-16 h-16 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center shadow-sm">
-                {opp.company?.logo && failedLogoUrl !== opp.company.logo ? (
-                  <img
-                    src={opp.company.logo}
-                    alt={`${opp.company?.name || 'Company'} logo`}
-                    className="w-full h-full bg-white object-contain p-1"
-                    onError={() => setFailedLogoUrl(opp.company.logo)}
-                  />
-                ) : (
-                  <Building2 className="h-8 w-8 text-slate-400" aria-label={`${opp.company?.name || 'Company'} logo unavailable`} />
-                )}
-              </div>
+              <CompanyLogo company={{ logo: opp.company?.logo || null, name: opp.company?.name || 'Company' }} size="compact" />
               <div>
                 <div className="flex items-center gap-2 mb-1.5">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-lime-dark bg-lime/20 px-2.5 py-0.5 rounded border border-lime/30">

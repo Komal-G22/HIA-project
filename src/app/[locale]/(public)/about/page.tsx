@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import SafeImage from '@/frontend/components/common/SafeImage';
+import ProfilePhoto from '@/frontend/components/common/ProfilePhoto';
 import { useLocale } from 'next-intl';
 import { ABOUT_PAGE_DEFAULTS } from '@/lib/cms/siteContentDefaults';
 import { contentWithFallback } from '@/lib/cms/contentFallback';
@@ -23,31 +24,12 @@ import {
 } from 'lucide-react';
 
 function OfficeBearerCard({ bearer, locale }: { bearer: any; locale: string }) {
-  const [failedPhotoUrl, setFailedPhotoUrl] = useState<string | null>(null);
   const photoUrl = typeof bearer.image === 'string' ? bearer.image.trim() : '';
-  const imageFailed = photoUrl !== '' && failedPhotoUrl === photoUrl;
   const biography = officeBearerBiographyForLocale(bearer, locale);
 
   return (
     <article className="flex h-full flex-col items-center rounded-2xl border border-slate-200 bg-white p-5 text-center shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-lg">
-      <div className="mb-4 h-28 w-28 shrink-0 overflow-hidden rounded-full border-[3px] border-royal-700 bg-slate-100 shadow-md">
-        {photoUrl && !imageFailed ? (
-          <img
-            src={photoUrl}
-            alt={`Official portrait of ${bearer.name}`}
-            className="h-full w-full object-contain p-2"
-            onError={() => setFailedPhotoUrl(photoUrl)}
-          />
-        ) : (
-          <div
-            className="w-full h-full flex items-center justify-center bg-gradient-to-b from-slate-100 to-slate-200 text-slate-500"
-            role="img"
-            aria-label={`Official photograph not available for ${bearer.name}`}
-          >
-            <UserRound className="w-12 h-12" strokeWidth={1.5} />
-          </div>
-        )}
-      </div>
+      <ProfilePhoto src={photoUrl} name={bearer.name} size="card" className="mb-4 border-[3px] border-royal-700 shadow-md" />
       <h4 className="mb-2 font-bold leading-tight text-navy-900">{bearer.name}</h4>
       <span className="inline-block px-3 py-1 rounded-full bg-royal-50 text-royal-800 text-xs font-bold">
         {bearer.designation}
@@ -64,21 +46,11 @@ const LEADERSHIP_CATEGORY_COPY: Record<LeadershipCategoryId, { en: string; kn: s
   advisory_team: { en: 'Advisory Team', kn: 'ಸಲಹಾ ತಂಡ' },
 };
 function LeadershipMemberCard({ member, locale }: { member: any; locale: string }) {
-  const [failedPhotoUrl, setFailedPhotoUrl] = useState<string | null>(null);
   const photoUrl = typeof member.photoUrl === 'string' ? member.photoUrl : '';
-  const imageFailed = Boolean(photoUrl && failedPhotoUrl === photoUrl);
   const biography = typeof member.biography === 'string' ? member.biography.trim() : '';
   return (
     <article className="flex h-full flex-col items-center rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-lg">
-      <div className="mb-5 h-28 w-28 shrink-0 overflow-hidden rounded-full border-[3px] border-royal-700 bg-slate-100 shadow-md">
-        {photoUrl && !imageFailed ? (
-          <img src={photoUrl} alt={`Portrait of ${member.name}`} className="h-full w-full object-contain p-2" onError={() => setFailedPhotoUrl(photoUrl)} />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center bg-gradient-to-b from-slate-100 to-slate-200 text-slate-500" role="img" aria-label={locale === 'kn' ? `${member.name} ಅವರ ಛಾಯಾಚಿತ್ರ ಲಭ್ಯವಿಲ್ಲ` : `Photograph not available for ${member.name}`}>
-            <UserRound className="h-12 w-12" strokeWidth={1.5} />
-          </div>
-        )}
-      </div>
+      <ProfilePhoto src={photoUrl} name={member.name} size="card" fallback="icon" className="mb-5 border-[3px] border-royal-700 bg-gradient-to-b from-slate-100 to-slate-200 text-slate-500 shadow-md" />
       <h4 className="mb-2 text-base font-bold leading-tight text-navy-900">{member.name}</h4>
       <span className="inline-block rounded-full bg-royal-50 px-3 py-1 text-xs font-bold text-royal-800">{member.designation}</span>
       {biography && <p className="mt-4 text-sm leading-relaxed text-slate-600">{biography}</p>}

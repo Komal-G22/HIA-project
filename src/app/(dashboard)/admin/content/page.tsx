@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import SafeImage from '@/frontend/components/common/SafeImage';
+import ProfilePhoto from '@/frontend/components/common/ProfilePhoto';
 import {
   Sliders,
   Save,
@@ -629,7 +630,7 @@ export default function AdminContentPage() {
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mt-6">
           {mediaAssets.map((asset) => (
             <div key={asset.id} className="border border-slate-200 rounded-xl p-2">
-              <SafeImage src={asset.url} alt={asset.altText || asset.originalName || 'CMS media image'} className="w-full h-24 object-cover rounded-lg" />
+              <SafeImage src={asset.url} alt={asset.altText || asset.originalName || 'CMS media image'} className="h-24 w-full rounded-lg bg-white object-contain p-1" />
               <p className="mt-2 truncate text-[10px] font-bold text-slate-600">{asset.key}</p>
               <button type="button" onClick={() => handleRemoveMedia(asset.id)} className="mt-2 text-[10px] text-red-600 font-bold flex items-center gap-1">
                 <Trash2 className="w-3 h-3" /> Remove
@@ -750,7 +751,7 @@ export default function AdminContentPage() {
             {officeBearers.map((ob, idx) => (
               <div key={idx} className="grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-slate-50/60 p-4 sm:grid-cols-[6rem_minmax(0,1fr)]">
                 <div className="flex flex-col items-center gap-2">
-              {ob.image ? <SafeImage src={ob.image} alt={ob.name ? `Photograph of ${ob.name}` : 'Office bearer preview'} className="h-24 w-24 rounded-full border border-slate-200 bg-white object-contain p-2" /> : <div className="flex h-24 w-24 items-center justify-center rounded-full border border-dashed border-slate-300 bg-white text-center text-[10px] text-slate-500">No photo</div>}
+              {ob.image ? <ProfilePhoto src={ob.image} name={ob.name || 'Office bearer'} size="preview" /> : <div className="flex h-20 w-20 items-center justify-center rounded-full border border-dashed border-slate-300 bg-white text-center text-[10px] text-slate-500">No photo</div>}
                   <label className="cursor-pointer rounded-lg border border-royal-700 bg-white px-3 py-2 text-center text-[11px] font-bold text-royal-700 hover:bg-royal-50">
                     {ob.image ? 'Change photo' : 'Select file'}
                     <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={officeBearerUpload !== null} onChange={(event) => {

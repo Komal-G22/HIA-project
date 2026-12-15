@@ -139,7 +139,7 @@ const navigationKeys = [
   'noNotifications',
   'historyVisionMission',
   'officeBearersTerm',
-  'eventsCalendar',
+  'events',
   'upcomingConclavesMeetings',
   'safetySkillingCertifications',
   'jobs',
@@ -225,7 +225,9 @@ check(
 check(navbar.includes("useTranslations('navigation')"), 'Navigation and dropdowns use localized messages');
 check(footer.includes("getTranslations('footer')"), 'Homepage footer uses localized messages');
 
-for (const key of Object.keys(english.footer)) {
+const renderedFooterKeys = new Set([...footer.matchAll(/\bt\('([^']+)'\)/g)].map((match) => match[1]));
+for (const key of renderedFooterKeys) {
+  check(typeof english.footer[key] === 'string' && english.footer[key].trim().length > 0, `English footer message "${key}" is present`);
   if (key === 'administrativeAddress') {
     check(
       kannada.footer[key] === english.footer[key],

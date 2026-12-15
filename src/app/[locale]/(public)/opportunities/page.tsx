@@ -2,13 +2,13 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { CompanyLogo } from '@/frontend/components/company/CompanyProfileHeader';
 import {
   Briefcase,
   Search,
   Filter,
   MapPin,
   Calendar,
-  Building2,
   Clock,
   ArrowRight,
   GraduationCap,
@@ -175,7 +175,7 @@ export default function OpportunitiesPage() {
                   </h3>
 
                   <div className="flex items-center gap-2 mb-3">
-                    <Building2 className="w-3.5 h-3.5 text-royal-700 shrink-0" />
+                    <CompanyLogo company={opp.company} size="xs" />
                     <span className="text-xs font-bold text-royal-700" data-no-translate="true">{opp.company.name}</span>
                   </div>
 
