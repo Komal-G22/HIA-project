@@ -185,13 +185,17 @@ export default function MemberProfilePage() {
               size="lg"
               className="border-royal-700"
             />
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={(event) => selectAvatar(event.target.files?.[0])}
-              className="mt-5 w-full text-xs"
-              disabled={saving}
-            />
+            <label htmlFor="member-avatar-upload" className="mt-5 inline-flex cursor-pointer items-center gap-2 rounded-lg border border-royal-700 px-4 py-2 text-xs font-bold text-royal-700 hover:bg-royal-50">
+              Choose from Device
+              <input
+                id="member-avatar-upload"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={(event) => selectAvatar(event.target.files?.[0])}
+                className="sr-only"
+                disabled={saving}
+              />
+            </label>
             {avatarProgress > 0 && (
               <div className="w-full h-2 bg-slate-100 rounded-full mt-3 overflow-hidden">
                 <div className="h-full bg-royal-700 transition-all" style={{ width: `${avatarProgress}%` }} />

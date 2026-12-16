@@ -33,6 +33,7 @@ function hasValidSignature(bytes: Uint8Array, type: string): boolean {
  * without Blob, files are saved under public/uploads instead.
  */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: 'Please sign in again.' }, { status: 401 });
 
@@ -41,8 +42,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!isOwner && user.role !== 'ADMIN') {
     return NextResponse.json({ error: 'You can only upload images for your own company.' }, { status: 403 });
   }
-  const company = await prisma.company.findUnique({ where: { id }, select: { id: true } });
+  const company = await prisma.company.findUnique({ where: { id }, select: { id: true, status: true } });
   if (!company) return NextResponse.json({ error: 'Company not found.' }, { status: 404 });
+  if (isOwner && company.status !== 'ACTIVE') {
+    return NextResponse.json({ error: 'Only active member companies can upload profile images.' }, { status: 403 });
+  }
 
   const form = await req.formData().catch(() => null);
   const file = form?.get('file');
@@ -107,4 +111,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   });
 
   return NextResponse.json({ success: true, url });
+  } catch (error) {
+    console.error('[COMPANY IMAGE UPLOAD] Failed:', error);
+    return NextResponse.json({ error: 'Image upload failed. Please try again.' }, { status: 500 });
+  }
 }

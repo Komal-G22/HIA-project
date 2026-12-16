@@ -17,7 +17,7 @@ export default function IntlProvider({
   const messages = messagesByLocale[language];
 
   return (
-    <NextIntlClientProvider locale={language} messages={messages}>
+    <NextIntlClientProvider locale={language} messages={messages} timeZone="Asia/Kolkata">
       {children}
     </NextIntlClientProvider>
   );

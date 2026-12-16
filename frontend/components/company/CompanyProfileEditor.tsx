@@ -146,13 +146,15 @@ export default function CompanyProfileEditor({
     const data = new FormData();
     data.append('file', file);
     data.append('kind', kind);
-    const res = await fetch(`/api/members/${company.id}/images`, { method: 'POST', body: data });
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      setMessage({ type: 'error', text: json.error || 'Upload failed.' });
+    try {
+      const res = await fetch(`/api/members/${company.id}/images`, { method: 'POST', body: data });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || typeof json.url !== 'string') throw new Error(json.error || 'Upload failed.');
+      return json.url;
+    } catch (error) {
+      setMessage({ type: 'error', text: error instanceof Error ? error.message : 'Upload failed. Check your connection and try again.' });
       return null;
     }
-    return json.url as string;
   };
 
   const onLogoChosen = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -164,10 +166,13 @@ export default function CompanyProfileEditor({
     set('logo', preview);
     setUploading('logo');
     setMessage(null);
-    const url = await upload(file, 'logo');
-    URL.revokeObjectURL(preview);
-    set('logo', url || previous);
-    setUploading(null);
+    try {
+      const url = await upload(file, 'logo');
+      set('logo', url || previous);
+    } finally {
+      URL.revokeObjectURL(preview);
+      setUploading(null);
+    }
   };
 
   const onGalleryChosen = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -277,7 +282,7 @@ export default function CompanyProfileEditor({
                   className="inline-flex items-center gap-2 rounded-lg border border-royal-700 px-3 py-2 text-xs font-bold text-royal-700 hover:bg-royal-50 disabled:opacity-50"
                 >
                   {uploading === 'logo' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-                  {form.logo ? 'Change logo' : 'Upload logo'}
+                  {form.logo ? 'Choose Logo from Device' : 'Choose Logo from Device'}
                 </button>
                 {form.logo && (
                   <button
@@ -464,7 +469,7 @@ export default function CompanyProfileEditor({
               className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 py-5 text-sm font-semibold text-slate-600 hover:border-royal-400 hover:text-royal-700 disabled:opacity-50"
             >
               {uploading === 'gallery' ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
-              Add photos
+              Choose Photos from Device
             </button>
             <input
               ref={galleryInput}

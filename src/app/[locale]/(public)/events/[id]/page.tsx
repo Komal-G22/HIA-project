@@ -31,20 +31,24 @@ interface EventDetail {
   id: string;
   title: string;
   slug: string;
-  bannerImage: string;
+  bannerImage: string | null;
   description: string;
   date: string;
   startTime: string;
   endTime: string;
-  venue: string;
+  venue: string | null;
   registrationFee: number;
-  registrationClosingDate: string;
+  registrationClosingDate: string | null;
   maxCapacity: number;
   maxParticipantsPerCompany: number;
   highlights: string;
   organizerInfo: string;
   isParticipantNamesPublic: boolean;
   status: string;
+  eventType?: 'UPCOMING' | 'PAST';
+  gallery?: string[];
+  dignitaries?: string | null;
+  attendeeInfo?: string | null;
 }
 
 export default function EventDetailPage() {
@@ -232,6 +236,33 @@ export default function EventDetailPage() {
     );
   }
 
+  if (event.eventType === 'PAST') {
+    const pastImages = [event.bannerImage, ...(event.gallery || [])].filter((image): image is string => Boolean(image));
+    let pastHighlights: string[] = [];
+    try { pastHighlights = JSON.parse(event.highlights || '[]'); } catch { pastHighlights = (event.highlights || '').split('\n').filter(Boolean); }
+    return (
+      <main className="min-h-screen bg-slate-50 py-10">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6">
+          <Link href="/events" className="inline-flex items-center gap-1.5 text-xs font-bold text-royal-700 hover:text-navy-900 mb-6"><ArrowLeft className="w-4 h-4" /> Back to Events</Link>
+          <article className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+            {pastImages[0] && <SafeImage src={pastImages[0]} alt={event.title} className="w-full h-56 sm:h-96 object-cover" />}
+            <div className="p-6 sm:p-10">
+              <p className="text-sm font-semibold text-royal-700 flex items-center gap-2"><CalendarIcon className="w-4 h-4" />{new Date(event.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+              <h1 className="text-3xl sm:text-4xl font-black text-navy-900 mt-3">{event.title}</h1>
+              {event.venue && <p className="text-sm text-slate-500 mt-3 flex items-center gap-2"><MapPin className="w-4 h-4" />{event.venue}</p>}
+              {event.description && <section className="mt-8"><h2 className="text-xl font-bold text-navy-900 mb-3">Event Overview</h2><p className="text-sm leading-relaxed text-slate-700 whitespace-pre-line">{event.description}</p></section>}
+              {pastHighlights.length > 0 && <section className="mt-8"><h2 className="text-xl font-bold text-navy-900 mb-3">Highlights</h2><ul className="list-disc pl-5 space-y-2 text-sm text-slate-700">{pastHighlights.map((item, index) => <li key={index}>{item}</li>)}</ul></section>}
+              {event.organizerInfo && <section className="mt-8"><h2 className="text-xl font-bold text-navy-900 mb-3">Organizers</h2><p className="text-sm text-slate-700 whitespace-pre-line">{event.organizerInfo}</p></section>}
+              {event.dignitaries && <section className="mt-8"><h2 className="text-xl font-bold text-navy-900 mb-3">Dignitaries</h2><p className="text-sm text-slate-700 whitespace-pre-line">{event.dignitaries}</p></section>}
+              {event.attendeeInfo && <section className="mt-8"><h2 className="text-xl font-bold text-navy-900 mb-3">Attendees</h2><p className="text-sm text-slate-700 whitespace-pre-line">{event.attendeeInfo}</p></section>}
+              {pastImages.length > 1 && <section className="mt-8"><h2 className="text-xl font-bold text-navy-900 mb-4">Event Photographs</h2><div className="grid grid-cols-2 md:grid-cols-3 gap-3">{pastImages.slice(1).map((image, index) => <SafeImage key={`${image}-${index}`} src={image} alt={`${event.title} photograph ${index + 1}`} className="w-full h-40 sm:h-52 object-cover rounded-xl" />)}</div></section>}
+            </div>
+          </article>
+        </div>
+      </main>
+    );
+  }
+
   // Parse highlights
   let parsedHighlights: string[] = [];
   try {
@@ -240,7 +271,7 @@ export default function EventDetailPage() {
     parsedHighlights = event.highlights ? event.highlights.split('\n') : [];
   }
 
-  const isRegistrationClosed = new Date() > new Date(event.registrationClosingDate);
+  const isRegistrationClosed = !event.registrationClosingDate || new Date() > new Date(event.registrationClosingDate);
   const isMemberLoggedIn = currentUser && (currentUser.role === 'MEMBER' || currentUser.role === 'ADMIN');
 
   return (

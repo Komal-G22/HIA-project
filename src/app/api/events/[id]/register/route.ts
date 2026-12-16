@@ -85,8 +85,12 @@ export async function POST(
       return NextResponse.json({ error: 'Event not found' }, { status: 404 });
     }
 
+    if (event.eventType === 'PAST' || event.status === 'COMPLETED' || event.date < new Date()) {
+      return NextResponse.json({ error: 'Registration is not available for past events.' }, { status: 400 });
+    }
+
     // Check registration deadline
-    if (new Date() > new Date(event.registrationClosingDate)) {
+    if (!event.registrationClosingDate || new Date() > event.registrationClosingDate) {
       return NextResponse.json(
         { error: 'Registration for this event has closed.' },
         { status: 400 }

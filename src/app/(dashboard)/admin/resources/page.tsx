@@ -1,7 +1,7 @@
 'use client';
 
 import { FormEvent, useEffect, useState } from 'react';
-import { FileText, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { FileText, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
 
 interface Resource {
   id: string;
@@ -33,6 +33,7 @@ export default function AdminResourcesPage() {
   const [editing, setEditing] = useState<Resource | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [feedback, setFeedback] = useState('');
+  const [uploadingFile, setUploadingFile] = useState(false);
   const [form, setForm] = useState({
     title: '',
     description: '',
@@ -121,6 +122,29 @@ export default function AdminResourcesPage() {
     }
   };
 
+  const uploadResourceFile = async (file?: File) => {
+    if (!file) return;
+    setUploadingFile(true);
+    setFeedback('');
+    try {
+      const body = new FormData();
+      body.append('file', file);
+      body.append('key', 'resources');
+      body.append('altText', form.title || file.name);
+      const response = await fetch('/api/media', { method: 'POST', body });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.asset?.url) throw new Error(data.error || 'Document upload failed.');
+      const extension = file.name.split('.').pop()?.toUpperCase() || 'FILE';
+      const size = file.size >= 1024 * 1024 ? `${(file.size / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(file.size / 1024))} KB`;
+      setForm((current) => ({ ...current, fileUrl: data.asset.url, fileType: extension, fileSize: size }));
+      setFeedback('Document uploaded. Save the resource to publish it.');
+    } catch (error) {
+      setFeedback(error instanceof Error ? error.message : 'Document upload failed.');
+    } finally {
+      setUploadingFile(false);
+    }
+  };
+
   const remove = async (resource: Resource) => {
     if (!window.confirm(`Delete "${resource.title}"? This cannot be undone.`)) return;
     try {
@@ -200,7 +224,15 @@ export default function AdminResourcesPage() {
               <label className="block text-sm font-semibold">Category<select value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })} className="mt-1 w-full rounded-lg border p-2">{CATEGORIES.map((category) => <option key={category}>{category}</option>)}</select></label>
               <label className="block text-sm font-semibold">File type<input required maxLength={20} value={form.fileType} onChange={(event) => setForm({ ...form, fileType: event.target.value })} className="mt-1 w-full rounded-lg border p-2" /></label>
             </div>
-            <label className="block text-sm font-semibold">File URL<input required type="text" value={form.fileUrl} onChange={(event) => setForm({ ...form, fileUrl: event.target.value })} placeholder="https://… or /documents/…" className="mt-1 w-full rounded-lg border p-2" /></label>
+            <div>
+              <label className="block text-sm font-semibold">Resource document</label>
+              <label className="mt-1 inline-flex cursor-pointer items-center gap-2 rounded-lg bg-royal-700 px-3 py-2 text-xs font-bold text-white">
+                <Upload className="h-4 w-4" /> {uploadingFile ? 'Uploading…' : 'Choose from Device'}
+                <input type="file" accept="application/pdf,.pdf,.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" disabled={uploadingFile} className="sr-only" onChange={(event) => { void uploadResourceFile(event.currentTarget.files?.[0]); event.currentTarget.value = ''; }} />
+              </label>
+              <p className="mt-1 text-xs text-slate-500">PDF or Word document, up to 20 MB. A URL can also be entered below.</p>
+              <label className="mt-3 block text-sm font-semibold">File URL<input required type="text" value={form.fileUrl} onChange={(event) => setForm({ ...form, fileUrl: event.target.value })} placeholder="https://… or /documents/…" className="mt-1 w-full rounded-lg border p-2" /></label>
+            </div>
             {form.fileUrl && <a className="text-xs font-semibold text-royal-700 underline" href={form.fileUrl} target="_blank" rel="noreferrer">Preview / open selected file</a>}
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="block text-sm font-semibold">File size<input value={form.fileSize} onChange={(event) => setForm({ ...form, fileSize: event.target.value })} className="mt-1 w-full rounded-lg border p-2" /></label>
@@ -209,7 +241,7 @@ export default function AdminResourcesPage() {
             <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={form.isMemberOnly} onChange={(event) => setForm({ ...form, isMemberOnly: event.target.checked })} />Member-only resource</label>
             <div className="flex justify-end gap-3 border-t pt-4">
               <button type="button" onClick={() => setFormOpen(false)} className="rounded-lg px-4 py-2 text-sm font-semibold text-slate-600">Cancel</button>
-              <button disabled={saving} className="rounded-lg bg-navy-900 px-5 py-2 text-sm font-bold text-white disabled:opacity-50">{saving ? 'Saving…' : 'Save Resource'}</button>
+              <button disabled={saving || uploadingFile} className="rounded-lg bg-navy-900 px-5 py-2 text-sm font-bold text-white disabled:opacity-50">{saving ? 'Saving…' : 'Save Resource'}</button>
             </div>
           </form>
         </div>

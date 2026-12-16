@@ -25,6 +25,7 @@ import { shouldSkipTranslation } from '@/lib/shared/translationPrivacy';
 import { HOME_PAGE_DEFAULTS, HOME_STATISTICS_DEFAULTS } from '@/lib/cms/siteContentDefaults';
 import { contentWithFallback } from '@/lib/cms/contentFallback';
 import HomePageAdminEditor from '@/frontend/components/admin/HomePageAdminEditor';
+import PastEventsCarousel from '@/frontend/components/events/PastEventsCarousel';
 
 function mergeHomeContent(defaults: any, saved: any): any {
   return contentWithFallback(defaults, saved);
@@ -41,6 +42,17 @@ type HomepageEvent = {
   registrationFee: number;
   maxParticipantsPerCompany: number;
   registrations: Array<{ participants: Array<{ id: string }> }>;
+};
+
+type HomepagePastEvent = {
+  id: string;
+  title: string;
+  slug: string;
+  bannerImage: string | null;
+  gallery: string[];
+  description: string;
+  date: Date;
+  venue: string | null;
 };
 
 type HomepageCompany = {
@@ -92,12 +104,13 @@ export default async function HomePage() {
   }
 
   let upcomingEvents: HomepageEvent[] = [];
+  let pastEvents: HomepagePastEvent[] = [];
   let featuredMembers: HomepageCompany[] = [];
   let recentOpportunities: HomepageOpportunity[] = [];
 
   try {
     const now = new Date();
-    const [events, companies, opportunities] = await Promise.all([
+    const [events, pastEventsResult, companies, opportunities] = await Promise.all([
       prisma.event.findMany({
         where: {
           isPublicVisible: true,
@@ -119,6 +132,28 @@ export default async function HomePage() {
           registrations: {
             select: { participants: { select: { id: true } } },
           },
+        },
+      }),
+      prisma.event.findMany({
+        where: {
+          isPublicVisible: true,
+          date: { lt: now },
+          OR: [
+            { eventType: 'PAST' },
+            { status: 'COMPLETED' },
+          ],
+        },
+        orderBy: { date: 'desc' },
+        take: 9,
+        select: {
+          id: true,
+          title: true,
+          slug: true,
+          bannerImage: true,
+          gallery: true,
+          description: true,
+          date: true,
+          venue: true,
         },
       }),
       prisma.company.findMany({
@@ -155,6 +190,7 @@ export default async function HomePage() {
     ]);
 
     upcomingEvents = events;
+    pastEvents = pastEventsResult;
     featuredMembers = companies;
     recentOpportunities = opportunities;
   } catch (err) {
@@ -203,6 +239,10 @@ export default async function HomePage() {
     addDynamicTranslation(`announcement:${item.id}:title`, item.title)
   );
   upcomingEvents.forEach((event) => {
+    addDynamicTranslation(`event:${event.id}:title`, event.title);
+    addDynamicTranslation(`event:${event.id}:description`, event.description);
+  });
+  pastEvents.forEach((event) => {
     addDynamicTranslation(`event:${event.id}:title`, event.title);
     addDynamicTranslation(`event:${event.id}:description`, event.description);
   });
@@ -579,6 +619,34 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* PAST EVENTS PREVIEW */}
+      {pastEvents.length > 0 && (
+        <section
+          style={{ order: getHomeSectionOrder('pastEvents', 4), display: isHomeSectionVisible('pastEvents') ? undefined : 'none' }}
+          className="py-16 bg-white border-b border-slate-200"
+        >
+          <div className="max-w-7xl mx-auto px-4 sm:px-6">
+            <div className="mb-8">
+              <span className="text-xs font-bold uppercase tracking-widest text-royal-800">
+                {t('associationCalendar')}
+              </span>
+              <h2 className="text-3xl font-black text-navy-900 tracking-tight mt-1">
+                {t('pastEvents')}
+              </h2>
+            </div>
+
+            <PastEventsCarousel
+              events={pastEvents}
+              locale={locale}
+              translations={dynamicTranslations}
+              labels={{
+                viewFullEventDetails: t('viewFullEventDetails'),
+              }}
+            />
+          </div>
+        </section>
+      )}
 
       {/* 5. MEMBER INDUSTRY HIGHLIGHTS */}
       <section

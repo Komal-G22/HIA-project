@@ -86,9 +86,13 @@ const prisma = {
   },
   event: {
     async findMany({ where }) {
-      return where.AND.some((entry) => entry.isPublicVisible)
-        ? eventRows.filter((event) => event.isPublicVisible)
-        : eventRows;
+      return eventRows.filter((event) => where.AND.every((entry) => {
+        if (entry.isPublicVisible !== undefined && event.isPublicVisible !== entry.isPublicVisible) return false;
+        if (entry.eventType && event.eventType !== entry.eventType) return false;
+        if (entry.date?.lt && !(new Date(event.date) < entry.date.lt)) return false;
+        if (entry.date?.gte && !(new Date(event.date) >= entry.date.gte)) return false;
+        return true;
+      }));
     },
     async create({ data }) {
       const event = { id: `event-${nextEventId++}`, ...data };
@@ -169,6 +173,7 @@ const resourceItemRoute = loadRoute('src/app/api/resources/[id]/route.ts');
 const opportunitiesRoute = loadRoute('src/app/api/opportunities/route.ts');
 const opportunityItemRoute = loadRoute('src/app/api/opportunities/[id]/route.ts');
 const eventsRoute = loadRoute('src/app/api/events/route.ts');
+const eventItemRoute = loadRoute('src/app/api/events/[id]/route.ts');
 
 function request(pathname, body, method) {
   return new Request(`http://localhost${pathname}`, {
@@ -258,6 +263,39 @@ async function run() {
   currentUser = { role: 'ADMIN', email: 'admin@example.test' };
   response = await eventsRoute.GET(request('/api/events?admin=true'));
   assert.equal(response.status, 200, 'Administrator can view protected event rosters');
+  const existingEventImage = '/uploads/cms/events/ac0dc3532f3e7ab91e115a92d488e4650eda60fd65e2efc595df1397117d85a4.jpg';
+  assert.ok(fs.existsSync(path.join(root, 'public', existingEventImage.slice(1))), 'the already uploaded event photograph is included as a deployable public asset');
+  response = await eventsRoute.POST(request('/api/events', {
+    eventType: 'PAST',
+    title: 'HIA Industry Awards',
+    date: '2024-10-12',
+    bannerImage: existingEventImage,
+  }));
+  assert.equal(response.status, 200, 'Administrator can create a past event using only title and date');
+  const pastEvent = response.body.event;
+  assert.equal(pastEvent.eventType, 'PAST', 'Past event is explicitly classified');
+  assert.equal(pastEvent.bannerImage, existingEventImage, 'uploaded relative event image paths are accepted and preserved');
+  assert.equal(pastEvent.registrationClosingDate, null, 'Past event does not invent a registration closing date');
+  assert.equal(pastEvent.gallery.length, 0, 'Past event gallery can start empty');
+  response = await eventItemRoute.PATCH(request(`/api/events/${pastEvent.id}`, { isPublicVisible: false }, 'PATCH'), { params: Promise.resolve({ id: pastEvent.id }) });
+  assert.equal(response.status, 200, 'Administrator can unpublish a past event');
+  currentUser = null;
+  response = await eventsRoute.GET(request('/api/events?filter=past'));
+  assert.equal(response.body.events.length, 0, 'Unpublished past events are hidden from the public past filter');
+  currentUser = { role: 'ADMIN', email: 'admin@example.test' };
+  response = await eventItemRoute.PATCH(request(`/api/events/${pastEvent.id}`, { isPublicVisible: true }, 'PATCH'), { params: Promise.resolve({ id: pastEvent.id }) });
+  assert.equal(response.status, 200, 'Administrator can publish a past event');
+  currentUser = null;
+  response = await eventsRoute.GET(request('/api/events?filter=past'));
+  assert.equal(response.body.events.length, 1, 'Published past events appear in the public past filter');
+  assert.equal(response.body.events[0].registrations.length, 0, 'Public past event listing does not expose registration data');
+  assert.equal(response.body.events[0].bannerImage, existingEventImage, 'published past event exposes its existing relative image path');
+  currentUser = { role: 'ADMIN', email: 'admin@example.test' };
+  response = await eventItemRoute.PATCH(request(`/api/events/${pastEvent.id}`, { bannerImage: 'https://blob.example/hia-cms/events/event-photo.jpg' }, 'PATCH'), { params: Promise.resolve({ id: pastEvent.id }) });
+  assert.equal(response.status, 200, 'absolute HTTP(S) event image URLs remain supported');
+  currentUser = null;
+  response = await eventsRoute.POST(request('/api/events', { eventType: 'PAST', title: 'Unauthorized', date: '2024-10-12' }));
+  assert.equal(response.status, 403, 'Past event management remains admin-only');
 
   for (const relativePath of [
     'src/app/(dashboard)/admin/resources/page.tsx',
@@ -268,8 +306,13 @@ async function run() {
   const sidebar = fs.readFileSync(path.join(root, 'frontend/components/admin/AdminSidebar.tsx'), 'utf8');
   assert.match(sidebar, /href: '\/admin\/resources'/, 'Sidebar links to resource management');
   assert.match(sidebar, /href: '\/admin\/opportunities'/, 'Sidebar links to opportunities management');
+  const adminEventsPage = fs.readFileSync(path.join(root, 'src/app/(dashboard)/admin/events/page.tsx'), 'utf8');
+  const eventImageField = adminEventsPage.slice(adminEventsPage.indexOf("formEventType === 'PAST' ? 'Event Image'"), adminEventsPage.indexOf("formEventType === 'PAST' ? 'Event Image'") + 1000);
+  assert.match(eventImageField, /type="text"\s+inputMode="url"/, 'event image input accepts uploaded relative paths instead of browser URL-only validation');
+  assert.match(adminEventsPage, /formEventType === 'PAST' \? 'Event Image' : 'Event Banner Image'/, 'past event form labels the main photograph as an event image');
+  assert.match(adminEventsPage, /setBannerImage\(result\.asset\.url\)/, 'uploaded media response URL is used by the existing event image field');
 
-  console.log('Admin content management: 27 checks passed.');
+  console.log('Admin content management: event image upload paths and publication passed with mocked records.');
 }
 
 run().catch((error) => {

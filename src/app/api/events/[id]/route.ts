@@ -49,6 +49,16 @@ export async function GET(
       return NextResponse.json({ error: 'Event not found' }, { status: 404 });
     }
 
+    const isPastEvent = event.eventType === 'PAST' || (event.status === 'COMPLETED' && event.date < new Date());
+    if (isPastEvent && !isAdmin) {
+      return NextResponse.json({
+        event: { ...event, eventType: 'PAST', registrations: undefined },
+        stats: { totalCompanies: 0, totalParticipants: 0, availableCapacity: 0 },
+        registeredRows: [],
+        userCompanyRegistration: null,
+      }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
+    }
+
     // Calculate statistics
     const totalCompanies = event.registrations.length;
     const totalParticipants = event.registrations.reduce(
@@ -143,8 +153,24 @@ export async function PATCH(
       'isPublicVisible',
       'isParticipantNamesPublic',
       'status',
+      'eventType',
+      'gallery',
+      'dignitaries',
+      'attendeeInfo',
     ]) {
       if (body[field] !== undefined) data[field] = body[field];
+    }
+
+    if (data.title !== undefined && (typeof data.title !== 'string' || !data.title.trim() || data.title.length > 200)) {
+      return NextResponse.json({ error: 'Event title is required and must be 200 characters or fewer.' }, { status: 400 });
+    }
+    for (const field of ['description', 'startTime', 'endTime', 'venue', 'highlights', 'organizerInfo'] as const) {
+      if (data[field] !== undefined && data[field] !== null && (typeof data[field] !== 'string' || data[field].length > 20000)) {
+        return NextResponse.json({ error: `${field} must be text no longer than 20,000 characters.` }, { status: 400 });
+      }
+    }
+    if (data.eventType === 'UPCOMING' && data.venue !== undefined && !data.venue?.trim()) {
+      return NextResponse.json({ error: 'Venue is required for upcoming events.' }, { status: 400 });
     }
 
     if (data.date) data.date = new Date(data.date);
@@ -163,6 +189,9 @@ export async function PATCH(
         return NextResponse.json({ error: `Invalid ${field}.` }, { status: 400 });
       }
     }
+    if (data.eventType === 'PAST' && data.date && data.date >= new Date()) {
+      return NextResponse.json({ error: 'Past event date must be earlier than today.' }, { status: 400 });
+    }
     if (data.registrationFee !== undefined && (!Number.isFinite(data.registrationFee) || data.registrationFee < 0)) {
       return NextResponse.json({ error: 'Registration fee must be zero or more.' }, { status: 400 });
     }
@@ -174,6 +203,17 @@ export async function PATCH(
     }
     if (data.status !== undefined && !['UPCOMING', 'COMPLETED', 'CANCELLED'].includes(String(data.status))) {
       return NextResponse.json({ error: 'Invalid event status.' }, { status: 400 });
+    }
+    if (data.eventType !== undefined && !['UPCOMING', 'PAST'].includes(String(data.eventType))) {
+      return NextResponse.json({ error: 'Invalid event type.' }, { status: 400 });
+    }
+    if (data.gallery !== undefined && (!Array.isArray(data.gallery) || data.gallery.length > 50 || data.gallery.some((item: unknown) => typeof item !== 'string' || !isSafeImageUrl(item)))) {
+      return NextResponse.json({ error: 'Gallery must contain valid image URLs.' }, { status: 400 });
+    }
+    for (const field of ['dignitaries', 'attendeeInfo'] as const) {
+      if (data[field] !== undefined && data[field] !== null && (typeof data[field] !== 'string' || data[field].length > 20000)) {
+        return NextResponse.json({ error: `${field} must be text no longer than 20,000 characters.` }, { status: 400 });
+      }
     }
     for (const field of ['isPublicVisible', 'isParticipantNamesPublic'] as const) {
       if (data[field] !== undefined && typeof data[field] !== 'boolean') {

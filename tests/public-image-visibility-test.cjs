@@ -25,6 +25,7 @@ const current = {
 };
 const findManyCalls = [];
 let currentUser = null;
+let failCompanyImageUpload = false;
 const mediaRows = [];
 const eventRecord = {
   id: 'event-a', slug: 'event-a', isPublicVisible: false, isParticipantNamesPublic: false,
@@ -116,7 +117,7 @@ async function run() {
 
   const uploadRoute = load('src/app/api/members/[id]/images/route.ts', {
     'next/server': { NextResponse },
-    '@vercel/blob': { put: async (pathname) => ({ url: `https://blob.example/${pathname}`, pathname }) },
+    '@vercel/blob': { put: async (pathname) => { if (failCompanyImageUpload) throw new Error('storage unavailable'); return { url: `https://blob.example/${pathname}`, pathname }; } },
     crypto,
     'fs/promises': { mkdir: async () => undefined, writeFile: async () => undefined },
     path: { join: (...parts) => parts.join('/') },
@@ -127,10 +128,34 @@ async function run() {
   const uploadForm = new FormData();
   uploadForm.append('kind', 'logo');
   uploadForm.append('file', new File([new Uint8Array([0xff, 0xd8, 0xff, 0x00])], 'new-logo.jpg', { type: 'image/jpeg' }));
+  currentUser = null;
+  const anonymousUpload = await uploadRoute.POST(new Request('http://local/api/members/company-a/images', { method: 'POST', body: uploadForm }), { params: Promise.resolve({ id: 'company-a' }) });
+  assert.equal(anonymousUpload.status, 401, 'anonymous user cannot upload company media');
+  currentUser = { id: 'member-a', role: 'MEMBER', companyId: 'company-a', email: 'member@example.com' };
   const uploadResponse = await uploadRoute.POST(new Request('http://local/api/members/company-a/images', { method: 'POST', body: uploadForm }), { params: Promise.resolve({ id: 'company-a' }) });
   assert.equal(uploadResponse.status, 200, 'authenticated member image upload route returns a persistent Blob URL');
   const uploadedUrl = uploadResponse.body.url;
   assert.ok(uploadedUrl.startsWith('https://blob.example/hia-companies/company-a/logo/'), 'upload path targets Blob storage and uses a content hash');
+  const otherCompanyForm = new FormData();
+  otherCompanyForm.append('file', new File([new Uint8Array([0xff, 0xd8, 0xff, 0x00])], 'other.jpg', { type: 'image/jpeg' }));
+  const otherCompanyUpload = await uploadRoute.POST(new Request('http://local/api/members/company-b/images', { method: 'POST', body: otherCompanyForm }), { params: Promise.resolve({ id: 'company-b' }) });
+  assert.equal(otherCompanyUpload.status, 403, 'member cannot upload to another company by changing the route ID');
+  currentUser = { id: 'applicant', role: 'APPLICANT', companyId: 'company-a', email: 'applicant@example.com' };
+  const applicantUpload = await uploadRoute.POST(new Request('http://local/api/members/company-a/images', { method: 'POST', body: otherCompanyForm }), { params: Promise.resolve({ id: 'company-a' }) });
+  assert.equal(applicantUpload.status, 403, 'applicant cannot use the member company image upload');
+  currentUser = { id: 'member-a', role: 'MEMBER', companyId: 'company-a', email: 'member@example.com' };
+  current.companies[0].status = 'SUSPENDED';
+  const inactiveUpload = await uploadRoute.POST(new Request('http://local/api/members/company-a/images', { method: 'POST', body: otherCompanyForm }), { params: Promise.resolve({ id: 'company-a' }) });
+  assert.equal(inactiveUpload.status, 403, 'inactive company membership cannot upload profile media');
+  current.companies[0].status = 'ACTIVE';
+  const invalidForm = new FormData();
+  invalidForm.append('file', new File(['not an image'], 'wrong.jpg', { type: 'image/jpeg' }));
+  const invalidUpload = await uploadRoute.POST(new Request('http://local/api/members/company-a/images', { method: 'POST', body: invalidForm }), { params: Promise.resolve({ id: 'company-a' }) });
+  assert.equal(invalidUpload.status, 400, 'invalid image signatures are rejected before persistence');
+  failCompanyImageUpload = true;
+  const failedUpload = await uploadRoute.POST(new Request('http://local/api/members/company-a/images', { method: 'POST', body: otherCompanyForm }), { params: Promise.resolve({ id: 'company-a' }) });
+  assert.equal(failedUpload.status, 500, 'storage failures return a handled error response');
+  failCompanyImageUpload = false;
   const saveResponse = await memberRoute.PATCH(new Request('http://local/api/members/company-a', {
     method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ logo: uploadedUrl }),
   }), { params: Promise.resolve({ id: 'company-a' }) });

@@ -50,6 +50,7 @@ export default function AdminAnnouncementsPage() {
   const [formPriority, setFormPriority] = useState<'NORMAL' | 'HIGH' | 'URGENT'>('NORMAL');
   const [formExpiresAt, setFormExpiresAt] = useState('');
   const [formImageUrl, setFormImageUrl] = useState('');
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [formIsActive, setFormIsActive] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -88,8 +89,30 @@ export default function AdminAnnouncementsPage() {
     setFormPriority('NORMAL');
     setFormExpiresAt('');
     setFormImageUrl('');
+    setUploadingImage(false);
     setFormIsActive(true);
     setActiveAnnouncement(null);
+  };
+
+  const uploadAnnouncementImage = async (file?: File) => {
+    if (!file) return;
+    setUploadingImage(true);
+    setFeedbackMessage(null);
+    try {
+      const form = new FormData();
+      form.append('file', file);
+      form.append('key', 'announcements');
+      form.append('altText', file.name);
+      const response = await fetch('/api/media', { method: 'POST', body: form });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.asset?.url) throw new Error(data.error || 'Announcement image upload failed.');
+      setFormImageUrl(data.asset.url);
+      showFeedback('success', 'Image uploaded. Save the announcement to publish it.');
+    } catch (error) {
+      showFeedback('error', error instanceof Error ? error.message : 'Announcement image upload failed.');
+    } finally {
+      setUploadingImage(false);
+    }
   };
 
   const openCreateModal = () => {
@@ -560,7 +583,12 @@ export default function AdminAnnouncementsPage() {
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Announcement Image URL</label>
+                <label className="block font-bold text-slate-700 mb-1">Announcement Image</label>
+                <label className="inline-flex cursor-pointer items-center rounded-lg bg-royal-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">
+                  {uploadingImage ? 'Uploading…' : 'Choose from Device'}
+                  <input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploadingImage} className="sr-only" onChange={(event) => { void uploadAnnouncementImage(event.currentTarget.files?.[0]); event.currentTarget.value = ''; }} />
+                </label>
+                <p className="mt-1 text-[11px] text-slate-500">JPG, PNG or WebP, up to 5 MB. Or enter an image URL.</p>
                 <input
                   type="url"
                   value={formImageUrl}
@@ -617,7 +645,7 @@ export default function AdminAnnouncementsPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || uploadingImage}
                   className="px-5 py-2 bg-royal-700 hover:bg-royal-800 text-white font-bold rounded-xl shadow flex items-center gap-1.5"
                 >
                   {submitting ? 'Publishing...' : 'Publish Announcement'}
@@ -673,7 +701,12 @@ export default function AdminAnnouncementsPage() {
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Announcement Image URL</label>
+                <label className="block font-bold text-slate-700 mb-1">Announcement Image</label>
+                <label className="inline-flex cursor-pointer items-center rounded-lg bg-royal-700 px-3 py-2 text-xs font-bold text-white">
+                  {uploadingImage ? 'Uploading…' : 'Choose from Device'}
+                  <input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploadingImage} className="sr-only" onChange={(event) => { void uploadAnnouncementImage(event.currentTarget.files?.[0]); event.currentTarget.value = ''; }} />
+                </label>
+                <p className="mt-1 text-[11px] text-slate-500">JPG, PNG or WebP, up to 5 MB. Or enter an image URL.</p>
                 <input
                   type="url"
                   value={formImageUrl}
@@ -741,7 +774,7 @@ export default function AdminAnnouncementsPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || uploadingImage}
                   className="px-5 py-2 bg-royal-700 hover:bg-royal-800 text-white font-bold rounded-xl shadow flex items-center gap-1.5"
                 >
                   {submitting ? 'Saving...' : 'Save Changes'}

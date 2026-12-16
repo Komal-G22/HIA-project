@@ -28,17 +28,22 @@ export async function GET(req: Request) {
 
     const now = new Date();
     let dateFilter: any = {};
+    let typeFilter: any = {};
 
     if (filter === 'upcoming') {
       dateFilter = { gte: now };
+      typeFilter = { eventType: 'UPCOMING' };
     } else if (filter === 'past') {
       dateFilter = { lt: now };
+      // Keep completed legacy events visible as historical entries without rewriting their rows.
+      typeFilter = { OR: [{ eventType: 'PAST' }, { status: 'COMPLETED' }] };
     }
 
     const events = await prisma.event.findMany({
       where: {
         AND: [
           adminView ? {} : { isPublicVisible: true },
+          typeFilter,
           filter !== 'all' ? { date: dateFilter } : {},
           search
             ? {
@@ -61,16 +66,21 @@ export async function GET(req: Request) {
           },
         },
       },
-      orderBy: { date: 'asc' },
+      orderBy: { date: filter === 'past' ? 'desc' : 'asc' },
     });
 
     if (adminView) return NextResponse.json({ events });
 
+    const publicEvent = (event: (typeof events)[number]) => {
+      const isPast = event.eventType === 'PAST' || (event.status === 'COMPLETED' && event.date < now);
+      return { ...event, ...(isPast ? { eventType: 'PAST' } : {}) };
+    };
+
     if (user?.role === 'MEMBER' && user.companyId) {
       return NextResponse.json({
         events: events.map((event) => ({
-          ...event,
-          registrations: event.registrations.filter(
+          ...publicEvent(event),
+          registrations: publicEvent(event).eventType === 'PAST' ? [] : event.registrations.filter(
             (registration) => registration.company.id === user.companyId
           ),
         })),
@@ -79,8 +89,8 @@ export async function GET(req: Request) {
 
     return NextResponse.json({
       events: events.map((event) => ({
-        ...event,
-        registrations: event.registrations.map((registration) => ({
+        ...publicEvent(event),
+        registrations: publicEvent(event).eventType === 'PAST' ? [] : event.registrations.map((registration) => ({
           participants: registration.participants.map(() => ({})),
         })),
       })),
@@ -116,13 +126,28 @@ export async function POST(req: Request) {
       isParticipantNamesPublic = true,
       isPublicVisible = true,
       status = 'UPCOMING',
+      eventType = 'UPCOMING',
+      gallery = [],
+      dignitaries = null,
+      attendeeInfo = null,
     } = body;
 
-    if (!title || !date || !venue) {
-      return NextResponse.json({ error: 'Title, date, and venue are required.' }, { status: 400 });
+    if (!title || typeof title !== 'string' || !title.trim() || title.length > 200 || typeof date !== 'string' || !date || (eventType === 'UPCOMING' && !venue)) {
+      return NextResponse.json({ error: eventType === 'PAST' ? 'A valid title and date are required.' : 'Title, date, and venue are required.' }, { status: 400 });
+    }
+    if (!['UPCOMING', 'PAST'].includes(eventType)) {
+      return NextResponse.json({ error: 'Invalid event type.' }, { status: 400 });
+    }
+    if (!Array.isArray(gallery) || gallery.length > 50 || gallery.some((item) => typeof item !== 'string' || !isSafeImageUrl(item))) {
+      return NextResponse.json({ error: 'Gallery must contain valid image URLs.' }, { status: 400 });
+    }
+    for (const [field, value] of Object.entries({ description, startTime, endTime, venue, highlights, organizerInfo, dignitaries, attendeeInfo })) {
+      if (value !== undefined && value !== null && (typeof value !== 'string' || value.length > 20000)) {
+        return NextResponse.json({ error: `${field} must be text no longer than 20,000 characters.` }, { status: 400 });
+      }
     }
     const eventDate = new Date(date);
-    const closingDate = registrationClosingDate ? new Date(registrationClosingDate) : new Date(date);
+    const closingDate = eventType === 'PAST' ? null : registrationClosingDate ? new Date(registrationClosingDate) : new Date(date);
     const fee = registrationFee === undefined ? 0 : Number(registrationFee);
     const capacity = maxCapacity === undefined ? 100 : Number(maxCapacity);
     const companyCapacity =
@@ -130,20 +155,23 @@ export async function POST(req: Request) {
     const validStatuses = ['UPCOMING', 'COMPLETED', 'CANCELLED'];
     const safeBanner = typeof bannerImage === 'string' && bannerImage.trim()
       ? bannerImage.trim()
-      : 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=1000&auto=format&fit=crop&q=80';
-    if (Number.isNaN(eventDate.getTime()) || Number.isNaN(closingDate.getTime())) {
+      : eventType === 'PAST' ? null : 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=1000&auto=format&fit=crop&q=80';
+    if (Number.isNaN(eventDate.getTime()) || (closingDate && Number.isNaN(closingDate.getTime()))) {
       return NextResponse.json({ error: 'Event and registration dates must be valid.' }, { status: 400 });
     }
-    if (!Number.isFinite(fee) || fee < 0) {
+    if (eventType === 'PAST' && eventDate >= new Date()) {
+      return NextResponse.json({ error: 'Past event date must be earlier than today.' }, { status: 400 });
+    }
+    if (eventType === 'UPCOMING' && (!Number.isFinite(fee) || fee < 0)) {
       return NextResponse.json({ error: 'Registration fee must be zero or more.' }, { status: 400 });
     }
-    if (!Number.isInteger(capacity) || capacity < 1 || !Number.isInteger(companyCapacity) || companyCapacity < 1) {
+    if (eventType === 'UPCOMING' && (!Number.isInteger(capacity) || capacity < 1 || !Number.isInteger(companyCapacity) || companyCapacity < 1)) {
       return NextResponse.json({ error: 'Event capacity values must be positive whole numbers.' }, { status: 400 });
     }
-    if (!validStatuses.includes(status)) {
+    if (eventType === 'UPCOMING' && !validStatuses.includes(status)) {
       return NextResponse.json({ error: 'Invalid event status.' }, { status: 400 });
     }
-    if (!isSafeImageUrl(safeBanner)) {
+    if (safeBanner && !isSafeImageUrl(safeBanner)) {
       return NextResponse.json({ error: 'Banner image must be a relative path or HTTP(S) URL.' }, { status: 400 });
     }
     if (
@@ -165,15 +193,19 @@ export async function POST(req: Request) {
         bannerImage: safeBanner,
         description: description || '',
         date: eventDate,
-        startTime: startTime || '10:00 AM',
-        endTime: endTime || '01:00 PM',
-        venue,
+        startTime: eventType === 'PAST' ? (startTime || '') : (startTime || '10:00 AM'),
+        endTime: eventType === 'PAST' ? (endTime || '') : (endTime || '01:00 PM'),
+        venue: venue || null,
         registrationFee: fee,
         registrationClosingDate: closingDate,
         maxCapacity: capacity,
         maxParticipantsPerCompany: companyCapacity,
         highlights: typeof highlights === 'string' ? highlights : JSON.stringify(highlights || []),
-        organizerInfo: organizerInfo || 'Harohalli Industrial Association (HIA)',
+        organizerInfo: organizerInfo || '',
+        eventType,
+        gallery,
+        dignitaries,
+        attendeeInfo,
         isParticipantNamesPublic: Boolean(isParticipantNamesPublic),
         isPublicVisible: Boolean(isPublicVisible),
         status,

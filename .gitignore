@@ -77,3 +77,10 @@ Thumbs.db
 
 # Local development uploads (production uses Vercel Blob)
 /public/uploads/
+!/public/uploads/
+/public/uploads/*
+!/public/uploads/cms/
+/public/uploads/cms/*
+!/public/uploads/cms/events/
+/public/uploads/cms/events/*
+!/public/uploads/cms/events/ac0dc3532f3e7ab91e115a92d488e4650eda60fd65e2efc595df1397117d85a4.jpg

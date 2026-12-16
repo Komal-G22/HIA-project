@@ -35,6 +35,30 @@ function logPreviewLoginDiagnostic(userFound: boolean) {
   });
 }
 
+function getLoginFailureDiagnostics(error: unknown) {
+  const name = error instanceof Error ? error.name : 'UnknownError';
+  const details = error && typeof error === 'object' ? error as { code?: unknown; errorCode?: unknown; message?: unknown } : {};
+  const prismaCode = typeof details.code === 'string' && /^[A-Z]\d{4}$/.test(details.code)
+    ? details.code
+    : typeof details.errorCode === 'string' && /^[A-Z]\d{4}$/.test(details.errorCode)
+      ? details.errorCode
+      : undefined;
+  const message = typeof details.message === 'string' ? details.message.toLowerCase() : '';
+  let category = 'UNEXPECTED_LOGIN_FAILURE';
+  if (/can't reach database server|connection refused|connect timed out|econnrefused/.test(message)) {
+    category = 'DATABASE_UNREACHABLE';
+  } else if (/authentication failed.*database|password authentication failed/.test(message)) {
+    category = 'DATABASE_AUTHENTICATION_FAILED';
+  } else if (/jwt_secret must be configured/.test(message)) {
+    category = 'JWT_SECRET_CONFIGURATION';
+  } else if (/invalid.*(salt|hash)|illegal arguments: string, undefined/.test(message)) {
+    category = 'PASSWORD_HASH_INVALID';
+  } else if (prismaCode === 'P2021' || prismaCode === 'P2022') {
+    category = 'DATABASE_SCHEMA_MISMATCH';
+  }
+  return { name, category, ...(prismaCode ? { prismaCode } : {}) };
+}
+
 export async function POST(req: Request) {
   try {
     const limited = await authRateLimit(req, 'login');
@@ -247,9 +271,8 @@ export async function POST(req: Request) {
 
     return response;
   } catch (error) {
-    console.error('[LOGIN ERROR]', {
-      name: error instanceof Error ? error.name : 'UnknownError',
-    });
+    // Never log submitted credentials, password hashes, session tokens, or raw database errors.
+    console.error('[LOGIN ERROR]', getLoginFailureDiagnostics(error));
 
     return NextResponse.json(
       { error: 'Unable to process login. Please try again later.' },

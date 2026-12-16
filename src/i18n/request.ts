@@ -12,6 +12,7 @@ export default getRequestConfig(async ({ requestLocale }) => {
 
   return {
     locale,
+    timeZone: 'Asia/Kolkata',
     messages: messages[locale as 'en' | 'kn'],
   };
 });

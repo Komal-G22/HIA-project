@@ -104,18 +104,22 @@ model Event {
   id                        String   @id @default(cuid())
   title                     String
   slug                      String   @unique
-  bannerImage               String
-  description               String
+  bannerImage               String?
+  description               String   @default("")
   date                      DateTime
-  startTime                 String
-  endTime                   String
-  venue                     String
+  startTime                 String   @default("")
+  endTime                   String   @default("")
+  venue                     String?
   registrationFee           Float    @default(0) // Fee per person
-  registrationClosingDate   DateTime
+  registrationClosingDate   DateTime?
   maxCapacity               Int      @default(100)
   maxParticipantsPerCompany Int      @default(2) // Max per member company
-  highlights                String // JSON or bulleted text
-  organizerInfo             String
+  highlights                String   @default("") // JSON or bulleted text
+  organizerInfo             String   @default("")
+  eventType                 String   @default("UPCOMING") // UPCOMING or PAST
+  gallery                   String[] @default([])
+  dignitaries               String?
+  attendeeInfo              String?
   isPublicVisible           Boolean  @default(true)
   isParticipantNamesPublic  Boolean  @default(true) // Admin privacy toggle
   status                    String   @default("UPCOMING") // UPCOMING, COMPLETED, CANCELLED
