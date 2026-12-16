@@ -14,6 +14,9 @@ type LeadershipMember = {
   name: string;
   designation: string;
   biography: LocalizedText;
+  professionalBackground: LocalizedText;
+  education: LocalizedText;
+  achievements: LocalizedText;
   photoUrl: string;
   sortOrder: number;
   isPublished: boolean;
@@ -25,6 +28,7 @@ const CMS_KEY = 'leadership_categories';
 const LEGACY_COMMITTEE_KEY = 'management_committee_2026_2028';
 const MAX_MEMBERS_PER_CATEGORY = 50;
 const MAX_BIOGRAPHY_LENGTH = 2000;
+const MAX_PROFILE_DETAIL_LENGTH = 4000;
 
 function emptyData(): LeadershipData {
   return { categories: emptyLeadershipCategories() };
@@ -54,14 +58,23 @@ function localizedText(value: unknown, maximum = MAX_BIOGRAPHY_LENGTH): Localize
   return { en: en.trim(), kn: kn.trim() };
 }
 
+function optionalLocalizedText(value: unknown): LocalizedText | null {
+  if (value === undefined || value === null) return { en: '', kn: '' };
+  return localizedText(value, MAX_PROFILE_DETAIL_LENGTH);
+}
+
 function normalizeMember(value: unknown): LeadershipMember | null {
   if (!isRecord(value)) return null;
-  const { id, name, designation, biography, photoUrl, sortOrder, isPublished } = value;
+  const { id, name, designation, biography, professionalBackground, education, achievements, photoUrl, sortOrder, isPublished } = value;
   if (typeof id !== 'string' || !id || id.length > 100) return null;
   if (typeof name !== 'string' || name.trim().length < 2 || name.trim().length > 120) return null;
   if (typeof designation !== 'string' || designation.trim().length < 2 || designation.trim().length > 120) return null;
   const normalizedBiography = localizedText(biography);
   if (!normalizedBiography) return null;
+  const normalizedBackground = optionalLocalizedText(professionalBackground);
+  const normalizedEducation = optionalLocalizedText(education);
+  const normalizedAchievements = optionalLocalizedText(achievements);
+  if (!normalizedBackground || !normalizedEducation || !normalizedAchievements) return null;
   if (typeof photoUrl !== 'string' || photoUrl.length > 2048) return null;
   const normalizedPhoto = photoUrl.trim();
   if (normalizedPhoto && !normalizedPhoto.startsWith('/') && !/^https:\/\//i.test(normalizedPhoto)) return null;
@@ -73,6 +86,9 @@ function normalizeMember(value: unknown): LeadershipMember | null {
     name: name.trim(),
     designation: designation.trim(),
     biography: normalizedBiography,
+    professionalBackground: normalizedBackground,
+    education: normalizedEducation,
+    achievements: normalizedAchievements,
     photoUrl: normalizedPhoto,
     sortOrder: sortOrder as number,
     isPublished,
@@ -102,6 +118,9 @@ function legacyCommitteeMembers(value: unknown): LeadershipMember[] {
       name: item.name.trim().slice(0, 120),
       designation: designation.trim().length >= 2 ? designation.trim().slice(0, 120) : 'Committee Member',
       biography: { en: biography.slice(0, MAX_BIOGRAPHY_LENGTH), kn: '' },
+      professionalBackground: { en: '', kn: '' },
+      education: { en: '', kn: '' },
+      achievements: { en: '', kn: '' },
       photoUrl: typeof item.image === 'string' && ((item.image.startsWith('/') && !item.image.startsWith('//')) || /^https:\/\//i.test(item.image)) ? item.image.slice(0, 2048) : '',
       sortOrder: index,
       isPublished: true,
@@ -144,6 +163,7 @@ async function readLeadershipData(
 }
 
 function publicView(data: LeadershipData, locale: 'en' | 'kn') {
+  const localized = (value: LocalizedText) => value[locale] || value.en || value.kn;
   return {
     categories: Object.fromEntries(
       LEADERSHIP_CATEGORY_IDS.map((id) => [id, {
@@ -154,7 +174,10 @@ function publicView(data: LeadershipData, locale: 'en' | 'kn') {
           .sort((a, b) => a.sortOrder - b.sortOrder)
           .map((member) => ({
             ...member,
-            biography: member.biography[locale] || member.biography.en,
+            biography: localized(member.biography),
+            professionalBackground: localized(member.professionalBackground),
+            education: localized(member.education),
+            achievements: localized(member.achievements),
           })),
       }])
     ),

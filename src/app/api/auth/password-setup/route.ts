@@ -3,13 +3,7 @@ import bcrypt from 'bcryptjs';
 import prisma from '@/backend/db';
 import { consumeAuthToken, findAuthToken } from '@/backend/services/authEmailService';
 import { authRateLimit } from '@/backend/services/authRateLimit';
-
-function isStrongPassword(password: string): boolean {
-  return password.length >= 12 &&
-    /[a-z]/.test(password) &&
-    /[A-Z]/.test(password) &&
-    /\d/.test(password);
-}
+import { getPasswordPolicyError } from '@/lib/shared/passwordPolicy';
 
 export async function POST(req: Request) {
   try {
@@ -19,9 +13,10 @@ export async function POST(req: Request) {
     const token = typeof body.token === 'string' ? body.token : '';
     const password = typeof body.password === 'string' ? body.password : '';
 
-    if (!isStrongPassword(password) || password.length > 128) {
+    const passwordError = getPasswordPolicyError(password);
+    if (passwordError) {
       return NextResponse.json(
-        { error: 'Use at least 12 characters with uppercase, lowercase, and a number.' },
+        { error: passwordError },
         { status: 400 }
       );
     }

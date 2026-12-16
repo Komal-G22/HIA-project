@@ -7,8 +7,10 @@ import {
   normalizeEmail,
   normalizeIndianContactPhone,
 } from '@/lib/shared/validation';
+import { officeBearerValueForPublic } from '@/lib/cms/officeBearerContent';
 
 const MAX_CONTENT_LENGTH = 1024 * 1024;
+const OFFICE_BEARERS_KEY = 'office_bearers_2026_2028';
 export const dynamic = 'force-dynamic';
 const CONTENT_ACTIONS = ['draft', 'publish', 'unpublish', 'restore'] as const;
 type ContentAction = (typeof CONTENT_ACTIONS)[number];
@@ -159,7 +161,11 @@ export async function GET(req: Request) {
       }
 
       return NextResponse.json({
-        content: content ? parseContentValue(content.value) : null,
+        content: content
+          ? !adminRequested && key === OFFICE_BEARERS_KEY
+            ? officeBearerValueForPublic(parseContentValue(content.value))
+            : parseContentValue(content.value)
+          : null,
       });
     }
 
@@ -169,7 +175,10 @@ export async function GET(req: Request) {
     });
     const contents: Record<string, unknown> = {};
     for (const item of allContents) {
-      contents[item.key] = parseContentValue(item.value);
+      const value = parseContentValue(item.value);
+      contents[item.key] = !showAll && item.key === OFFICE_BEARERS_KEY
+        ? officeBearerValueForPublic(value)
+        : value;
     }
 
     return NextResponse.json({

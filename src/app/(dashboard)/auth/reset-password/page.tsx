@@ -10,6 +10,7 @@ function ResetPasswordContent() {
     <PasswordTokenForm
       token={token}
       endpoint="/api/auth/reset-password"
+      validateEndpoint="/api/auth/reset-password/validate"
       heading="Reset your HIA password"
       description="Choose a new secure password for your HIA portal account."
     />

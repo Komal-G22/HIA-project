@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import StructuredContentEditor, { MediaLibraryProvider } from '@/frontend/components/admin/StructuredContentEditor';
 import { ABOUT_PPT_DRAFT } from '@/lib/cms/aboutPptDraft';
-import { officeBearerValueForSave, withOfficeBearerBiography } from '@/lib/cms/officeBearerContent';
+import { officeBearerValueForSave, officeBearerProfiles, withOfficeBearerProfileDetails } from '@/lib/cms/officeBearerContent';
 
 const CMS_PAGE_OPTIONS = [
   { key: 'home_hero', title: 'Homepage Hero', section: 'HOME' },
@@ -192,13 +192,13 @@ export default function AdminContentPage() {
           if (Array.isArray(bearerContent)) {
             setOfficeBearerFormat('array');
             setOfficeBearerEnvelope({});
-            setOfficeBearers(bearerContent.map((bearer) => withOfficeBearerBiography(bearer || {})));
+            setOfficeBearers(officeBearerProfiles(bearerContent));
           } else if (bearerContent && Array.isArray(bearerContent.officeBearers)) {
             setOfficeBearerFormat('object');
             setOfficeBearerEnvelope(bearerContent);
             setOfficeBearerTeamName(typeof bearerContent.teamName === 'string' ? bearerContent.teamName : '');
             setOfficeBearerTenure(typeof bearerContent.tenure === 'string' ? bearerContent.tenure : '');
-            setOfficeBearers(bearerContent.officeBearers.map((bearer: any) => withOfficeBearerBiography(bearer || {})));
+            setOfficeBearers(officeBearerProfiles(bearerContent.officeBearers));
           }
         }
         if (data.contents.management_committee_2026_2028) setManagementCommittee(data.contents.management_committee_2026_2028);
@@ -287,6 +287,10 @@ export default function AdminContentPage() {
     } finally {
       setSaving(false);
     }
+  };
+
+  const updateOfficeBearer = (index: number, updates: Record<string, unknown>) => {
+    setOfficeBearers((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, ...updates } : item));
   };
 
   const handleCmsAction = async (
@@ -749,7 +753,7 @@ export default function AdminContentPage() {
 
           <div className="space-y-4">
             {officeBearers.map((ob, idx) => (
-              <div key={idx} className="grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-slate-50/60 p-4 sm:grid-cols-[6rem_minmax(0,1fr)]">
+              <div key={ob.id || idx} className="grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-slate-50/60 p-4 sm:grid-cols-[6rem_minmax(0,1fr)]">
                 <div className="flex flex-col items-center gap-2">
               {ob.image ? <ProfilePhoto src={ob.image} name={ob.name || 'Office bearer'} size="preview" /> : <div className="flex h-20 w-20 items-center justify-center rounded-full border border-dashed border-slate-300 bg-white text-center text-[10px] text-slate-500">No photo</div>}
                   <label className="cursor-pointer rounded-lg border border-royal-700 bg-white px-3 py-2 text-center text-[11px] font-bold text-royal-700 hover:bg-royal-50">
@@ -792,7 +796,14 @@ export default function AdminContentPage() {
                   <label className="block font-bold text-slate-700">Designation<input type="text" value={ob.designation || ''} onChange={(e) => setOfficeBearers((current) => current.map((item, itemIndex) => itemIndex === idx ? { ...item, designation: e.target.value } : item))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal" /></label>
                   <label className="block font-bold text-slate-700 sm:col-span-2">Biography (English)<textarea rows={3} maxLength={2000} value={ob.biography?.en || ''} onChange={(e) => setOfficeBearers((current) => current.map((item, itemIndex) => itemIndex === idx ? { ...item, biography: { ...(item.biography || {}), en: e.target.value } } : item))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal" /></label>
                   <label className="block font-bold text-slate-700 sm:col-span-2">ಜೀವನಚರಿತ್ರೆ (ಕನ್ನಡ)<textarea rows={3} maxLength={2000} value={ob.biography?.kn || ''} onChange={(e) => setOfficeBearers((current) => current.map((item, itemIndex) => itemIndex === idx ? { ...item, biography: { ...(item.biography || {}), kn: e.target.value } } : item))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal" /></label>
-                  <label className="block font-bold text-slate-700 sm:col-span-2">Optional image URL<input type="url" value={typeof ob.image === 'string' && ob.image.startsWith('blob:') ? '' : typeof ob.image === 'string' ? ob.image : ''} onChange={(e) => setOfficeBearers((current) => current.map((item, itemIndex) => itemIndex === idx ? { ...item, image: e.target.value } : item))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal" placeholder="https://…" /></label>
+                  <label className="block font-bold text-slate-700 sm:col-span-2">Professional background (English)<textarea rows={3} maxLength={4000} value={ob.professionalBackground?.en || ''} onChange={(event) => updateOfficeBearer(idx, { professionalBackground: { ...(ob.professionalBackground || {}), en: event.target.value } })} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal" /></label>
+                  <label className="block font-bold text-slate-700 sm:col-span-2">Professional background (Kannada)<textarea rows={3} maxLength={4000} value={ob.professionalBackground?.kn || ''} onChange={(event) => updateOfficeBearer(idx, { professionalBackground: { ...(ob.professionalBackground || {}), kn: event.target.value } })} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal" /></label>
+                  <label className="block font-bold text-slate-700">Education & qualifications (English)<textarea rows={2} maxLength={4000} value={ob.education?.en || ''} onChange={(event) => updateOfficeBearer(idx, { education: { ...(ob.education || {}), en: event.target.value } })} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal" /></label>
+                  <label className="block font-bold text-slate-700">Education & qualifications (Kannada)<textarea rows={2} maxLength={4000} value={ob.education?.kn || ''} onChange={(event) => updateOfficeBearer(idx, { education: { ...(ob.education || {}), kn: event.target.value } })} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal" /></label>
+                  <label className="block font-bold text-slate-700">Achievements (English)<textarea rows={2} maxLength={4000} value={ob.achievements?.en || ''} onChange={(event) => updateOfficeBearer(idx, { achievements: { ...(ob.achievements || {}), en: event.target.value } })} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal" /></label>
+                  <label className="block font-bold text-slate-700">Achievements (Kannada)<textarea rows={2} maxLength={4000} value={ob.achievements?.kn || ''} onChange={(event) => updateOfficeBearer(idx, { achievements: { ...(ob.achievements || {}), kn: event.target.value } })} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal" /></label>
+                  <label className="block font-bold text-slate-700 sm:col-span-2">Image URL<input type="text" inputMode="url" value={typeof ob.image === 'string' && ob.image.startsWith('blob:') ? '' : typeof ob.image === 'string' ? ob.image : ''} onChange={(e) => updateOfficeBearer(idx, { image: e.target.value })} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal" placeholder="https://… or /uploads/…" /></label>
+                  <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 sm:col-span-2"><input type="checkbox" checked={ob.isPublished !== false} onChange={(event) => updateOfficeBearer(idx, { isPublished: event.target.checked })} className="h-4 w-4 rounded border-slate-300" /> Publish this profile on the public About page</label>
                   <button type="button" onClick={() => setOfficeBearers((current) => current.filter((_, itemIndex) => itemIndex !== idx))} className="justify-self-start rounded-lg px-3 py-2 text-[11px] font-bold text-red-600 hover:bg-red-50">Remove office bearer</button>
                 </div>
               </div>
@@ -800,7 +811,7 @@ export default function AdminContentPage() {
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <button type="button" onClick={() => setOfficeBearers((current) => [...current, { name: '', designation: '', image: '', biography: { en: '', kn: '' } }])} className="rounded-lg border border-slate-300 bg-white px-4 py-2 font-bold text-slate-700 hover:bg-slate-50">Add office bearer</button>
+            <button type="button" onClick={() => setOfficeBearers((current) => [...current, withOfficeBearerProfileDetails({ id: crypto.randomUUID(), name: '', designation: '', image: '', biography: { en: '', kn: '' }, professionalBackground: { en: '', kn: '' }, education: { en: '', kn: '' }, achievements: { en: '', kn: '' }, isPublished: false }, current.length)])} className="rounded-lg border border-slate-300 bg-white px-4 py-2 font-bold text-slate-700 hover:bg-slate-50">Add office bearer</button>
             <p role="status" className="text-xs text-slate-600">{officeBearerMessage}</p>
           </div>
 
@@ -811,18 +822,18 @@ export default function AdminContentPage() {
               onClick={async () => {
                 setOfficeBearerMessage('');
                 try {
-                  const response = await fetch('/api/content?key=office_bearers_2026_2028', { cache: 'no-store' });
+                  const response = await fetch('/api/content?key=office_bearers_2026_2028&all=true', { cache: 'no-store' });
                   const result = await response.json();
                   if (!response.ok) throw new Error(result.error || 'Could not reload saved office bearer details.');
                   const saved = result.content;
                   if (Array.isArray(saved)) {
                     setOfficeBearerFormat('array');
                     setOfficeBearerEnvelope({});
-                    setOfficeBearers(saved.map((bearer: any) => withOfficeBearerBiography(bearer || {})));
+                    setOfficeBearers(officeBearerProfiles(saved));
                   } else {
                     setOfficeBearerFormat('object');
                     setOfficeBearerEnvelope(saved && typeof saved === 'object' ? saved : {});
-                    setOfficeBearers(Array.isArray(saved?.officeBearers) ? saved.officeBearers.map((bearer: any) => withOfficeBearerBiography(bearer || {})) : []);
+                    setOfficeBearers(Array.isArray(saved?.officeBearers) ? officeBearerProfiles(saved.officeBearers) : []);
                     setOfficeBearerTeamName(typeof saved?.teamName === 'string' ? saved.teamName : '');
                     setOfficeBearerTenure(typeof saved?.tenure === 'string' ? saved.tenure : '');
                   }

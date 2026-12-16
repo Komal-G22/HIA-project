@@ -24,6 +24,13 @@ assert(/emailVerified\s+Boolean\s+@default\(true\)/.test(schema), 'Existing acco
 assert(/passwordSetupComplete\s+Boolean\s+@default\(true\)/.test(schema), 'Existing accounts retain completed password setup');
 assert(schema.includes('model AuthToken'), 'AuthToken model stores one-time account tokens');
 assert(/tokenHash\s+String\s+@unique/.test(schema), 'Auth tokens are stored by unique hash');
+assert(schema.includes('model PasswordResetOutbox'), 'Password reset delivery state is durable in the database');
+assert(schema.includes('enum PasswordResetOutboxStatus'), 'Outbox transitions use constrained delivery states');
+const outboxMigration = read('prisma/migrations/20261216100000_add_password_reset_outbox/migration.sql');
+assert(outboxMigration.includes('CREATE TABLE "PasswordResetOutbox"'), 'Outbox migration creates the durable queue locally');
+assert(outboxMigration.includes('"idempotencyKey"') && outboxMigration.includes('"leaseExpiresAt"') && outboxMigration.includes('"providerAcceptedAt"'), 'Outbox supports idempotent retries, accepted-send recovery and worker crash recovery');
+assert(outboxMigration.includes('"leaseToken"'), 'Outbox persists per-claim lease ownership fencing');
+assert(outboxMigration.includes('"requestSequence"'), 'Outbox serializes requests for each user');
 
 const migration = read('prisma/migrations/20261204215700_add_auth_verification_tokens/migration.sql');
 assert(migration.includes('DEFAULT true'), 'Migration preserves existing account access');
@@ -55,18 +62,38 @@ assert(login.includes('PASSWORD_SETUP_REQUIRED'), 'Login rejects incomplete pass
 assert(login.includes("user.role === 'MEMBER'"), 'Existing member approval check remains');
 assert(login.includes('authRateLimit'), 'Login has rate limiting');
 
-for (const [file, purpose] of [
-  ['src/app/api/auth/password-setup/route.ts', 'PASSWORD_SETUP'],
-  ['src/app/api/auth/reset-password/route.ts', 'PASSWORD_RESET'],
-]) {
-  const contents = read(file);
-  assert(contents.includes(`findAuthToken(token, '${purpose}')`), `${purpose} only accepts its token purpose`);
-  assert(contents.includes('consumeAuthToken'), `${purpose} tokens are single-use`);
-  assert(contents.includes('bcrypt.hash(password, 12)'), `${purpose} hashes the user password with bcrypt`);
-}
+const setupPassword = read('src/app/api/auth/password-setup/route.ts');
+assert(setupPassword.includes("findAuthToken(token, 'PASSWORD_SETUP')"), 'Password setup accepts only setup tokens');
+assert(setupPassword.includes('consumeAuthToken'), 'Password setup tokens remain single-use');
+assert(setupPassword.includes('bcrypt.hash(password, 12)'), 'Password setup hashes with bcrypt');
+
+const resetPassword = read('src/app/api/auth/reset-password/route.ts');
+assert(resetPassword.includes("findAuthToken(token, 'PASSWORD_RESET')"), 'Password reset accepts only reset tokens');
+assert(resetPassword.includes('bcrypt.hash(password, 12)'), 'Password reset hashes with bcrypt');
+assert(resetPassword.includes('prisma.$transaction(async (tx)'), 'Reset password and token consumption are atomic');
+assert(!resetPassword.includes('consumeAuthToken(record.id)'), 'Reset token is not consumed before the password transaction');
+
+const passwordPolicy = read('lib/shared/passwordPolicy.ts');
+assert(passwordPolicy.includes('PASSWORD_MIN_LENGTH = 10'), 'Shared password policy uses a ten-character minimum');
+assert(passwordPolicy.includes('/[^A-Za-z0-9]/'), 'Shared password policy requires a special character');
 
 const forgot = read('src/app/api/auth/forgot-password/route.ts');
 assert(forgot.includes('genericResponse'), 'Forgot-password response avoids account enumeration');
+assert(forgot.includes('sendPasswordResetEmail(user)'), 'Known eligible accounts enqueue reset delivery without changing generic responses');
+const resetOutbox = read('backend/services/passwordResetOutbox.ts');
+assert(resetOutbox.includes('SUPERSEDED_BY_NEWER_REQUEST'), 'Stale queued requests cannot activate');
+assert(resetOutbox.includes('leaseExpiresAt'), 'Expired worker leases are retryable');
+assert(resetOutbox.includes('leaseToken: job.leaseToken'), 'State changes verify ownership of the current lease');
+assert(resetOutbox.includes('t."usedAt" IS NOT NULL'), 'Dispatcher cleans up already-used reset tokens');
+assert(resetOutbox.includes('decryptPasswordResetPayload'), 'Worker retries decrypt the same encrypted payload');
+const resetApi = read('src/app/api/auth/reset-password/route.ts');
+assert(resetApi.includes("status: { in: ['PENDING', 'PROCESSING', 'UNCERTAIN', 'ACTIVE'] }"), 'Successful reset supersedes other outbox jobs atomically');
+const authEmail = read('backend/services/authEmailService.ts');
+assert(authEmail.includes('resetUrl,') && authEmail.includes('html: content.html'), 'Encrypted jobs retain a stable reset URL and rendered email payload');
+
+const resetValidation = read('src/app/api/auth/reset-password/validate/route.ts');
+assert(resetValidation.includes("findAuthToken(token, 'PASSWORD_RESET')"), 'Reset page can validate links without consuming them');
+assert(!resetValidation.includes('consumeAuthToken'), 'Link validation does not consume reset tokens');
 
 const activation = read('src/app/api/applications/[id]/pay/route.ts');
 assert(!activation.includes('member123'), 'Membership activation no longer assigns a default password');

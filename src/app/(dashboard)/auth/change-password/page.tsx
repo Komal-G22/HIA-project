@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Eye, EyeOff, KeyRound, Loader2 } from 'lucide-react';
+import { getPasswordPolicyError, getPasswordRequirements, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@/lib/shared/passwordPolicy';
 
 export default function ChangePasswordPage() {
   const router = useRouter();
@@ -33,6 +34,11 @@ export default function ChangePasswordPage() {
       setError('The new passwords do not match.');
       return;
     }
+    const passwordError = getPasswordPolicyError(newPassword);
+    if (passwordError) {
+      setError(passwordError);
+      return;
+    }
     setSaving(true);
     try {
       const res = await fetch('/api/auth/change-password', {
@@ -55,6 +61,7 @@ export default function ChangePasswordPage() {
 
   const inputClass =
     'w-full px-4 py-2.5 pr-11 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-royal-700';
+  const passwordRequirements = getPasswordRequirements(newPassword);
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-slate-100 px-4 py-12">
@@ -114,8 +121,8 @@ export default function ChangePasswordPage() {
               type={showNewPassword ? 'text' : 'password'}
               autoComplete="new-password"
               required
-              minLength={12}
-              maxLength={128}
+              minLength={PASSWORD_MIN_LENGTH}
+              maxLength={PASSWORD_MAX_LENGTH}
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               className={inputClass}
@@ -131,8 +138,15 @@ export default function ChangePasswordPage() {
             </button>
           </div>
           <span className="mt-1 block text-xs text-slate-500">
-            At least 12 characters, with uppercase, lowercase and a number.
+            At least 10 characters, including uppercase, lowercase, a number, and a special character.
           </span>
+          <ul className="mt-2 grid grid-cols-1 gap-1 text-[11px] sm:grid-cols-2" aria-label="Password requirements">
+            {passwordRequirements.map((rule) => (
+              <li key={rule.key} className={rule.met ? 'text-emerald-700' : 'text-slate-500'}>
+                {rule.met ? '✓' : '•'} {rule.label}
+              </li>
+            ))}
+          </ul>
         </label>
         <label className="block">
           <span className="mb-1 block text-xs font-bold text-slate-700">Confirm new password</span>

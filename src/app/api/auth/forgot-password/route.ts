@@ -6,7 +6,7 @@ import { isRecord, normalizeEmail } from '@/lib/shared/validation';
 
 const genericResponse = {
   success: true,
-  message: 'If an eligible account exists, password reset instructions will be sent shortly.',
+  message: 'If an eligible account exists, password reset instructions will be processed shortly.',
 };
 
 export async function POST(req: Request) {
@@ -34,14 +34,17 @@ export async function POST(req: Request) {
       try {
         await sendPasswordResetEmail(user);
       } catch (error) {
-        console.error('[AUTH FORGOT PASSWORD] Reset email delivery failed:', error);
+        console.error(
+          '[AUTH FORGOT PASSWORD] Reset email delivery failed:',
+          error instanceof Error ? error.name : 'UnknownError'
+        );
         // Keep the response identical for known and unknown addresses.
       }
     }
 
     return NextResponse.json(genericResponse);
   } catch (error) {
-    console.error('[AUTH FORGOT PASSWORD] Request failed:', error);
+    console.error('[AUTH FORGOT PASSWORD] Request failed:', error instanceof Error ? error.name : 'UnknownError');
     return NextResponse.json(genericResponse);
   }
 }

@@ -32,6 +32,7 @@ model User {
   grievances         Grievance[]
   notifications      Notification[]
   authTokens         AuthToken[]
+  passwordResetOutbox PasswordResetOutbox[]
 }
 
 model Company {
@@ -391,6 +392,7 @@ model AuthToken {
   id        String    @id @default(cuid())
   userId    String
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  passwordResetOutbox PasswordResetOutbox?
   purpose   String
   tokenHash String    @unique
   expiresAt DateTime
@@ -399,6 +401,39 @@ model AuthToken {
 
   @@index([userId, purpose])
   @@index([purpose, expiresAt])
+}
+
+enum PasswordResetOutboxStatus {
+  PENDING
+  PROCESSING
+  UNCERTAIN
+  ACTIVE
+  FAILED
+  SUPERSEDED
+}
+
+model PasswordResetOutbox {
+  id                String                    @id @default(cuid())
+  userId            String
+  user              User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenId           String                    @unique
+  token             AuthToken                 @relation(fields: [tokenId], references: [id], onDelete: Cascade)
+  requestSequence   Int
+  status            PasswordResetOutboxStatus @default(PENDING)
+  encryptedPayload  String?
+  attemptCount      Int                       @default(0)
+  nextAttemptAt     DateTime                  @default(now())
+  leaseExpiresAt    DateTime?
+  leaseToken        String?
+  providerAcceptedAt DateTime?
+  idempotencyKey    String                    @unique
+  lastErrorCode     String?
+  createdAt         DateTime                  @default(now())
+  updatedAt         DateTime                  @updatedAt
+
+  @@unique([userId, requestSequence])
+  @@index([status, nextAttemptAt])
+  @@index([userId, status, leaseExpiresAt])
 }
 
 model ApiRateLimit {

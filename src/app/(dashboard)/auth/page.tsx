@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { Suspense, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -40,6 +40,11 @@ function AuthContent() {
   const [forgotEmail, setForgotEmail] = useState('');
   const [forgotSuccess, setForgotSuccess] = useState(false);
   const [forgotError, setForgotError] = useState('');
+  const [forgotSubmitting, setForgotSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (searchParams.get('forgotPassword') === '1') setForgotModalOpen(true);
+  }, [searchParams]);
 
   // Login handler
   const handleLogin = async (e: React.FormEvent) => {
@@ -93,6 +98,7 @@ function AuthContent() {
     e.preventDefault();
     if (!validate('forgotEmail', forgotEmail, 'email')) return;
     setForgotError('');
+    setForgotSubmitting(true);
     try {
       const res = await fetch('/api/auth/forgot-password', {
         method: 'POST',
@@ -103,6 +109,8 @@ function AuthContent() {
       setForgotSuccess(true);
     } catch (err: any) {
       setForgotError(err.message || 'Unable to request password reset.');
+    } finally {
+      setForgotSubmitting(false);
     }
   };
 
@@ -364,9 +372,10 @@ function AuthContent() {
 
                     <button
                       type="submit"
-                      className="px-5 py-2 text-xs font-bold bg-navy-900 text-white rounded-lg hover:bg-royal-900"
+                      disabled={forgotSubmitting}
+                      className="px-5 py-2 text-xs font-bold bg-navy-900 text-white rounded-lg hover:bg-royal-900 disabled:opacity-60"
                     >
-                      Send Reset Link
+                      {forgotSubmitting ? 'Sending…' : 'Send Reset Link'}
                     </button>
 
                   </div>

@@ -32,6 +32,9 @@ function getTransporter(): Transporter {
   if (!transporter) {
     transporter = nodemailer.createTransport({
       service: 'gmail',
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 20_000,
       auth: {
         user: process.env.GMAIL_USER,
         pass: (process.env.GMAIL_APP_PASSWORD || '').replace(/\s+/g, ''),
@@ -41,10 +44,10 @@ function getTransporter(): Transporter {
   return transporter;
 }
 
-export async function sendGmail(params: { to: string; subject: string; html: string; text: string }) {
+export async function sendGmail(params: { from?: string; to: string; subject: string; html: string; text: string }) {
   const fromName = process.env.EMAIL_FROM_NAME || 'Harohalli Industrial Association';
   await getTransporter().sendMail({
-    from: `"${fromName}" <${process.env.GMAIL_USER}>`,
+    from: params.from || `"${fromName}" <${process.env.GMAIL_USER}>`,
     to: params.to,
     subject: params.subject,
     html: params.html,

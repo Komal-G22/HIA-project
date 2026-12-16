@@ -11,6 +11,9 @@ type Member = {
   name: string;
   designation: string;
   biography: LocalizedText;
+  professionalBackground: LocalizedText;
+  education: LocalizedText;
+  achievements: LocalizedText;
   photoUrl: string;
   sortOrder: number;
   isPublished: boolean;
@@ -92,7 +95,9 @@ export default function LeadershipCategoriesAdminPage() {
     setNotice('');
     setPhotoPreview('');
     setEditing({
-      name: '', designation: '', biography: { en: '', kn: '' }, photoUrl: '',
+      name: '', designation: '', biography: { en: '', kn: '' },
+      professionalBackground: { en: '', kn: '' }, education: { en: '', kn: '' }, achievements: { en: '', kn: '' },
+      photoUrl: '',
       sortOrder: orderedMembers.length, isPublished: false,
     });
   };
@@ -101,7 +106,13 @@ export default function LeadershipCategoriesAdminPage() {
     setError('');
     setNotice('');
     setPhotoPreview(member.photoUrl);
-    setEditing({ ...member, biography: { ...member.biography } });
+    setEditing({
+      ...member,
+      biography: { ...member.biography },
+      professionalBackground: { ...member.professionalBackground },
+      education: { ...member.education },
+      achievements: { ...member.achievements },
+    });
   };
 
   const setFormValue = <K extends keyof MemberForm>(key: K, value: MemberForm[K]) => {
@@ -332,6 +343,12 @@ export default function LeadershipCategoriesAdminPage() {
                 <label className="text-xs font-bold text-slate-700">Designation<input required minLength={2} maxLength={120} value={editing.designation} onChange={(event) => setFormValue('designation', event.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal" /></label>
                 <label className="text-xs font-bold text-slate-700">Biography (English)<textarea maxLength={2000} rows={4} value={editing.biography.en} onChange={(event) => setFormValue('biography', { ...editing.biography, en: event.target.value })} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal" /></label>
                 <label className="text-xs font-bold text-slate-700">ಜೀವನಚರಿತ್ರೆ (ಕನ್ನಡ)<textarea maxLength={2000} rows={4} value={editing.biography.kn} onChange={(event) => setFormValue('biography', { ...editing.biography, kn: event.target.value })} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal" /></label>
+                <label className="text-xs font-bold text-slate-700">Professional background (English)<textarea maxLength={4000} rows={4} value={editing.professionalBackground.en} onChange={(event) => setFormValue('professionalBackground', { ...editing.professionalBackground, en: event.target.value })} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal" /></label>
+                <label className="text-xs font-bold text-slate-700">Professional background (Kannada)<textarea maxLength={4000} rows={4} value={editing.professionalBackground.kn} onChange={(event) => setFormValue('professionalBackground', { ...editing.professionalBackground, kn: event.target.value })} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal" /></label>
+                <label className="text-xs font-bold text-slate-700">Education & qualifications (English)<textarea maxLength={4000} rows={3} value={editing.education.en} onChange={(event) => setFormValue('education', { ...editing.education, en: event.target.value })} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal" /></label>
+                <label className="text-xs font-bold text-slate-700">Education & qualifications (Kannada)<textarea maxLength={4000} rows={3} value={editing.education.kn} onChange={(event) => setFormValue('education', { ...editing.education, kn: event.target.value })} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal" /></label>
+                <label className="text-xs font-bold text-slate-700">Achievements (English)<textarea maxLength={4000} rows={3} value={editing.achievements.en} onChange={(event) => setFormValue('achievements', { ...editing.achievements, en: event.target.value })} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal" /></label>
+                <label className="text-xs font-bold text-slate-700">Achievements (Kannada)<textarea maxLength={4000} rows={3} value={editing.achievements.kn} onChange={(event) => setFormValue('achievements', { ...editing.achievements, kn: event.target.value })} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal" /></label>
                 <label className="flex items-center gap-2 text-sm font-semibold text-slate-700 sm:col-span-2"><input type="checkbox" checked={editing.isPublished} onChange={(event) => setFormValue('isPublished', event.target.checked)} className="h-4 w-4 rounded border-slate-300" /> Publish this member on the public About page</label>
                 <div className="flex flex-wrap justify-end gap-2 sm:col-span-2">
                   <button type="button" onClick={() => { setEditing(null); setPhotoPreview(''); }} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700">Cancel</button>

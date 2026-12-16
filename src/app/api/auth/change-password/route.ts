@@ -4,10 +4,7 @@ import prisma from '@/backend/db';
 import { getCurrentUser } from '@/backend/auth';
 import { authRateLimit } from '@/backend/services/authRateLimit';
 import { isRecord } from '@/lib/shared/validation';
-
-function isStrongPassword(password: string): boolean {
-  return password.length >= 12 && /[a-z]/.test(password) && /[A-Z]/.test(password) && /\d/.test(password);
-}
+import { getPasswordPolicyError } from '@/lib/shared/passwordPolicy';
 
 /** Lets a signed-in user replace their password (required after a temporary password). */
 export async function POST(req: Request) {
@@ -30,9 +27,10 @@ export async function POST(req: Request) {
     if (!currentPassword) {
       return NextResponse.json({ error: 'Enter your current (temporary) password.' }, { status: 400 });
     }
-    if (!isStrongPassword(newPassword) || newPassword.length > 128) {
+    const passwordError = getPasswordPolicyError(newPassword);
+    if (passwordError) {
       return NextResponse.json(
-        { error: 'Use at least 12 characters with uppercase, lowercase, and a number.' },
+        { error: passwordError },
         { status: 400 }
       );
     }

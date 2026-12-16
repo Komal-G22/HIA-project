@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import Link from 'next/link';
+import { Link } from '@/i18n/navigation';
 import SafeImage from '@/frontend/components/common/SafeImage';
 import ProfilePhoto from '@/frontend/components/common/ProfilePhoto';
 import { useLocale } from 'next-intl';
@@ -35,6 +35,9 @@ function OfficeBearerCard({ bearer, locale }: { bearer: any; locale: string }) {
         {bearer.designation}
       </span>
       {biography && <p className="mt-3 line-clamp-4 text-xs leading-relaxed text-slate-600">{biography}</p>}
+      <Link href={`/about/leadership/office_bearers/${encodeURIComponent(bearer.id)}`} locale={locale as 'en' | 'kn'} className="mt-auto inline-flex items-center gap-1 pt-5 text-xs font-bold text-royal-800 hover:text-navy-900">
+        {locale === 'kn' ? 'ವಿವರಗಳನ್ನು ನೋಡಿ' : 'View Details'} <ChevronRight className="h-3.5 w-3.5" />
+      </Link>
     </article>
   );
 }
@@ -45,7 +48,7 @@ const LEADERSHIP_CATEGORY_COPY: Record<LeadershipCategoryId, { en: string; kn: s
   management_committee: { en: 'Management Committee (2026–2028)', kn: 'ನಿರ್ವಹಣಾ ಸಮಿತಿ (2026–2028)' },
   advisory_team: { en: 'Advisory Team', kn: 'ಸಲಹಾ ತಂಡ' },
 };
-function LeadershipMemberCard({ member, locale }: { member: any; locale: string }) {
+function LeadershipMemberCard({ member, categoryId, locale }: { member: any; categoryId: LeadershipCategoryId; locale: string }) {
   const photoUrl = typeof member.photoUrl === 'string' ? member.photoUrl : '';
   const biography = typeof member.biography === 'string' ? member.biography.trim() : '';
   return (
@@ -54,6 +57,9 @@ function LeadershipMemberCard({ member, locale }: { member: any; locale: string 
       <h4 className="mb-2 text-base font-bold leading-tight text-navy-900">{member.name}</h4>
       <span className="inline-block rounded-full bg-royal-50 px-3 py-1 text-xs font-bold text-royal-800">{member.designation}</span>
       {biography && <p className="mt-4 text-sm leading-relaxed text-slate-600">{biography}</p>}
+      <Link href={`/about/leadership/${categoryId}/${encodeURIComponent(member.id)}`} locale={locale as 'en' | 'kn'} className="mt-auto inline-flex items-center gap-1 pt-5 text-xs font-bold text-royal-800 hover:text-navy-900">
+        {locale === 'kn' ? 'ವಿವರಗಳನ್ನು ನೋಡಿ' : 'View Details'} <ChevronRight className="h-3.5 w-3.5" />
+      </Link>
     </article>
   );
 }
@@ -353,7 +359,7 @@ export default function AboutPage() {
             {officeBearers.length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
                 {officeBearers.map((bearer: any, idx: number) => (
-                  <OfficeBearerCard key={`${bearer.designation}-${idx}`} bearer={bearer} locale={locale} />
+                  <OfficeBearerCard key={bearer.id || `${bearer.designation}-${idx}`} bearer={bearer} locale={locale} />
                 ))}
               </div>
             ) : (
@@ -381,7 +387,7 @@ export default function AboutPage() {
                 </div>
                 {members.length > 0 ? (
                   <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-                    {members.map((member: any) => <LeadershipMemberCard key={member.id} member={member} locale={locale} />)}
+                    {members.map((member: any) => <LeadershipMemberCard key={member.id} member={member} categoryId={categoryId} locale={locale} />)}
                   </div>
                 ) : (
                   <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-8 text-center text-sm text-slate-500">
