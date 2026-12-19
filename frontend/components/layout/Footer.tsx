@@ -214,7 +214,7 @@ export default async function Footer() {
               {t('termsOfService')}
             </Link>
             <Link href="/auth" className="text-lime hover:underline">
-              {t('officerLogin')}
+              Login
             </Link>
           </div>
 
