@@ -90,17 +90,56 @@ function ContentPreview({ value, label = 'Content' }: { value: unknown; label?: 
 
 function TranslationReviewRow({
   item,
-  onSave,
+  onSaveKannada,
+  onSaveEnglish,
 }: {
   item: any;
-  onSave: (text: string) => void;
+  onSaveKannada: (text: string) => Promise<void>;
+  onSaveEnglish: (text: string) => Promise<void>;
 }) {
+  const [sourceText, setSourceText] = useState(item.sourceText || '');
   const [text, setText] = useState(item.reviewedText || item.translatedText || '');
+  const [saving, setSaving] = useState<'english' | 'kannada' | null>(null);
+  const [messages, setMessages] = useState<{ english: string; kannada: string }>({ english: '', kannada: '' });
+
+  useEffect(() => {
+    setSourceText(item.sourceText || '');
+    setText(item.reviewedText || item.translatedText || '');
+  }, [item.sourceText, item.reviewedText, item.translatedText]);
+
+  const save = async (language: 'english' | 'kannada') => {
+    setSaving(language);
+    setMessages((current) => ({ ...current, [language]: '' }));
+    try {
+      if (language === 'english') await onSaveEnglish(sourceText);
+      else await onSaveKannada(text);
+      setMessages((current) => ({ ...current, [language]: 'Saved successfully.' }));
+    } catch (error) {
+      setMessages((current) => ({ ...current, [language]: error instanceof Error ? error.message : 'Unable to save changes.' }));
+    } finally {
+      setSaving(null);
+    }
+  };
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 p-3 border border-slate-200 rounded-xl text-xs">
       <div>
-        <p className="font-bold text-slate-500 mb-1">English source</p>
-        <p className="text-slate-800">{item.sourceText}</p>
+        <label className="block font-bold text-slate-700 mb-1">English source</label>
+        <textarea
+          value={sourceText}
+          onChange={(e) => setSourceText(e.target.value)}
+          readOnly={!item.sourceEditable}
+          rows={3}
+          className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-800 read-only:bg-slate-50"
+        />
+        <div className="flex items-center justify-between mt-2 gap-2">
+          <span role="status" className="text-[10px] text-slate-500">{messages.english || (!item.sourceEditable ? 'Cached source only; no editable original record is linked.' : '')}</span>
+          {item.sourceEditable && (
+            <button type="button" disabled={saving !== null} onClick={() => void save('english')} className="px-3 py-1.5 border border-navy-900 text-navy-900 rounded-lg font-bold disabled:opacity-50">
+              {saving === 'english' ? 'Saving…' : 'Save English'}
+            </button>
+          )}
+        </div>
         <p className="mt-2 text-[10px] text-slate-400 break-all">{item.key}</p>
       </div>
       <div>
@@ -111,16 +150,17 @@ function TranslationReviewRow({
           rows={3}
           className="w-full px-3 py-2 border border-slate-300 rounded-lg"
         />
-        <div className="flex items-center justify-between mt-2">
-          <span className="text-[10px] text-slate-500">
-            {item.reviewStatus === 'REVIEWED' ? 'Reviewed' : 'AI generated'}
+        <div className="flex items-center justify-between mt-2 gap-2">
+          <span role="status" className="text-[10px] text-slate-500">
+            {messages.kannada || (item.reviewStatus === 'REVIEWED' ? 'Reviewed' : 'AI generated')}
           </span>
           <button
             type="button"
-            onClick={() => onSave(text)}
-            className="px-3 py-1.5 bg-navy-900 text-white rounded-lg font-bold"
+            disabled={saving !== null}
+            onClick={() => void save('kannada')}
+            className="px-3 py-1.5 bg-navy-900 text-white rounded-lg font-bold disabled:opacity-50"
           >
-            Save Correction
+            {saving === 'kannada' ? 'Saving…' : 'Save Correction'}
           </button>
         </div>
       </div>
@@ -411,12 +451,24 @@ export default function AdminContentPage() {
     });
     const data = await res.json();
     if (!res.ok) {
-      alert(data.error || 'Failed to save translation');
-      return;
+      throw new Error(data.error || 'Failed to save translation');
     }
     setTranslations((current) =>
       current.map((item) => (item.id === id ? data.translation : item))
     );
+  };
+
+  const handleEnglishSourceSave = async (id: string, sourceText: string) => {
+    const res = await fetch('/api/translations', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'source', id, sourceText }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Failed to save English source');
+    setTranslations((current) => current.map((item) => item.key === data.translation.key
+      ? { ...item, sourceText: data.translation.sourceText, sourceHash: data.translation.sourceHash }
+      : item));
   };
 
   if (loading) {
@@ -654,7 +706,8 @@ export default function AdminContentPage() {
             <TranslationReviewRow
               key={item.id}
               item={item}
-              onSave={(text) => handleTranslationReview(item.id, text)}
+              onSaveKannada={(text) => handleTranslationReview(item.id, text)}
+              onSaveEnglish={(text) => handleEnglishSourceSave(item.id, text)}
             />
           ))}
           {translations.length === 0 && (
