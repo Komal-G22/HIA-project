@@ -202,13 +202,8 @@ export default async function Footer() {
         </div>
 
         {/* Bottom Bar */}
-        <div className="pt-8 flex flex-col md:flex-row justify-between items-center gap-4 text-xs text-slate-400">
-          <p>
-            © {new Date().getFullYear()} Harohalli Industrial Association (HIA).
-            {t('allRightsReserved')}
-          </p>
-
-          <div className="flex items-center gap-6 flex-wrap justify-center">
+        <div className="mt-6 pt-4 flex flex-col items-center gap-4 text-xs text-slate-400">
+          <div className="flex w-full flex-wrap items-center justify-center gap-x-6 gap-y-2 text-center">
             <Link href="/about" className="hover:text-slate-200">
               {t('governanceBylaws')}
             </Link>
@@ -222,10 +217,13 @@ export default async function Footer() {
               {t('officerLogin')}
             </Link>
           </div>
-        </div>
 
-        <div className="mt-6 border-t border-navy-800 pt-4 text-center text-[11px] leading-relaxed text-slate-500 sm:text-xs">
-          <p>© 2026 BSR IT Solutions Private Limited. Concept and Technology by BSR IT Solutions Private Limited.</p>
+          <div className="w-full border-t border-navy-800 pt-4 text-center text-[11px] leading-relaxed sm:text-xs">
+            <p className="text-slate-500">
+              © 2026 BSR IT Solutions Private Limited. Concept and Technology by BSR IT Solutions Private Limited.
+            </p>
+            <p>Harohalli Industrial Association (HIA). All rights reserved.</p>
+          </div>
         </div>
       </div>
     </footer>
