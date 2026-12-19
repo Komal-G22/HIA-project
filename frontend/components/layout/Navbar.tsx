@@ -11,7 +11,6 @@ import {
   X,
   User,
   ShieldCheck,
-  Phone,
   LogOut,
   Bell,
   Users,
@@ -231,13 +230,6 @@ export default function Navbar() {
             <span className="flex items-center gap-1.5 font-medium text-slate-200 whitespace-nowrap text-[11px] sm:text-xs">
               <span className="w-2 h-2 rounded-full bg-lime animate-pulse shrink-0" />
               {t('topAddress')}
-            </span>
-
-            <span className="hidden md:inline text-slate-500">|</span>
-
-            <span className="hidden md:flex items-center gap-1.5 text-[11px] sm:text-xs whitespace-nowrap">
-              <Phone className="w-3 h-3 text-lime" />
-              {t('secretariatDesk')} +91 80 2782 5000 / +91 98450 12345
             </span>
 
           </div>

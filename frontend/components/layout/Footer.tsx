@@ -223,6 +223,10 @@ export default async function Footer() {
             </Link>
           </div>
         </div>
+
+        <div className="mt-6 border-t border-navy-800 pt-4 text-center text-[11px] leading-relaxed text-slate-500 sm:text-xs">
+          <p>© 2026 BSR IT Solutions Private Limited. Concept and Technology by BSR IT Solutions Private Limited.</p>
+        </div>
       </div>
     </footer>
   );
