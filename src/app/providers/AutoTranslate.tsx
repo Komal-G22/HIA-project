@@ -4,7 +4,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useLanguage } from './LanguageProvider';
-import { shouldSkipTranslation } from '@/lib/shared/translationPrivacy';
 
 type TextTranslationGroup = {
   key: string;
@@ -26,8 +25,6 @@ type AttrTranslationGroup = {
 };
 
 const BATCH_SIZE = 50;
-const CACHE_STORAGE_KEY = 'hia-translation-cache-v1';
-const MAX_CLIENT_CACHE_ENTRIES = 3000;
 const inFlightRequests = new Map<string, Promise<Record<string, string>>>();
 
 function hashText(value: string): string {
@@ -59,46 +56,6 @@ function isUsableTranslation(
   return true;
 }
 
-function loadPersistentCache(): Map<string, string> {
-  try {
-    const stored = localStorage.getItem(CACHE_STORAGE_KEY);
-
-    if (!stored) return new Map();
-
-    const parsed: unknown = JSON.parse(stored);
-
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return new Map();
-    }
-
-    return new Map(
-      Object.entries(parsed).filter(
-        (entry): entry is [string, string] =>
-          typeof entry[0] === 'string' &&
-          typeof entry[1] === 'string'
-      )
-    );
-  } catch (error) {
-    console.warn('[AutoTranslate] Could not load translation cache:', error);
-    return new Map();
-  }
-}
-
-function savePersistentCache(cache: Map<string, string>) {
-  try {
-    const entries = Array.from(cache.entries()).slice(
-      -MAX_CLIENT_CACHE_ENTRIES
-    );
-
-    localStorage.setItem(
-      CACHE_STORAGE_KEY,
-      JSON.stringify(Object.fromEntries(entries))
-    );
-  } catch (error) {
-    console.warn('[AutoTranslate] Could not save translation cache:', error);
-  }
-}
-
 export default function AutoTranslate() {
   const { language } = useLanguage();
   const t = useTranslations('common');
@@ -118,10 +75,6 @@ export default function AutoTranslate() {
     new WeakMap<HTMLElement, Map<TranslatableAttribute, string>>()
   );
 
-  // Cache translations for the lifetime of the component and across reloads.
-  const clientCache = useRef(new Map<string, string>());
-  const cacheLoaded = useRef(false);
-
   // Prevent outdated requests from updating the current page.
   const generation = useRef(0);
 
@@ -136,12 +89,6 @@ export default function AutoTranslate() {
       element: HTMLElement;
       attribute: 'placeholder' | 'aria-label' | 'title' | 'alt' | 'value';
     }>();
-
-    // Load the persistent cache only once.
-    if (!cacheLoaded.current) {
-      clientCache.current = loadPersistentCache();
-      cacheLoaded.current = true;
-    }
 
     // Reset tracking, but DO NOT reset the visible text to English.
     translatedNodes.current = new WeakSet<Text>();
@@ -178,8 +125,6 @@ export default function AutoTranslate() {
         }
         translatedAttributeValues.current.delete(element);
       }
-
-      return;
     }
 
     function collect(root: Node) {
@@ -220,7 +165,6 @@ export default function AutoTranslate() {
 
         originals.current.set(textNode, original);
         if (
-          shouldSkipTranslation(original) ||
           (language === 'kn' && /[\u0C80-\u0CFF]/.test(original))
         ) {
           if (previousTranslation && currentText === previousTranslation) {
@@ -230,23 +174,7 @@ export default function AutoTranslate() {
           continue;
         }
 
-        const cacheKey = `${language}:${hashText(original)}`;
-        const cached = clientCache.current.get(cacheKey);
-
-        if (cached && isUsableTranslation(original, cached, language)) {
-          // Apply cached translations immediately.
-          if (textNode.data !== cached) {
-            translatedTextValues.current.set(textNode, cached);
-            textNode.data = cached;
-          }
-          translatedNodes.current.add(textNode);
-        } else {
-          if (cached) {
-            clientCache.current.delete(cacheKey);
-            savePersistentCache(clientCache.current);
-          }
-          pendingNodes.add(textNode);
-        }
+        pendingNodes.add(textNode);
       }
 
       // 2. Collect placeholders and accessible/display attributes.
@@ -303,7 +231,6 @@ export default function AutoTranslate() {
 
             originalsMap.set(attribute, original);
             if (
-              shouldSkipTranslation(original) ||
               (language === 'kn' && /[\u0C80-\u0CFF]/.test(original))
             ) {
               if (previousTranslation && currentValue === previousTranslation) {
@@ -313,24 +240,7 @@ export default function AutoTranslate() {
               continue;
             }
 
-            const cacheKey = `${language}:${hashText(original)}`;
-            const cached = clientCache.current.get(cacheKey);
-
-            if (cached && isUsableTranslation(original, cached, language)) {
-              if (currentValue !== cached) {
-                const translatedValues =
-                  translatedAttributeValues.current.get(element) ?? new Map();
-                translatedValues.set(attribute, cached);
-                translatedAttributeValues.current.set(element, translatedValues);
-                element.setAttribute(attribute, cached);
-              }
-            } else {
-              if (cached) {
-                clientCache.current.delete(cacheKey);
-                savePersistentCache(clientCache.current);
-              }
-              pendingAttrs.add({ element, attribute });
-            }
+            pendingAttrs.add({ element, attribute });
           }
         }
       }
@@ -466,8 +376,6 @@ export default function AutoTranslate() {
             return;
           }
 
-          let cacheUpdated = false;
-
           // Apply translations to text nodes.
           for (const group of textGroups.values()) {
             const translated = translations[group.key];
@@ -478,13 +386,6 @@ export default function AutoTranslate() {
             ) {
               continue;
             }
-
-            clientCache.current.set(
-              `${language}:${group.key}`,
-              translated
-            );
-
-            cacheUpdated = true;
 
             for (const node of group.nodes) {
               if (!node.isConnected) continue;
@@ -506,13 +407,6 @@ export default function AutoTranslate() {
               continue;
             }
 
-            clientCache.current.set(
-              `${language}:${group.key}`,
-              translated
-            );
-
-            cacheUpdated = true;
-
             for (const target of group.targets) {
               if (!target.element.isConnected) continue;
 
@@ -526,9 +420,6 @@ export default function AutoTranslate() {
             }
           }
 
-          if (cacheUpdated) {
-            savePersistentCache(clientCache.current);
-          }
         }
       } catch (error) {
         if (currentGeneration === generation.current) {

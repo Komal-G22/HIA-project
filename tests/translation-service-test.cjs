@@ -39,6 +39,9 @@ class MockGoogleGenAI {
       async generateContent({ contents }) {
         geminiRequests += 1;
         await new Promise((resolve) => setTimeout(resolve, 25));
+        if (contents.includes('Translate the supplied content')) {
+          return { text: contents.includes('into Kannada') ? 'ಕನ್ನಡ draft' : 'English draft' };
+        }
         const sourceItems = JSON.parse(
           contents.split('English source items:\n')[1]
         );
@@ -112,6 +115,10 @@ async function run() {
   assert.equal(first[item.key], 'ಕನ್ನಡ ಅನುವಾದ');
   assert.equal(concurrent[item.key], 'ಕನ್ನಡ ಅನುವಾದ');
   assert.equal(geminiRequests, 1, 'Concurrent identical requests share Gemini work');
+  const requestsBeforeRefresh = geminiRequests;
+  const afterRefresh = await service.translateBatch({ items: [item], language: 'kn' });
+  assert.equal(afterRefresh[item.key], 'ಕನ್ನಡ ಅನುವಾದ', 'Cached translation is served on a later request');
+  assert.equal(geminiRequests, requestsBeforeRefresh, 'Persisted translations do not regenerate after refresh');
 
   const cachedTranslation = cache.get(`kn:${item.key}`);
   cache.set(`kn:${item.key}`, {
@@ -144,6 +151,27 @@ async function run() {
     'Changed sources flag approved translations for administrator review'
   );
 
+  const domItem = { key: 'dom-stable-sample', text: 'Original visible website label' };
+  cache.set(`en:${domItem.key}`, {
+    key: domItem.key,
+    language: 'en',
+    sourceHash: crypto.createHash('sha256').update(domItem.text).digest('hex'),
+    reviewedText: 'Administrator corrected English label',
+    translatedText: domItem.text,
+    reviewStatus: 'REVIEWED',
+  });
+  const englishOverride = await service.translateBatch({ items: [domItem], language: 'en' });
+  assert.equal(englishOverride[domItem.key], 'Administrator corrected English label', 'Published English DOM overrides persist through the public translation path');
+
+  const generatedKannada = await service.generateTranslationDraft({
+    text: 'A natural English sentence.', sourceLanguage: 'en', targetLanguage: 'kn',
+  });
+  assert.equal(generatedKannada, 'ಕನ್ನಡ draft', 'English-to-Kannada draft generation works');
+  const generatedEnglish = await service.generateTranslationDraft({
+    text: 'ಕನ್ನಡ ಮೂಲ ವಾಕ್ಯ.', sourceLanguage: 'kn', targetLanguage: 'en',
+  });
+  assert.equal(generatedEnglish, 'English draft', 'Kannada-to-English draft generation works');
+
   const protectedValues = [
     'admin@example.com',
     '29ABCDE1234F1Z5',
@@ -160,9 +188,23 @@ async function run() {
     });
     assert.equal(result[item.key], text);
   }
-  assert.equal(geminiRequests, 2, 'Protected identifiers never reach Gemini');
+  const protectedEdited = 'admin@example.com';
+  const protectedKey = 'dom-protected-contact';
+  cache.set(`kn:${protectedKey}`, {
+    key: protectedKey,
+    language: 'kn',
+    sourceHash: crypto.createHash('sha256').update(protectedEdited).digest('hex'),
+    translatedText: protectedEdited,
+    reviewedText: 'ಸಂಪರ್ಕ ಇಮೇಲ್',
+    reviewStatus: 'REVIEWED',
+  });
+  const approvedContact = await service.translateBatch({
+    items: [{ key: protectedKey, text: protectedEdited }], language: 'kn',
+  });
+  assert.equal(approvedContact[protectedKey], 'ಸಂಪರ್ಕ ಇಮೇಲ್', 'Admin-approved content is served while protected values remain excluded from Gemini');
+  assert.equal(geminiRequests, 4, 'Protected identifiers do not add any Gemini requests');
 
-  console.log(`Translation service: ${6 + protectedValues.length} checks passed.`);
+  console.log(`Translation service: ${13 + protectedValues.length} checks passed.`);
 }
 
 run().catch((error) => {

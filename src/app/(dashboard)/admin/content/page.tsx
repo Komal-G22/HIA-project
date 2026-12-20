@@ -92,20 +92,30 @@ function TranslationReviewRow({
   item,
   onSaveKannada,
   onSaveEnglish,
+  onGenerate,
 }: {
   item: any;
   onSaveKannada: (text: string) => Promise<void>;
   onSaveEnglish: (text: string) => Promise<void>;
+  onGenerate: (text: string, sourceLanguage: 'en' | 'kn', targetLanguage: 'en' | 'kn') => Promise<string>;
 }) {
   const [sourceText, setSourceText] = useState(item.sourceText || '');
   const [text, setText] = useState(item.reviewedText || item.translatedText || '');
   const [saving, setSaving] = useState<'english' | 'kannada' | null>(null);
+  const [generating, setGenerating] = useState<'english' | 'kannada' | null>(null);
+  const [englishDirty, setEnglishDirty] = useState(false);
+  const [kannadaDirty, setKannadaDirty] = useState(false);
   const [messages, setMessages] = useState<{ english: string; kannada: string }>({ english: '', kannada: '' });
 
   useEffect(() => {
     setSourceText(item.sourceText || '');
+    setEnglishDirty(false);
+  }, [item.sourceText]);
+
+  useEffect(() => {
     setText(item.reviewedText || item.translatedText || '');
-  }, [item.sourceText, item.reviewedText, item.translatedText]);
+    setKannadaDirty(false);
+  }, [item.reviewedText, item.translatedText]);
 
   const save = async (language: 'english' | 'kannada') => {
     setSaving(language);
@@ -113,6 +123,8 @@ function TranslationReviewRow({
     try {
       if (language === 'english') await onSaveEnglish(sourceText);
       else await onSaveKannada(text);
+      if (language === 'english') setEnglishDirty(false);
+      else setKannadaDirty(false);
       setMessages((current) => ({ ...current, [language]: 'Saved successfully.' }));
     } catch (error) {
       setMessages((current) => ({ ...current, [language]: error instanceof Error ? error.message : 'Unable to save changes.' }));
@@ -121,49 +133,66 @@ function TranslationReviewRow({
     }
   };
 
+  const generate = async (sourceLanguage: 'en' | 'kn') => {
+    const targetLanguage = sourceLanguage === 'en' ? 'kn' : 'en';
+    setGenerating(targetLanguage === 'en' ? 'english' : 'kannada');
+    setMessages((current) => ({ ...current, [targetLanguage === 'en' ? 'english' : 'kannada']: '' }));
+    try {
+      const draft = await onGenerate(sourceLanguage === 'en' ? sourceText : text, sourceLanguage, targetLanguage);
+      if (targetLanguage === 'kn') setText(draft);
+      else setSourceText(draft);
+      setMessages((current) => ({ ...current, [targetLanguage === 'en' ? 'english' : 'kannada']: 'AI draft ready. Review and save it.' }));
+    } catch (error) {
+      const key = targetLanguage === 'en' ? 'english' : 'kannada';
+      setMessages((current) => ({ ...current, [key]: error instanceof Error ? error.message : 'Translation could not be generated.' }));
+    } finally {
+      setGenerating(null);
+    }
+  };
+
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 p-3 border border-slate-200 rounded-xl text-xs">
+    <div className="space-y-2 border-b border-slate-100 pb-4 text-xs">
+      <h4 className="font-bold text-slate-800">{item.title || 'Uncategorized Content'}</h4>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
       <div>
-        <label className="block font-bold text-slate-700 mb-1">English source</label>
         <textarea
           value={sourceText}
-          onChange={(e) => setSourceText(e.target.value)}
+          onChange={(e) => { setSourceText(e.target.value); setEnglishDirty(true); }}
+          onBlur={() => { if (englishDirty && !kannadaDirty && !['REVIEWED', 'NEEDS_REVIEW'].includes(item.reviewStatus)) void generate('en'); }}
           readOnly={!item.sourceEditable}
           rows={3}
+          aria-label={`English content: ${item.title || item.key}`}
           className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-800 read-only:bg-slate-50"
         />
-        <div className="flex items-center justify-between mt-2 gap-2">
-          <span role="status" className="text-[10px] text-slate-500">{messages.english || (!item.sourceEditable ? 'Cached source only; no editable original record is linked.' : '')}</span>
-          {item.sourceEditable && (
-            <button type="button" disabled={saving !== null} onClick={() => void save('english')} className="px-3 py-1.5 border border-navy-900 text-navy-900 rounded-lg font-bold disabled:opacity-50">
-              {saving === 'english' ? 'Saving…' : 'Save English'}
-            </button>
-          )}
+        <div className="flex flex-wrap items-center justify-between mt-2 gap-2">
+          <span role="status" className="text-[10px] text-slate-500">{messages.english}</span>
+          <div className="flex gap-2">
+            <button type="button" disabled={saving !== null || generating !== null} onClick={() => void generate('kn')} className="px-2.5 py-1.5 border border-slate-300 text-slate-700 rounded-lg font-semibold disabled:opacity-50">{generating === 'english' ? 'Translating…' : 'Translate from Kannada'}</button>
+            <button type="button" disabled={saving !== null || generating !== null} onClick={() => void save('english')} className="px-3 py-1.5 border border-navy-900 text-navy-900 rounded-lg font-bold disabled:opacity-50">{saving === 'english' ? 'Saving…' : 'Save English'}</button>
+          </div>
         </div>
-        <p className="mt-2 text-[10px] text-slate-400 break-all">{item.key}</p>
       </div>
       <div>
-        <label className="block font-bold text-slate-700 mb-1">Kannada translation</label>
         <textarea
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => { setText(e.target.value); setKannadaDirty(true); }}
+          onBlur={() => { if (kannadaDirty && !englishDirty && item.englishReviewStatus !== 'REVIEWED') void generate('kn'); }}
           rows={3}
+          aria-label={`Kannada content: ${item.title || item.key}`}
           className="w-full px-3 py-2 border border-slate-300 rounded-lg"
         />
         <div className="flex items-center justify-between mt-2 gap-2">
           <span role="status" className="text-[10px] text-slate-500">
             {messages.kannada || (item.reviewStatus === 'REVIEWED' ? 'Reviewed' : 'AI generated')}
           </span>
-          <button
-            type="button"
-            disabled={saving !== null}
-            onClick={() => void save('kannada')}
-            className="px-3 py-1.5 bg-navy-900 text-white rounded-lg font-bold disabled:opacity-50"
-          >
-            {saving === 'kannada' ? 'Saving…' : 'Save Correction'}
-          </button>
+          <div className="flex gap-2">
+            <button type="button" disabled={saving !== null || generating !== null} onClick={() => void generate('en')} className="px-2.5 py-1.5 border border-slate-300 text-slate-700 rounded-lg font-semibold disabled:opacity-50">{generating === 'kannada' ? 'Translating…' : 'Translate from English'}</button>
+            <button type="button" disabled={saving !== null || generating !== null} onClick={() => void save('kannada')} className="px-3 py-1.5 bg-navy-900 text-white rounded-lg font-bold disabled:opacity-50">{saving === 'kannada' ? 'Saving…' : 'Save Kannada'}</button>
+          </div>
         </div>
       </div>
+      </div>
+      <p className="text-[10px] text-slate-400">{item.reviewStatus === 'REVIEWED' ? 'Manually edited' : item.reviewStatus === 'NEEDS_REVIEW' ? 'Needs review' : item.reviewStatus === 'AUTO' ? 'AI generated' : item.reviewStatus}</p>
     </div>
   );
 }
@@ -467,8 +496,18 @@ export default function AdminContentPage() {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Failed to save English source');
     setTranslations((current) => current.map((item) => item.key === data.translation.key
-      ? { ...item, sourceText: data.translation.sourceText, sourceHash: data.translation.sourceHash }
+      ? { ...item, sourceText: data.sourceText, baselineSourceText: data.translation.sourceText, sourceHash: data.translation.sourceHash, reviewStatus: data.translation.reviewStatus, englishReviewStatus: item.key.startsWith('dom-') ? 'REVIEWED' : item.englishReviewStatus }
       : item));
+  };
+
+  const handleGenerateTranslation = async (id: string, text: string, sourceLanguage: 'en' | 'kn', targetLanguage: 'en' | 'kn') => {
+    const res = await fetch('/api/translations', {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'generate', id, text, sourceLanguage, targetLanguage }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Translation could not be generated');
+    return data.draft as string;
   };
 
   if (loading) {
@@ -699,15 +738,20 @@ export default function AdminContentPage() {
 
       <div id="translations" className="bg-white rounded-2xl border border-slate-200 p-8 shadow-sm">
         <h3 className="text-base font-bold text-navy-900 pb-3 border-b border-slate-100 mb-6">
-          Kannada Translation Review
+          Language &amp; Content Management
         </h3>
-        <div className="space-y-3">
+        <p className="-mt-4 mb-5 text-xs text-slate-500">Manage website content in English and Kannada with automatic AI translation.</p>
+        <div className="sticky top-0 z-10 grid grid-cols-1 lg:grid-cols-2 gap-3 bg-white py-2 text-xs font-bold text-slate-600 border-b border-slate-200">
+          <div>English</div><div>ಕನ್ನಡ (Kannada)</div>
+        </div>
+        <div className="space-y-4">
           {translations.map((item) => (
             <TranslationReviewRow
               key={item.id}
               item={item}
               onSaveKannada={(text) => handleTranslationReview(item.id, text)}
               onSaveEnglish={(text) => handleEnglishSourceSave(item.id, text)}
+              onGenerate={(text, source, target) => handleGenerateTranslation(item.id, text, source, target)}
             />
           ))}
           {translations.length === 0 && (

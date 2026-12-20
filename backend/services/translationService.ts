@@ -104,7 +104,18 @@ export async function translateBatch(params: {
   const { items, language } = params;
 
   if (language === 'en') {
-    return Object.fromEntries(items.map((item) => [item.key, item.text]));
+    const rows = await prisma.translation.findMany({
+      where: { language: 'en', key: { in: items.map((item) => item.key) } },
+    });
+    const saved = new Map(rows.map((row) => [row.key, row]));
+    return Object.fromEntries(items.map((item) => {
+      const row = saved.get(item.key);
+      const hash = createSourceHash(item.text);
+      const override = row && row.sourceHash === hash && row.reviewStatus === 'REVIEWED'
+        ? row.reviewedText || row.translatedText
+        : item.text;
+      return [item.key, override];
+    }));
   }
 
   const uniqueItems = Array.from(
@@ -114,29 +125,25 @@ export async function translateBatch(params: {
   if (uniqueItems.length === 0) return {};
 
   const results: Record<string, string> = {};
+  const hashes = new Map(
+    uniqueItems.map((item) => [item.key, createSourceHash(item.text)])
+  );
+  const cached = await prisma.translation.findMany({
+    where: { language, key: { in: uniqueItems.map((item) => item.key) } },
+  });
+  const cacheMap = new Map(cached.map((item) => [item.key, item]));
   const translatableItems = uniqueItems.filter((item) => {
     if (isProtectedTranslationText(item.text)) {
-      results[item.key] = item.text;
+      const existing = cacheMap.get(item.key);
+      results[item.key] = existing && existing.sourceHash === hashes.get(item.key) && existing.reviewStatus === 'REVIEWED'
+        ? existing.reviewedText || existing.translatedText
+        : item.text;
       return false;
     }
     return true;
   });
 
   if (translatableItems.length === 0) return results;
-
-  const hashes = new Map(
-    translatableItems.map((item) => [item.key, createSourceHash(item.text)])
-  );
-
-  // 1. Retrieve all existing translations in one database query.
-  const cached = await prisma.translation.findMany({
-    where: {
-      language,
-      key: { in: translatableItems.map((item) => item.key) },
-    },
-  });
-
-  const cacheMap = new Map(cached.map((item) => [item.key, item]));
 
   const cacheMisses: TranslationItem[] = [];
 
@@ -385,6 +392,26 @@ ${JSON.stringify(missingItems)}
   }
 
   return results;
+}
+
+export async function generateTranslationDraft(params: {
+  text: string;
+  sourceLanguage: SupportedLanguage;
+  targetLanguage: SupportedLanguage;
+}): Promise<string> {
+  const { text, sourceLanguage, targetLanguage } = params;
+  if (sourceLanguage === targetLanguage || !text.trim()) return text;
+  if (isProtectedTranslationText(text)) return text;
+
+  const direction = `${LANGUAGE_NAMES[sourceLanguage]} into ${LANGUAGE_NAMES[targetLanguage]}`;
+  const prompt = `You are a professional bilingual editor for Harohalli Industrial Association (HIA), Karnataka, India. Translate the supplied content from ${direction}. Use natural, contextually accurate language and preserve the complete meaning, line breaks and formatting. Preserve official names, HIA, email addresses, URLs, phone numbers, dates, times, numbers, currency, technical identifiers and markup unchanged. Prefer commonly understood, grammatically natural Kannada for Kannada output; avoid literal word-for-word phrasing. Return only the translated text, with no explanation.\n\n${HIA_GLOSSARY}\n\nContent:\n${text}`;
+  const response = await getGeminiClient().models.generateContent({ model: MODEL, contents: prompt });
+  const result = response.text?.trim();
+  if (!result) throw new Error('Translation provider returned an empty result.');
+  if (targetLanguage === 'kn' && /[A-Za-z]/.test(text) && !/[\u0C80-\u0CFF]/.test(result)) {
+    throw new Error('Translation provider did not return a valid Kannada translation.');
+  }
+  return result;
 }
 
 // Pre-translate dynamic content into supported Indian languages in the background.

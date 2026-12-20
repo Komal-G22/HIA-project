@@ -50,7 +50,7 @@ assert(mediaApi.includes('5 * 1024 * 1024'), 'Media API enforces the configured 
 const cmsPage = read('src/app/(dashboard)/admin/content/page.tsx');
 assert(cmsPage.includes('Website Page & Section Editor'), 'Admin CMS provides structured page and section editing');
 assert(cmsPage.includes('Logo, Banner & Section Images'), 'Admin CMS provides media management');
-assert(cmsPage.includes('Kannada Translation Review'), 'Admin CMS provides Kannada translation review');
+assert(cmsPage.includes('Language &amp; Content Management'), 'Admin CMS provides bilingual content management');
 assert(cmsPage.includes('Save & Publish'), 'Admin CMS provides save and publish controls');
 
 const packageJson = JSON.parse(read('package.json'));

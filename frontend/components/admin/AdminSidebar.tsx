@@ -70,7 +70,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
     { label: 'Contact Page', href: '/admin/content?key=contact_details#homepage', icon: Mail },
     { label: 'Navigation and Footer', href: '/admin/content?key=website_messages#homepage', icon: Globe },
     { label: 'Website Images and Media', href: '/admin/content#media', icon: Image },
-    { label: 'Kannada Translation Management', href: '/admin/content#translations', icon: Globe },
+    { label: 'Language & Content Management', href: '/admin/content#translations', icon: Globe },
   ];
 
   const renderNavItem = (item: (typeof adminNav)[number] | (typeof websiteNav)[number]) => {

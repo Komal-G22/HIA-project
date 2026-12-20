@@ -118,7 +118,14 @@ async function runMultilingualVerification() {
   // --- 4. AUTOTRANSLATE DOM & FORM ENHANCEMENTS ---
   console.log('\n--- 4. Testing AutoTranslate.tsx Engine & Placeholders ---');
   const autoTranslateContent = fs.readFileSync(path.join(BASE_DIR, 'src/app/providers/AutoTranslate.tsx'), 'utf8');
-  assert(autoTranslateContent.includes('clientCache'), 'AutoTranslate contains client-side cache for instant navigation translations');
+  const translationServiceContent = fs.readFileSync(path.join(BASE_DIR, 'backend/services/translationService.ts'), 'utf8');
+  assert(autoTranslateContent.includes("fetch('/api/translate'"), 'AutoTranslate loads public translations through the translation API');
+  assert(
+    translationServiceContent.includes('prisma.translation.findMany') &&
+      translationServiceContent.includes('prisma.translation.upsert'),
+    'Translations persist in the database across navigation and refresh'
+  );
+  assert(!autoTranslateContent.includes('localStorage'), 'Public translation content is not persisted in browser localStorage');
   assert(autoTranslateContent.includes('inFlightRequests'), 'AutoTranslate contains in-flight request deduplication');
   assert(autoTranslateContent.includes('input[placeholder], textarea[placeholder]'), 'AutoTranslate collects input and textarea placeholders');
   assert(autoTranslateContent.includes("input.type === 'password'"), 'AutoTranslate excludes password fields');
