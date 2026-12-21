@@ -31,6 +31,7 @@ function loadTypeScript(relativePath, dependencies = {}) {
 
 const defaults = loadTypeScript('lib/cms/siteContentDefaults.ts');
 const { contentWithFallback } = loadTypeScript('lib/cms/contentFallback.ts');
+const { normalizeIndianContactPhone } = loadTypeScript('lib/shared/validation.ts');
 let activeLocale = 'en';
 const staleCmsContact = {
   en: {
@@ -50,6 +51,7 @@ const staleCmsContact = {
 };
 
 const icon = () => null;
+const phoneIcon = () => React.createElement('span', { 'data-phone-icon': 'true' }, 'PHONE_ICON');
 const Footer = loadTypeScript('frontend/components/layout/Footer.tsx', {
   react: React,
   'next/link': {
@@ -78,36 +80,44 @@ const Footer = loadTypeScript('frontend/components/layout/Footer.tsx', {
   '@/lib/cms/siteContentDefaults': {
     HIA_PUBLIC_CONTACT_DETAILS: defaults.HIA_PUBLIC_CONTACT_DETAILS,
   },
+  '@/lib/shared/validation': { normalizeIndianContactPhone },
   '@/frontend/components/cms/VisualEditor': {
     CmsEditable: ({ children }) => children,
   },
   'lucide-react': {
     Building2: icon,
     MapPin: icon,
-    Phone: icon,
+    Phone: phoneIcon,
     Mail: icon,
     Clock: icon,
   },
 }).default;
 
-function inspectTree(node, texts = [], links = []) {
-  if (node === null || node === undefined || typeof node === 'boolean') return { texts, links };
+function inspectTree(node, result = { texts: [], links: [], phoneRows: [] }, currentRow = null) {
+  if (node === null || node === undefined || typeof node === 'boolean') return result;
   if (Array.isArray(node)) {
-    for (const child of node) inspectTree(child, texts, links);
-    return { texts, links };
+    for (const child of node) inspectTree(child, result, currentRow);
+    return result;
   }
   if (typeof node === 'string' || typeof node === 'number') {
-    texts.push(String(node));
-    return { texts, links };
+    result.texts.push(String(node));
+    return result;
   }
-  if (!React.isValidElement(node)) return { texts, links };
+  if (!React.isValidElement(node)) return result;
   if (typeof node.type === 'function') {
-    return inspectTree(node.type(node.props), texts, links);
+    return inspectTree(node.type(node.props), result, currentRow);
   }
+  if (node.type === 'li') {
+    currentRow = { hasPhoneIcon: false, phoneLinks: [] };
+    result.phoneRows.push(currentRow);
+  }
+  if (node.props['data-phone-icon'] === 'true' && currentRow) currentRow.hasPhoneIcon = true;
   if (node.type === 'a') {
-    links.push({ href: node.props.href, text: collectText(node.props.children) });
+    const link = { href: node.props.href, text: collectText(node.props.children) };
+    result.links.push(link);
+    if (link.href.startsWith('tel:') && currentRow) currentRow.phoneLinks.push(link);
   }
-  return inspectTree(node.props.children, texts, links);
+  return inspectTree(node.props.children, result, currentRow);
 }
 
 function collectText(node) {
@@ -143,7 +153,10 @@ async function run() {
     assert.equal(rendered.includes('secretariat@hia.org'), false, `${locale} footer excludes the outdated email`);
     assert.equal(rendered.includes('2782 5000'), false, `${locale} footer excludes the outdated landline`);
     assert.equal(rendered.includes('98450 12345'), false, `${locale} footer excludes the outdated mobile`);
-    assert.equal(links.some((link) => link.href.startsWith('tel:')), false, `${locale} footer has no phone information`);
+    const phoneRows = outputs[index].phoneRows.filter((row) => row.hasPhoneIcon);
+    assert.equal(phoneRows.length, 1, `${locale} footer keeps the phone row and icon visible`);
+    assert.equal(phoneRows[0].phoneLinks.length, 0, `${locale} footer leaves the phone row number-free`);
+    assert.equal(links.some((link) => link.href.startsWith('tel:')), false, `${locale} footer has no phone link`);
     assert.equal(links.some((link) => link.href === 'mailto:hiaharohalli@gmail.com'), true);
     assert.equal(links.some((link) => link.href === 'mailto:info@harohalli-ia.org'), false);
     assert.equal(links.some((link) =>
@@ -154,6 +167,29 @@ async function run() {
     assert.equal(rendered.includes((locale === 'kn' ? kannada : english).footer.quickNavigation), true);
     assert.equal(rendered.includes((locale === 'kn' ? kannada : english).footer.associationDescription), true);
     assert.equal(rendered.includes((locale === 'kn' ? kannada : english).footer.officeHours), true);
+  }
+
+  staleCmsContact.en.phone = '';
+  staleCmsContact.kn.phone = '';
+  for (const locale of ['en', 'kn']) {
+    const { phoneRows } = await render(locale);
+    const phoneRow = phoneRows.find((row) => row.hasPhoneIcon);
+    assert.ok(phoneRow, `${locale} footer shows the phone icon when no number is configured`);
+    assert.equal(phoneRow.phoneLinks.length, 0, `${locale} footer keeps the blank phone row without a link`);
+  }
+
+  const configuredPhones = {
+    en: '080 1234 5678',
+    kn: '+91 98765 43210',
+  };
+  for (const locale of ['en', 'kn']) {
+    staleCmsContact[locale].phone = configuredPhones[locale];
+    const { texts, phoneRows } = await render(locale);
+    const phoneRow = phoneRows.find((row) => row.hasPhoneIcon);
+    assert.ok(phoneRow, `${locale} footer keeps the phone icon beside configured content`);
+    assert.equal(phoneRow.phoneLinks.length, 1, `${locale} footer renders the configured phone link`);
+    assert.equal(phoneRow.phoneLinks[0].text, configuredPhones[locale]);
+    assert.equal(texts.includes(configuredPhones[locale]), true);
   }
 
   assert.equal(english.footer.administrativeAddress, kannada.footer.administrativeAddress);

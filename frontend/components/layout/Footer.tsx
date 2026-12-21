@@ -7,6 +7,7 @@ import prisma from '@/backend/db';
 import { contentWithFallback } from '@/lib/cms/contentFallback';
 import { HIA_PUBLIC_CONTACT_DETAILS } from '@/lib/cms/siteContentDefaults';
 import { CmsEditable } from '@/frontend/components/cms/VisualEditor';
+import { normalizeIndianContactPhone } from '@/lib/shared/validation';
 import {
   Building2,
   MapPin,
@@ -40,8 +41,14 @@ export default async function Footer() {
     workingHours: t('officeHours'),
     directionsUrl: 'https://www.google.com/maps/search/?api=1&query=HIA+Administrative+Centre+Plot+No+1+2nd+Phase+Main+Spine+Road+KIADB+Harohalli+Industrial+Area+Ramanagara+District+Karnataka+562112',
   }, savedContact);
-  const contact = { ...cmsContact, ...HIA_PUBLIC_CONTACT_DETAILS };
-  const phones = contact.phone ? contact.phone.split(/\s*[/,;|]\s*/).filter(Boolean) : [];
+  const contact = { ...cmsContact, email: HIA_PUBLIC_CONTACT_DETAILS.email };
+  const outdatedPhoneNumbers = new Set(['+918027825000', '+919845012345']);
+  const phones = typeof contact.phone === 'string'
+    ? contact.phone.split(/\s*[/,;|]\s*/).flatMap((phone) => {
+        const normalized = normalizeIndianContactPhone(phone);
+        return normalized && !outdatedPhoneNumbers.has(normalized) ? [phone.trim()] : [];
+      })
+    : [];
   const emails = [contact.email];
 
   return (
@@ -190,7 +197,7 @@ export default async function Footer() {
               </li>}
 
               {/* Clickable Phone Numbers */}
-              {phones.length > 0 && <li className="flex items-start gap-2.5">
+              <li className="flex items-start gap-2.5">
                 <Phone className="w-4 h-4 text-lime shrink-0 mt-1" />
                 <CmsEditable
                   target={{ kind: 'siteContent', key: 'contact_details', path: [...contactPathPrefix, 'phone'] }}
@@ -203,7 +210,7 @@ export default async function Footer() {
                     {phones.map((phone: string) => <a key={phone} href={`tel:${phone.replace(/[^+\d]/g, '')}`} className="hover:text-lime transition-colors hover:underline" data-no-translate="true">{phone}</a>)}
                   </span>
                 </CmsEditable>
-              </li>}
+              </li>
 
               {/* Clickable Email Addresses */}
               {emails.length > 0 && <li className="flex items-start gap-2.5">
