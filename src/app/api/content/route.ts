@@ -1,7 +1,9 @@
 import { NextResponse, after } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import prisma from '@/backend/db';
 import { getCurrentUser } from '@/backend/auth';
 import { pretranslateContent } from '@/backend/services/translationService';
+import { isAllowedCmsVisualPath, setCmsVisualValue, type CmsVisualPath } from '@/lib/cms/visualEdit';
 import {
   isRecord,
   normalizeEmail,
@@ -12,7 +14,7 @@ import { officeBearerValueForPublic } from '@/lib/cms/officeBearerContent';
 const MAX_CONTENT_LENGTH = 1024 * 1024;
 const OFFICE_BEARERS_KEY = 'office_bearers_2026_2028';
 export const dynamic = 'force-dynamic';
-const CONTENT_ACTIONS = ['draft', 'publish', 'unpublish', 'restore'] as const;
+const CONTENT_ACTIONS = ['draft', 'publish', 'unpublish', 'restore', 'field'] as const;
 type ContentAction = (typeof CONTENT_ACTIONS)[number];
 
 function normalizeContactContent(value: unknown, field = ''): unknown {
@@ -166,6 +168,7 @@ export async function GET(req: Request) {
             ? officeBearerValueForPublic(parseContentValue(content.value))
             : parseContentValue(content.value)
           : null,
+        isPublished: Boolean(content?.isPublished),
       });
     }
 
@@ -249,8 +252,37 @@ export async function PUT(req: Request) {
       return NextResponse.json({ error: 'Content value is required.' }, { status: 400 });
     }
 
+    let fieldPath: CmsVisualPath | undefined;
+    let normalizedFieldValue: string | undefined;
+    if (action === 'field') {
+      if (
+        typeof body.value !== 'string' ||
+        body.value.length > 20000 ||
+        !isAllowedCmsVisualPath(key, body.fieldPath)
+      ) {
+        return NextResponse.json({ error: 'The visual CMS field is invalid.' }, { status: 400 });
+      }
+      fieldPath = body.fieldPath;
+      const fieldName = [...fieldPath].reverse().find((part) => typeof part === 'string');
+      try {
+        const normalized = normalizeContactContent(
+          body.value,
+          typeof fieldName === 'string' ? fieldName : ''
+        );
+        if (typeof normalized !== 'string') {
+          return NextResponse.json({ error: 'Visual CMS values must be text.' }, { status: 400 });
+        }
+        normalizedFieldValue = normalized;
+      } catch (error) {
+        return NextResponse.json(
+          { error: error instanceof Error ? error.message : 'Invalid CMS field value.' },
+          { status: 400 }
+        );
+      }
+    }
+
     let serializedValue: string | undefined;
-    if (body.value !== undefined) {
+    if (body.value !== undefined && action !== 'field') {
       let normalizedValue: unknown;
       try {
         normalizedValue = normalizeContactContent(body.value);
@@ -271,6 +303,9 @@ export async function PUT(req: Request) {
 
     const outcome = await prisma.$transaction(async (tx) => {
       const current = await tx.siteContent.findUnique({ where: { key } });
+      if (action === 'field' && (!current || !current.isPublished)) {
+        return { error: 'Published CMS content was not found.', status: 409 as const };
+      }
       const restoreSource =
         action === 'restore'
           ? await tx.siteContentRevision.findFirst({
@@ -285,12 +320,33 @@ export async function PUT(req: Request) {
         return { error: 'Published content was not found.', status: 404 as const };
       }
 
-      const value =
-        action === 'restore' && restoreSource
-          ? restoreSource.value
-          : action === 'unpublish'
-            ? current!.value
-            : serializedValue!;
+      let value: string;
+      if (action === 'field') {
+        try {
+          value = JSON.stringify(
+            setCmsVisualValue(
+              parseContentValue(current!.value),
+              fieldPath!,
+              normalizedFieldValue!
+            )
+          );
+        } catch (error) {
+          return {
+            error: error instanceof Error ? error.message : 'The selected CMS field could not be updated.',
+            status: 400 as const,
+          };
+        }
+        if (value.length > MAX_CONTENT_LENGTH) {
+          return { error: 'Content exceeds the 1 MB limit.', status: 413 as const };
+        }
+      } else {
+        value =
+          action === 'restore' && restoreSource
+            ? restoreSource.value
+            : action === 'unpublish'
+              ? current!.value
+              : serializedValue!;
+      }
       const title =
         action === 'restore' && restoreSource
           ? restoreSource.title
@@ -362,7 +418,7 @@ export async function PUT(req: Request) {
           value: updated.value,
           title: updated.title,
           section: updated.section,
-          action: action.toUpperCase(),
+          action: action === 'field' ? 'VISUAL_FIELD_UPDATE' : action.toUpperCase(),
           editedBy: user.email,
         },
       });
@@ -373,9 +429,14 @@ export async function PUT(req: Request) {
             unpublish: 'UNPUBLISHED',
             restore: 'RESTORED',
             draft: 'DRAFT_SAVED',
+            field: 'VISUAL_FIELD_UPDATED',
           }[action]}`,
           performedBy: user.email,
-          details: JSON.stringify({ key, revisionId: revision.id }),
+          details: JSON.stringify({
+            key,
+            revisionId: revision.id,
+            ...(action === 'field' ? { fieldPath } : {}),
+          }),
         },
       });
 
@@ -407,29 +468,25 @@ export async function PUT(req: Request) {
     }
 
     if (action !== 'draft') {
-      try {
-        const { revalidatePath } = await import('next/cache');
-        const affectedPaths: Record<string, string[]> = {
-          home_hero: ['/'],
-          home_statistics: ['/'],
-          home_cms: ['/'],
-          about_cms: ['/about'],
-          office_bearers_2026_2028: ['/about'],
-          management_committee_2026_2028: ['/about'],
-          charter_members: ['/about'],
-          leadership_categories: ['/about'],
-          industries_cms: ['/industries'],
-          contact_details: ['/contact'],
-          website_messages: ['/'],
-        };
-        const locales = ['en', 'kn'];
-        for (const route of affectedPaths[key] || []) {
-          for (const locale of locales) {
-            revalidatePath(route === '/' ? `/${locale}` : `/${locale}${route}`);
-          }
+      revalidatePath('/[locale]', 'layout');
+      const affectedPaths: Record<string, string[]> = {
+        home_hero: ['/'],
+        home_statistics: ['/'],
+        home_cms: ['/'],
+        about_cms: ['/about'],
+        office_bearers_2026_2028: ['/about'],
+        management_committee_2026_2028: ['/about'],
+        charter_members: ['/about'],
+        leadership_categories: ['/about'],
+        industries_cms: ['/industries'],
+        contact_details: ['/contact'],
+        website_messages: ['/'],
+      };
+      const locales = ['en', 'kn'];
+      for (const route of affectedPaths[key] || []) {
+        for (const locale of locales) {
+          revalidatePath(route === '/' ? `/${locale}` : `/${locale}${route}`);
         }
-      } catch {
-        // Ignore when the route is invoked outside the Next.js request runtime.
       }
     }
 

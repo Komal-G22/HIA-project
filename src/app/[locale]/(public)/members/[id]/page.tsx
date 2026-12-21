@@ -31,6 +31,7 @@ export default function CompanyProfilePage() {
   const [editing, setEditing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState(false);
 
   // Inquiry Modal State
   const [inquiryModalOpen, setInquiryModalOpen] = useState(false);
@@ -47,15 +48,22 @@ export default function CompanyProfilePage() {
     const fetchCompany = async () => {
       setLoading(true);
       setError('');
+      setLoadError(false);
       try {
         const res = await fetch(`/api/members/${encodeURIComponent(id)}`, { cache: 'no-store' });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Failed to load profile.');
+        if (!res.ok) {
+          setError(data.error || 'Failed to load profile.');
+          setLoadError(res.status >= 500);
+          setCompany(null);
+          return;
+        }
         setCompany(data.company);
         setCanEdit(Boolean(data.canEdit));
       } catch (err: any) {
         setError(err.message || 'Failed to load profile');
         setCompany(null);
+        setLoadError(true);
       } finally {
         setLoading(false);
       }
@@ -65,16 +73,25 @@ export default function CompanyProfilePage() {
 
   const fetchCompany = async () => {
     setLoading(true);
+    setLoadError(false);
     try {
       const res = await fetch(`/api/members/${id}`, { cache: 'no-store' });
       const data = await res.json();
-      if (data.company) {
+      if (!res.ok) {
+        setError(data.error || 'Failed to load profile.');
+        setLoadError(res.status >= 500);
+        setCompany(null);
+      } else if (data.company) {
+        setError('');
         setCompany(data.company);
       } else {
         setError(data.error || 'Company not found');
+        setCompany(null);
       }
     } catch {
       setError('Failed to load profile');
+      setCompany(null);
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -126,9 +143,13 @@ export default function CompanyProfilePage() {
       <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
         <div className="max-w-md w-full bg-white p-8 rounded-xl border border-slate-200 text-center shadow-sm">
           <Building2 className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-          <h2 className="text-lg font-bold text-navy-900 mb-2">Member Details Coming Soon</h2>
+          <h2 className="text-lg font-bold text-navy-900 mb-2">
+            {loadError ? 'Member profile is temporarily unavailable' : 'Member Details Coming Soon'}
+          </h2>
           <p className="text-sm text-slate-500 mb-6">
-            Detailed member profiles and company contact information will be available here soon. Please visit the Members Directory for updates.
+            {loadError
+              ? 'We could not load this member profile right now. Please try again later.'
+              : 'Detailed member profiles and company contact information will be available here soon. Please visit the Members Directory for updates.'}
           </p>
           <Link
             href="/members"

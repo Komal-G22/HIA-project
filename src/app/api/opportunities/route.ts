@@ -54,6 +54,10 @@ export async function GET(req: Request) {
 
     return NextResponse.json({ opportunities, companies });
   } catch (error: any) {
+    console.error('[OPPORTUNITIES] Failed to fetch opportunities:', {
+      name: typeof error?.name === 'string' ? error.name : 'UnknownError',
+      ...(typeof error?.code === 'string' ? { code: error.code } : {}),
+    });
     return NextResponse.json({ error: 'Failed to fetch opportunities' }, { status: 500 });
   }
 }

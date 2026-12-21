@@ -77,9 +77,20 @@ export function officeBearerValueForPublic(value: unknown): unknown {
       : null;
   if (!members) return null;
 
-  const published = officeBearerProfiles(members)
-    .filter((member) => member.isPublished)
-    .map((member) => {
+  const normalizedMembers = officeBearerProfiles(members);
+  const explicitIds = members.map((record) => {
+    if (!record || typeof record !== 'object' || Array.isArray(record)) return null;
+    const id = (record as Record<string, unknown>).id;
+    return typeof id === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(id.trim()) ? id.trim() : null;
+  });
+  const idCounts = new Map<string, number>();
+  for (const id of explicitIds) {
+    if (id) idCounts.set(id, (idCounts.get(id) || 0) + 1);
+  }
+  const published = normalizedMembers
+    .map((member, index) => ({ member, explicitId: explicitIds[index] }))
+    .filter(({ member }) => member.isPublished)
+    .map(({ member, explicitId }) => {
       const raw = member as Record<string, unknown>;
       const photo = typeof raw.image === 'string' && raw.image.trim()
         ? raw.image.trim()
@@ -96,6 +107,7 @@ export function officeBearerValueForPublic(value: unknown): unknown {
 
       return {
         id: member.id,
+        ...(explicitId && idCounts.get(explicitId) === 1 ? { visualCmsId: explicitId } : {}),
         name: typeof raw.name === 'string' ? raw.name.trim() : '',
         designation: typeof raw.designation === 'string' ? raw.designation.trim() : '',
         image: photo,

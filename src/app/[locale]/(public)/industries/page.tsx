@@ -22,7 +22,7 @@ import {
   Shirt,
   Printer,
 } from 'lucide-react';
-import { getLocale } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import prisma from '@/backend/db';
 import { INDUSTRIES_PAGE_DEFAULTS } from '@/lib/cms/siteContentDefaults';
 import { contentWithFallback } from '@/lib/cms/contentFallback';
@@ -43,6 +43,8 @@ function mergeIndustryContent(defaults: any, saved: any): any {
 
 export default async function IndustriesPage() {
   const locale = await getLocale();
+  const common = await getTranslations('common');
+  let databaseDataUnavailable = false;
   let savedIndustriesCms: any = {};
   try {
     const content = await prisma.siteContent.findUnique({
@@ -50,6 +52,7 @@ export default async function IndustriesPage() {
     });
     if (content?.isPublished) savedIndustriesCms = JSON.parse(content.value);
   } catch (error) {
+    databaseDataUnavailable = true;
     console.warn('[HIA] Industries CMS could not be loaded:', error);
   }
   const localeContent =
@@ -66,6 +69,7 @@ export default async function IndustriesPage() {
     });
     memberCounts = Object.fromEntries(grouped.map((row) => [row.sector, row._count._all]));
   } catch (error) {
+    databaseDataUnavailable = true;
     console.warn('[HIA] Industry member counts could not be loaded:', error);
   }
   const savedHeading = typeof industriesCms.heading === 'string' ? industriesCms.heading.trim() : '';
@@ -104,6 +108,14 @@ export default async function IndustriesPage() {
 
   return (
     <div className="flex flex-col min-h-screen bg-slate-50">
+      {databaseDataUnavailable && (
+        <div
+          role="status"
+          className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-center text-sm text-amber-950"
+        >
+          {common('liveContentUnavailable')}
+        </div>
+      )}
       {/* Hero Banner */}
       <section className="bg-navy-900 text-white py-16 border-b-4 border-lime">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">

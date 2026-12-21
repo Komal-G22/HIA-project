@@ -30,6 +30,7 @@ export default function JobDetailPage() {
 
   const [opp, setOpp] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
 
   // Application Modal State
   const [applyModalOpen, setApplyModalOpen] = useState(false);
@@ -50,14 +51,24 @@ export default function JobDetailPage() {
 
   const fetchOpportunity = async () => {
     setLoading(true);
+    setLoadError(false);
     try {
       const res = await fetch(`/api/opportunities/${id}`);
       const data = await res.json();
+      if (!res.ok) {
+        setOpp(null);
+        setLoadError(res.status >= 500);
+        return;
+      }
       if (data.opportunity) {
         setOpp(data.opportunity);
+      } else {
+        setOpp(null);
       }
     } catch (err) {
       console.error(err);
+      setOpp(null);
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -123,9 +134,13 @@ export default function JobDetailPage() {
       <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
         <div className="max-w-md w-full bg-white p-8 rounded-xl border border-slate-200 text-center shadow-sm">
           <Briefcase className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-          <h2 className="text-lg font-bold text-navy-900 mb-2">Opportunity Details Coming Soon</h2>
+          <h2 className="text-lg font-bold text-navy-900 mb-2">
+            {loadError ? 'Opportunity details are temporarily unavailable' : 'Opportunity Details Coming Soon'}
+          </h2>
           <p className="text-sm text-slate-500 mb-6">
-            Detailed opportunity information and online applications will be available here soon. Please visit the Opportunities page for updates.
+            {loadError
+              ? 'We could not load this opportunity right now. Please try again later.'
+              : 'Detailed opportunity information and online applications will be available here soon. Please visit the Opportunities page for updates.'}
           </p>
           <Link
             href="/opportunities"

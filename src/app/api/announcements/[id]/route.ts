@@ -1,4 +1,5 @@
 import { NextResponse, after } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import prisma from '@/backend/db';
 import { getCurrentUser } from '@/backend/auth';
 import {
@@ -49,6 +50,21 @@ export async function PATCH(req: Request, { params }: RouteContext) {
     const body = await req.json();
     const { title, content, priority, expiresAt, isActive, imageUrl } = body;
 
+    if (title !== undefined && (
+      typeof title !== 'string' ||
+      !title.trim() ||
+      title.trim().length > 200
+    )) {
+      return NextResponse.json({ error: 'Title must contain 1 to 200 characters.' }, { status: 400 });
+    }
+    if (content !== undefined && (
+      typeof content !== 'string' ||
+      !content.trim() ||
+      content.length > 20000
+    )) {
+      return NextResponse.json({ error: 'Content must contain 1 to 20,000 characters.' }, { status: 400 });
+    }
+
     // Build update data — only include provided fields
     const data: Record<string, any> = {};
     if (title !== undefined) data.title = title;
@@ -62,16 +78,24 @@ export async function PATCH(req: Request, { params }: RouteContext) {
       return NextResponse.json({ error: 'No fields to update.' }, { status: 400 });
     }
 
-    const announcement = await prisma.announcement.update({
-      where: { id },
-      data,
+    const announcement = await prisma.$transaction(async (tx) => {
+      const updated = await tx.announcement.update({
+        where: { id },
+        data,
+      });
+      await tx.auditLog.create({
+        data: {
+          action: 'ANNOUNCEMENT_UPDATED',
+          performedBy: user.email,
+          details: JSON.stringify({ announcementId: id, fields: Object.keys(data) }),
+        },
+      });
+      return updated;
     });
 
     // Re-translate updated content in background
     after(async () => {
       try {
-        // Clear stale translations then re-translate with new content
-        await deleteEntityTranslations('announcement', id);
         await pretranslateContent({
           entityType: 'announcement',
           entityId: announcement.id,
@@ -84,6 +108,8 @@ export async function PATCH(req: Request, { params }: RouteContext) {
         console.warn('[HIA Pretranslate] Announcement update translation warning:', err);
       }
     });
+
+    revalidatePath('/[locale]', 'layout');
 
     return NextResponse.json({ success: true, announcement });
   } catch (error: any) {

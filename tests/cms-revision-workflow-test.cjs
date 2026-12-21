@@ -12,6 +12,24 @@ const queuedAfter = [];
 let currentUser = null;
 let nextRevisionId = 1;
 const pretranslated = [];
+const revalidatedPaths = [];
+const visualEditSource = fs.readFileSync(path.join(root, 'lib/cms/visualEdit.ts'), 'utf8');
+const visualEditOutput = ts.transpile(visualEditSource, {
+  module: ts.ModuleKind.CommonJS,
+  target: ts.ScriptTarget.ES2020,
+});
+const visualEditModule = { exports: {} };
+new Function('module', 'exports', visualEditOutput)(visualEditModule, visualEditModule.exports);
+const officeBearerContentSource = fs.readFileSync(path.join(root, 'lib/cms/officeBearerContent.ts'), 'utf8');
+const officeBearerContentOutput = ts.transpile(officeBearerContentSource, {
+  module: ts.ModuleKind.CommonJS,
+  target: ts.ScriptTarget.ES2020,
+});
+const officeBearerContentModule = { exports: {} };
+new Function('module', 'exports', officeBearerContentOutput)(
+  officeBearerContentModule,
+  officeBearerContentModule.exports
+);
 
 const prisma = {
   siteContent: {
@@ -85,6 +103,11 @@ const dependencies = {
       queuedAfter.push(callback);
     },
   },
+  'next/cache': {
+    revalidatePath(...args) {
+      revalidatedPaths.push(args);
+    },
+  },
   '@/backend/db': { __esModule: true, default: prisma },
   '@/backend/auth': { getCurrentUser: async () => currentUser },
   '@/backend/services/translationService': {
@@ -103,6 +126,8 @@ const dependencies = {
       return /^\+?[\d\s()-]{10,16}$/.test(value) ? value.trim() : null;
     },
   },
+  '@/lib/cms/visualEdit': visualEditModule.exports,
+  '@/lib/cms/officeBearerContent': officeBearerContentModule.exports,
 };
 
 const sourcePath = path.join(root, 'src/app/api/content/route.ts');
@@ -152,6 +177,15 @@ async function run() {
     })
   );
   assert.equal(response.status, 403, 'Public users cannot create CMS drafts');
+  response = await route.PUT(
+    request('/api/content', {
+      action: 'field',
+      key: 'contact_details',
+      fieldPath: ['email'],
+      value: 'public@example.test',
+    })
+  );
+  assert.equal(response.status, 403, 'Public users cannot use visual CMS updates');
 
   currentUser = { role: 'ADMIN', email: 'admin@example.test' };
   response = await route.PUT(
@@ -235,6 +269,10 @@ async function run() {
 
   while (queuedAfter.length) await queuedAfter.shift()();
   assert.equal(pretranslated.length, 1, 'Publishing schedules Kannada pretranslation');
+  assert.ok(
+    revalidatedPaths.some(([path, type]) => path === '/[locale]' && type === 'layout'),
+    'Publishing refreshes the shared public locale layout'
+  );
 
   response = await route.PUT(
     request('/api/content', { action: 'unpublish', key: 'home_hero' })
@@ -257,11 +295,89 @@ async function run() {
   assert.equal(response.body.revision.action, 'RESTORE');
   assert.ok(auditEntries.length >= 4, 'CMS actions are recorded in the audit log');
 
+  content.set('contact_details', {
+    id: 'content-contact_details',
+    key: 'contact_details',
+    value: JSON.stringify({
+      en: { phone: '+91 9876543210', email: 'old-en@example.test' },
+      kn: { phone: '+91 9876543211', email: 'old-kn@example.test' },
+    }),
+    title: 'Contact Page',
+    section: 'CONTACT',
+    isPublished: true,
+    updatedBy: currentUser.email,
+    updatedAt: new Date(),
+  });
+
+  response = await route.PUT(
+    request('/api/content', {
+      action: 'field',
+      key: 'contact_details',
+      fieldPath: ['en', 'phone'],
+      value: '',
+    })
+  );
+  assert.equal(response.status, 200, 'Admin can explicitly remove a phone number');
+  response = await route.PUT(
+    request('/api/content', {
+      action: 'field',
+      key: 'contact_details',
+      fieldPath: ['en', 'email'],
+      value: 'secretariat@example.test',
+    })
+  );
+  assert.equal(response.status, 200, 'Admin can correct a contact email');
+  response = await route.PUT(
+    request('/api/content', {
+      action: 'field',
+      key: 'contact_details',
+      fieldPath: ['kn', 'phone'],
+      value: '+91 9876543212',
+    })
+  );
+  assert.equal(response.status, 200, 'Admin can update the Kannada contact source independently');
+  response = await route.PUT(
+    request('/api/content', {
+      action: 'field',
+      key: 'contact_details',
+      fieldPath: ['constructor', 'prototype'],
+      value: 'unsafe',
+    })
+  );
+  assert.equal(response.status, 400, 'Visual edits reject unsafe or unsupported field paths');
+
+  response = await route.GET(request('/api/content?key=contact_details'));
+  assert.equal(response.status, 200);
+  assert.equal(response.body.isPublished, true);
+  assert.equal(response.body.content.en.phone, '', 'A removed English phone persists in the shared CMS record');
+  assert.equal(response.body.content.en.email, 'secretariat@example.test');
+  assert.equal(response.body.content.kn.phone, '+91 9876543212');
+  assert.equal(response.body.content.kn.email, 'old-kn@example.test', 'Unedited Kannada content is preserved');
+  response = await route.GET(request('/api/content?key=contact_details'));
+  assert.equal(response.body.content.en.phone, '', 'A refresh keeps the phone removed');
+  assert.ok(
+    revalidatedPaths.some(([path]) => path === '/en/contact') &&
+      revalidatedPaths.some(([path]) => path === '/kn/contact'),
+    'Visual edits invalidate both localized contact pages'
+  );
+  assert.ok(
+    revalidatedPaths.some(([path, type]) => path === '/[locale]' && type === 'layout'),
+    'Visual edits invalidate the shared locale layout and footer'
+  );
+  assert.ok(
+    [...revisions.values()].some((revision) => revision.action === 'VISUAL_FIELD_UPDATE'),
+    'Visual edits retain CMS revision history'
+  );
+  assert.ok(
+    auditEntries.some((entry) => entry.action === 'SITE_CONTENT_VISUAL_FIELD_UPDATED'),
+    'Visual edits are recorded in the existing audit log'
+  );
+
   currentUser = { role: 'MEMBER', email: 'member@example.test' };
   response = await route.GET(request('/api/content?key=home_hero&history=true'));
   assert.equal(response.status, 403, 'Members cannot view revision history');
 
-  console.log('CMS revision workflow: 28 checks passed.');
+  console.log('CMS revision workflow: passed.');
 }
 
 run().catch((error) => {

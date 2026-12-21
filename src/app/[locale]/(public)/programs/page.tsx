@@ -35,6 +35,7 @@ export default function ProgramsPage() {
   const [programs, setPrograms] = useState<ProgramItem[]>([]);
   const [selectedCategory, setSelectedCategory] = useState('ALL');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
 
   const categories = [
     'ALL',
@@ -48,6 +49,7 @@ export default function ProgramsPage() {
   useEffect(() => {
     const fetchPrograms = async () => {
       setLoading(true);
+      setLoadError(false);
       try {
         const res = await fetch('/api/programs');
         const data = await res.json();
@@ -56,6 +58,7 @@ export default function ProgramsPage() {
       } catch (err) {
         console.error(err);
         setPrograms([]);
+        setLoadError(true);
       } finally {
         setLoading(false);
       }
@@ -105,6 +108,14 @@ export default function ProgramsPage() {
           <div className="text-center py-20 bg-white rounded-2xl border border-slate-200">
             <div className="animate-spin rounded-full h-8 w-8 border-4 border-royal-700 border-t-transparent mx-auto mb-3"></div>
             <p className="text-xs font-semibold text-slate-600">Loading programs...</p>
+          </div>
+        ) : loadError ? (
+          <div role="alert" className="text-center py-16 bg-white rounded-2xl border border-amber-200 p-8">
+            <BookOpen className="w-12 h-12 text-amber-500 mx-auto mb-3" />
+            <h3 className="text-base font-bold text-navy-900 mb-1">Programs are temporarily unavailable</h3>
+            <p className="text-xs text-slate-500 max-w-sm mx-auto">
+              We could not load programs right now. Please try again later.
+            </p>
           </div>
         ) : programs.length === 0 ? (
           <div className="text-center py-16 bg-white rounded-2xl border border-slate-200 p-8">

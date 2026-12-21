@@ -68,9 +68,10 @@ assert.deepEqual(Object.keys(publicCmsValue).sort(), ['officeBearers', 'teamName
 assert.equal(publicCmsValue.teamName, 'Published Team');
 assert.equal(publicCmsValue.officeBearers.length, 1, 'Unpublished Office Bearers stay filtered');
 assert.deepEqual(Object.keys(publicCmsValue.officeBearers[0]).sort(), [
-  'achievements', 'biography', 'company', 'designation', 'education', 'id',
+  'achievements', 'biography', 'company', 'designation', 'education', 'id', 'visualCmsId',
   'image', 'name', 'photoUrl', 'professionalBackground',
 ].sort());
+assert.equal(publicCmsValue.officeBearers[0].visualCmsId, 'bearer-public-1');
 assert.deepEqual(publicCmsValue.officeBearers[0].biography, { en: 'English bio', kn: 'Kannada bio' });
 assert.deepEqual(publicCmsValue.officeBearers[0].professionalBackground, { en: 'English background', kn: 'Kannada background' });
 assert.equal(JSON.stringify(publicCmsValue).includes('must not be returned'), false, 'Arbitrary CMS envelope and profile fields are excluded');

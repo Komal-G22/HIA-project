@@ -5,6 +5,8 @@ import { getTranslations } from 'next-intl/server';
 import { getLocale } from 'next-intl/server';
 import prisma from '@/backend/db';
 import { contentWithFallback } from '@/lib/cms/contentFallback';
+import { HIA_PUBLIC_CONTACT_DETAILS } from '@/lib/cms/siteContentDefaults';
+import { CmsEditable } from '@/frontend/components/cms/VisualEditor';
 import {
   Building2,
   MapPin,
@@ -17,24 +19,30 @@ export default async function Footer() {
   const t = await getTranslations('footer');
   const locale = await getLocale();
   let savedContact: Record<string, any> = {};
+  let contactPathPrefix: string[] = [];
+  let contactEditable = false;
   try {
     const saved = await prisma.siteContent.findUnique({ where: { key: 'contact_details' } });
     if (saved?.isPublished) {
       const value = JSON.parse(saved.value);
-      savedContact = value?.[locale] && typeof value[locale] === 'object' ? value[locale] : value;
+      const localized = value?.[locale] && typeof value[locale] === 'object';
+      savedContact = localized ? value[locale] : value;
+      contactPathPrefix = localized ? [locale] : [];
+      contactEditable = true;
     }
   } catch (error) {
     console.warn('[HIA] Footer contact CMS could not be loaded:', error);
   }
-  const contact = contentWithFallback({
+  const cmsContact = contentWithFallback({
     address: t('administrativeAddress'),
-    phone: '+91 80 2782 5000 / +91 98450 12345',
-    email: 'info@harohalli-ia.org / secretariat@hia.org',
+    phone: HIA_PUBLIC_CONTACT_DETAILS.phone,
+    email: HIA_PUBLIC_CONTACT_DETAILS.email,
     workingHours: t('officeHours'),
     directionsUrl: 'https://www.google.com/maps/search/?api=1&query=HIA+Administrative+Centre+Plot+No+1+2nd+Phase+Main+Spine+Road+KIADB+Harohalli+Industrial+Area+Ramanagara+District+Karnataka+562112',
   }, savedContact);
-  const phones = typeof contact.phone === 'string' ? contact.phone.split(/\s*[/,;|]\s*/).filter(Boolean) : [];
-  const emails = typeof contact.email === 'string' ? contact.email.split(/\s*[/,;|]\s*/).filter(Boolean) : [];
+  const contact = { ...cmsContact, ...HIA_PUBLIC_CONTACT_DETAILS };
+  const phones = contact.phone ? contact.phone.split(/\s*[/,;|]\s*/).filter(Boolean) : [];
+  const emails = [contact.email];
 
   return (
     <footer className="bg-navy-900 text-slate-300 pt-16 pb-8 border-t border-navy-800">
@@ -168,33 +176,55 @@ export default async function Footer() {
               {/* Clickable Office Address */}
               {contact.address && <li className="flex items-start gap-2.5">
                 <MapPin className="w-4 h-4 text-lime shrink-0 mt-1" />
-                {contact.directionsUrl ? (
-                  <a href={contact.directionsUrl} target="_blank" rel="noopener noreferrer" className="hover:text-lime transition-colors hover:underline" aria-label={t('openMap')} data-no-translate="true">{contact.address}</a>
-                ) : <span data-no-translate="true">{contact.address}</span>}
+                <CmsEditable
+                  target={{ kind: 'siteContent', key: 'contact_details', path: [...contactPathPrefix, 'address'] }}
+                  value={contact.address}
+                  label="office address"
+                  editable={contactEditable}
+                  inputType="multiline"
+                >
+                  {contact.directionsUrl ? (
+                    <a href={contact.directionsUrl} target="_blank" rel="noopener noreferrer" className="hover:text-lime transition-colors hover:underline" aria-label={t('openMap')} data-no-translate="true">{contact.address}</a>
+                  ) : <span data-no-translate="true">{contact.address}</span>}
+                </CmsEditable>
               </li>}
 
               {/* Clickable Phone Numbers */}
               {phones.length > 0 && <li className="flex items-start gap-2.5">
                 <Phone className="w-4 h-4 text-lime shrink-0 mt-1" />
-                <div className="flex flex-col gap-1">
-                  {phones.map((phone: string) => <a key={phone} href={`tel:${phone.replace(/[^+\d]/g, '')}`} className="hover:text-lime transition-colors hover:underline" data-no-translate="true">{phone}</a>)}
-                </div>
+                <CmsEditable
+                  target={{ kind: 'siteContent', key: 'contact_details', path: [...contactPathPrefix, 'phone'] }}
+                  value={contact.phone}
+                  label="secretariat phone number"
+                  editable={contactEditable}
+                  inputType="tel"
+                >
+                  <span className="flex flex-col gap-1">
+                    {phones.map((phone: string) => <a key={phone} href={`tel:${phone.replace(/[^+\d]/g, '')}`} className="hover:text-lime transition-colors hover:underline" data-no-translate="true">{phone}</a>)}
+                  </span>
+                </CmsEditable>
               </li>}
 
               {/* Clickable Email Addresses */}
               {emails.length > 0 && <li className="flex items-start gap-2.5">
                 <Mail className="w-4 h-4 text-lime shrink-0 mt-1" />
-                <div className="flex flex-col gap-1">
+                <span className="flex flex-col gap-1">
                   {emails.map((email: string) => <a key={email} href={`mailto:${email}`} className="hover:text-lime transition-colors hover:underline break-all" data-no-translate="true">{email}</a>)}
-                </div>
+                </span>
               </li>}
 
               {/* Office Timings */}
               {contact.workingHours && <li className="flex items-start gap-2.5">
                 <Clock className="w-4 h-4 text-lime shrink-0 mt-1" />
-                <span>
-                  {contact.workingHours}
-                </span>
+                <CmsEditable
+                  target={{ kind: 'siteContent', key: 'contact_details', path: [...contactPathPrefix, 'workingHours'] }}
+                  value={contact.workingHours}
+                  label="office hours"
+                  editable={contactEditable}
+                  inputType="text"
+                >
+                  <span>{contact.workingHours}</span>
+                </CmsEditable>
               </li>}
 
             </ul>
@@ -214,7 +244,7 @@ export default async function Footer() {
               {t('termsOfService')}
             </Link>
             <Link href="/auth" className="text-lime hover:underline">
-              Login
+              {t('memberPortalLogin')}
             </Link>
           </div>
 

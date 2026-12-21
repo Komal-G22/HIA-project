@@ -51,7 +51,7 @@ const service = fs.readFileSync(
   path.join(__dirname, '..', 'backend', 'services', 'translationService.ts'),
   'utf8'
 );
-assert.match(service, /translatableItems = uniqueItems\.filter/);
+assert.match(service, /translatableItems = sourceItems\.filter/);
 assert.match(service, /isProtectedTranslationText\(item\.text\)/);
 
 console.log(`Translation privacy: ${protectedValues.length + 3} checks passed.`);

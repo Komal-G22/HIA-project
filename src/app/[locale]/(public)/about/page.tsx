@@ -22,19 +22,59 @@ import {
   ExternalLink,
   UserRound,
 } from 'lucide-react';
+import { CmsEditable } from '@/frontend/components/cms/VisualEditor';
+import type { CmsVisualPath } from '@/lib/cms/visualEdit';
 
-function OfficeBearerCard({ bearer, locale }: { bearer: any; locale: string }) {
+function OfficeBearerCard({
+  bearer,
+  locale,
+  editable,
+  fieldPath,
+}: {
+  bearer: any;
+  locale: string;
+  editable: boolean;
+  fieldPath: CmsVisualPath;
+}) {
   const photoUrl = typeof bearer.image === 'string' ? bearer.image.trim() : '';
   const biography = officeBearerBiographyForLocale(bearer, locale);
 
   return (
     <article className="flex h-full flex-col items-center rounded-2xl border border-slate-200 bg-white p-5 text-center shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-lg">
       <ProfilePhoto src={photoUrl} name={bearer.name} size="card" className="mb-4 border-[3px] border-royal-700 shadow-md" />
-      <h4 className="mb-2 font-bold leading-tight text-navy-900">{bearer.name}</h4>
+      <h4 className="mb-2 font-bold leading-tight text-navy-900">
+        <CmsEditable
+          target={{ kind: 'siteContent', key: 'office_bearers_2026_2028', path: [...fieldPath, 'name'] }}
+          value={bearer.name || ''}
+          label={`${bearer.designation || 'office bearer'} name`}
+          editable={editable}
+        >
+          {bearer.name}
+        </CmsEditable>
+      </h4>
       <span className="inline-block px-3 py-1 rounded-full bg-royal-50 text-royal-800 text-xs font-bold">
-        {bearer.designation}
+        <CmsEditable
+          target={{ kind: 'siteContent', key: 'office_bearers_2026_2028', path: [...fieldPath, 'designation'] }}
+          value={bearer.designation || ''}
+          label="office bearer designation"
+          editable={editable}
+        >
+          {bearer.designation}
+        </CmsEditable>
       </span>
-      {biography && <p className="mt-3 line-clamp-4 text-xs leading-relaxed text-slate-600">{biography}</p>}
+      {biography && (
+        <p className="mt-3 line-clamp-4 text-xs leading-relaxed text-slate-600">
+          <CmsEditable
+            target={{ kind: 'siteContent', key: 'office_bearers_2026_2028', path: [...fieldPath, 'biography', locale] }}
+            value={biography}
+            label={`office bearer biography (${locale === 'kn' ? 'Kannada' : 'English'})`}
+            editable={editable}
+            inputType="multiline"
+          >
+            {biography}
+          </CmsEditable>
+        </p>
+      )}
       <Link href={`/about/leadership/office_bearers/${encodeURIComponent(bearer.id)}`} locale={locale as 'en' | 'kn'} className="mt-auto inline-flex items-center gap-1 pt-5 text-xs font-bold text-royal-800 hover:text-navy-900">
         {locale === 'kn' ? 'ವಿವರಗಳನ್ನು ನೋಡಿ' : 'View Details'} <ChevronRight className="h-3.5 w-3.5" />
       </Link>
@@ -80,6 +120,10 @@ export default function AboutPage() {
   const [charterMembers, setCharterMembers] = useState<any[]>([]);
   const [leadershipCategories, setLeadershipCategories] = useState<Record<string, any>>({});
   const [aboutCms, setAboutCms] = useState<any>(() => mergeAboutContent({}, locale));
+  const [aboutCmsEditable, setAboutCmsEditable] = useState(false);
+  const [aboutCmsPathPrefix, setAboutCmsPathPrefix] = useState<string[]>([]);
+  const [officeBearerCmsEditable, setOfficeBearerCmsEditable] = useState(false);
+  const [officeBearerPathPrefix, setOfficeBearerPathPrefix] = useState<CmsVisualPath>([]);
 
   useEffect(() => {
     const fetchContent = async () => {
@@ -97,18 +141,32 @@ export default function AboutPage() {
         if (data.contents) {
           const bearerContent = data.contents.office_bearers_2026_2028;
           if (Array.isArray(bearerContent)) {
+            setOfficeBearerCmsEditable(true);
+            setOfficeBearerPathPrefix([]);
             setOfficeBearers(bearerContent);
           } else if (bearerContent && Array.isArray(bearerContent.officeBearers)) {
+            setOfficeBearerCmsEditable(true);
+            setOfficeBearerPathPrefix(['officeBearers']);
             setTeamName(bearerContent.teamName || 'Team Sankalana');
             setTenure(bearerContent.tenure || '2026–2028');
             setOfficeBearers(bearerContent.officeBearers);
+          } else {
+            setOfficeBearerCmsEditable(false);
+            setOfficeBearerPathPrefix([]);
           }
 
           if (Array.isArray(data.contents.charter_members)) {
             setCharterMembers(data.contents.charter_members);
           }
           if (data.contents.about_cms) {
+            const aboutHasLocale = data.contents.about_cms[locale] &&
+              typeof data.contents.about_cms[locale] === 'object';
+            setAboutCmsEditable(true);
+            setAboutCmsPathPrefix(aboutHasLocale ? [locale] : []);
             setAboutCms(mergeAboutContent(data.contents.about_cms, locale));
+          } else {
+            setAboutCmsEditable(false);
+            setAboutCmsPathPrefix([]);
           }
         }
       } catch (error) {
@@ -134,18 +192,48 @@ export default function AboutPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="max-w-3xl">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-navy-800 border border-slate-700 text-lime text-xs font-bold uppercase tracking-wider mb-4">
-              {aboutCms.heroBadge}
+              <CmsEditable
+                target={{ kind: 'siteContent', key: 'about_cms', path: [...aboutCmsPathPrefix, 'heroBadge'] }}
+                value={aboutCms.heroBadge}
+                label="About page badge"
+                editable={aboutCmsEditable}
+              >
+                {aboutCms.heroBadge}
+              </CmsEditable>
             </div>
             <h1 className="text-4xl sm:text-5xl font-black text-white tracking-tight leading-tight mb-4">
-              {aboutCms.heading}
+              <CmsEditable
+                target={{ kind: 'siteContent', key: 'about_cms', path: [...aboutCmsPathPrefix, 'heading'] }}
+                value={aboutCms.heading}
+                label="About page heading"
+                editable={aboutCmsEditable}
+              >
+                {aboutCms.heading}
+              </CmsEditable>
             </h1>
             {aboutCms.description && (
               <p className="text-slate-300 text-lg leading-relaxed mb-4">
-                {aboutCms.description}
+                <CmsEditable
+                  target={{ kind: 'siteContent', key: 'about_cms', path: [...aboutCmsPathPrefix, 'description'] }}
+                  value={aboutCms.description}
+                  label="About page description"
+                  editable={aboutCmsEditable}
+                  inputType="multiline"
+                >
+                  {aboutCms.description}
+                </CmsEditable>
               </p>
             )}
             <p className="text-slate-300 text-lg leading-relaxed">
-              {aboutCms.introduction}
+              <CmsEditable
+                target={{ kind: 'siteContent', key: 'about_cms', path: [...aboutCmsPathPrefix, 'introduction'] }}
+                value={aboutCms.introduction}
+                label="About page introduction"
+                editable={aboutCmsEditable}
+                inputType="multiline"
+              >
+                {aboutCms.introduction}
+              </CmsEditable>
             </p>
           </div>
           {Array.isArray(aboutCms.descriptionImages) &&
@@ -214,7 +302,16 @@ export default function AboutPage() {
             </div>
             <div>
               <span className="text-xs font-bold uppercase tracking-wider text-royal-800">{aboutCms.history.badge}</span>
-              <h2 className="text-2xl sm:text-3xl font-black text-navy-900">{aboutCms.history.heading}</h2>
+              <h2 className="text-2xl sm:text-3xl font-black text-navy-900">
+                <CmsEditable
+                  target={{ kind: 'siteContent', key: 'about_cms', path: [...aboutCmsPathPrefix, 'history', 'heading'] }}
+                  value={aboutCms.history.heading}
+                  label="Association history heading"
+                  editable={aboutCmsEditable}
+                >
+                  {aboutCms.history.heading}
+                </CmsEditable>
+              </h2>
             </div>
           </div>
 
@@ -359,7 +456,13 @@ export default function AboutPage() {
             {officeBearers.length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
                 {officeBearers.map((bearer: any, idx: number) => (
-                  <OfficeBearerCard key={bearer.id || `${bearer.designation}-${idx}`} bearer={bearer} locale={locale} />
+                  <OfficeBearerCard
+                    key={bearer.id || `${bearer.designation}-${idx}`}
+                    bearer={bearer}
+                    locale={locale}
+                    editable={officeBearerCmsEditable && typeof bearer.visualCmsId === 'string'}
+                    fieldPath={[...officeBearerPathPrefix, { recordId: bearer.visualCmsId || '' }]}
+                  />
                 ))}
               </div>
             ) : (

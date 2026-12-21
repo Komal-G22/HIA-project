@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { useLocale } from 'next-intl';
 import { CONTACT_PAGE_DEFAULTS } from '@/lib/cms/siteContentDefaults';
 import { contentWithFallback } from '@/lib/cms/contentFallback';
+import { CmsEditable } from '@/frontend/components/cms/VisualEditor';
 import {
   FieldValidationMessage,
   useFieldValidation,
@@ -46,22 +47,34 @@ function ContactContent() {
   const [submittedRef, setSubmittedRef] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [contactCms, setContactCms] = useState<any>(() => CONTACT_PAGE_DEFAULTS);
+  const [contactCmsEditable, setContactCmsEditable] = useState(false);
+  const [contactCmsPathPrefix, setContactCmsPathPrefix] = useState<string[]>([]);
 
   useEffect(() => {
     if (preCategory) setCategory(preCategory);
     if (preSubject) setSubject(preSubject);
     fetch('/api/content?key=contact_details', { cache: 'no-store' })
-      .then((res) => res.json())
+      .then((res) => {
+        if (!res.ok) throw new Error(`Contact CMS request failed with HTTP ${res.status}.`);
+        return res.json();
+      })
       .then((data) => {
         if (data.content) {
-          const localized =
-            data.content[locale] && typeof data.content[locale] === 'object'
-              ? data.content[locale]
-              : data.content;
+          const hasLocalizedContent = data.content[locale] && typeof data.content[locale] === 'object';
+          const localized = hasLocalizedContent ? data.content[locale] : data.content;
           setContactCms(contentWithFallback(CONTACT_PAGE_DEFAULTS, localized));
+          setContactCmsEditable(data.isPublished === true);
+          setContactCmsPathPrefix(hasLocalizedContent ? [locale] : []);
+        } else {
+          setContactCmsEditable(false);
+          setContactCmsPathPrefix([]);
+          setContactCms(CONTACT_PAGE_DEFAULTS);
         }
       })
-      .catch(() => {});
+      .catch((error) => {
+        console.error('Failed to load public contact CMS content:', error);
+        setContactCmsEditable(false);
+      });
   }, [preCategory, preSubject, locale]);
 
   const serviceCardPresentation = [
@@ -173,10 +186,26 @@ function ContactContent() {
               Secretariat Desk & Member Support
             </span>
             <h1 className="text-4xl font-black text-white tracking-tight leading-tight mb-3">
-              {contactCms.heading}
+              <CmsEditable
+                target={{ kind: 'siteContent', key: 'contact_details', path: [...contactCmsPathPrefix, 'heading'] }}
+                value={contactCms.heading}
+                label="contact page heading"
+                editable={contactCmsEditable}
+                inputType="text"
+              >
+                {contactCms.heading}
+              </CmsEditable>
             </h1>
             <p className="text-slate-300 text-base leading-relaxed">
-              {contactCms.description}
+              <CmsEditable
+                target={{ kind: 'siteContent', key: 'contact_details', path: [...contactCmsPathPrefix, 'description'] }}
+                value={contactCms.description}
+                label="contact page description"
+                editable={contactCmsEditable}
+                inputType="multiline"
+              >
+                {contactCms.description}
+              </CmsEditable>
             </p>
           </div>
         </div>
@@ -186,9 +215,26 @@ function ContactContent() {
         {/* TOP CLICKABLE SERVICE CARDS */}
         <div>
           <div className="mb-6">
-            <h2 className="text-lg font-black text-navy-900">{contactCms.categoryHeading}</h2>
+            <h2 className="text-lg font-black text-navy-900">
+              <CmsEditable
+                target={{ kind: 'siteContent', key: 'contact_details', path: [...contactCmsPathPrefix, 'categoryHeading'] }}
+                value={contactCms.categoryHeading}
+                label="contact category heading"
+                editable={contactCmsEditable}
+              >
+                {contactCms.categoryHeading}
+              </CmsEditable>
+            </h2>
             <p className="text-xs text-slate-500">
-              {contactCms.categoryDescription}
+              <CmsEditable
+                target={{ kind: 'siteContent', key: 'contact_details', path: [...contactCmsPathPrefix, 'categoryDescription'] }}
+                value={contactCms.categoryDescription}
+                label="contact category description"
+                editable={contactCmsEditable}
+                inputType="multiline"
+              >
+                {contactCms.categoryDescription}
+              </CmsEditable>
             </p>
           </div>
 
@@ -452,38 +498,120 @@ function ContactContent() {
           <div className="lg:col-span-5 space-y-6">
             <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
               <h3 className="text-sm font-bold uppercase tracking-wider text-navy-900 mb-4 pb-2 border-b border-slate-100">
-                {contactCms.addressHeading}
+               <CmsEditable
+                 target={{ kind: 'siteContent', key: 'contact_details', path: [...contactCmsPathPrefix, 'addressHeading'] }}
+                 value={contactCms.addressHeading}
+                 label="contact address heading"
+                 editable={contactCmsEditable}
+               >
+                 {contactCms.addressHeading}
+               </CmsEditable>
               </h3>
               <ul className="space-y-4 text-xs text-slate-700">
                 {contactCms.address && <li className="flex items-start gap-3">
                   <MapPin className="w-4 h-4 text-royal-700 shrink-0 mt-0.5" />
                   <div>
-                    <strong className="block text-navy-900 font-bold mb-0.5">{contactCms.addressLabel}</strong>
-                    <span>{contactCms.address}</span>
+                    <strong className="block text-navy-900 font-bold mb-0.5">
+                      <CmsEditable
+                        target={{ kind: 'siteContent', key: 'contact_details', path: [...contactCmsPathPrefix, 'addressLabel'] }}
+                        value={contactCms.addressLabel}
+                        label="address label"
+                        editable={contactCmsEditable}
+                      >
+                        {contactCms.addressLabel}
+                      </CmsEditable>
+                    </strong>
+                    <span>
+                      <CmsEditable
+                        target={{ kind: 'siteContent', key: 'contact_details', path: [...contactCmsPathPrefix, 'address'] }}
+                        value={contactCms.address}
+                        label="office address"
+                        editable={contactCmsEditable}
+                        inputType="multiline"
+                      >
+                        {contactCms.address}
+                      </CmsEditable>
+                    </span>
                   </div>
                 </li>}
 
                 {contactCms.phone && <li className="flex items-center gap-3">
                   <Phone className="w-4 h-4 text-royal-700 shrink-0" />
                   <div>
-                    <strong className="block text-navy-900 font-bold mb-0.5">{contactCms.telephoneLabel}</strong>
-                    <span>{contactCms.phone}</span>
+                    <strong className="block text-navy-900 font-bold mb-0.5">
+                      <CmsEditable
+                        target={{ kind: 'siteContent', key: 'contact_details', path: [...contactCmsPathPrefix, 'telephoneLabel'] }}
+                        value={contactCms.telephoneLabel}
+                        label="telephone label"
+                        editable={contactCmsEditable}
+                      >
+                        {contactCms.telephoneLabel}
+                      </CmsEditable>
+                    </strong>
+                    <span>
+                      <CmsEditable
+                        target={{ kind: 'siteContent', key: 'contact_details', path: [...contactCmsPathPrefix, 'phone'] }}
+                        value={contactCms.phone}
+                        label="secretariat phone number"
+                        editable={contactCmsEditable}
+                        inputType="tel"
+                      >
+                        {contactCms.phone}
+                      </CmsEditable>
+                    </span>
                   </div>
                 </li>}
 
                 {contactCms.email && <li className="flex items-center gap-3">
                   <Mail className="w-4 h-4 text-royal-700 shrink-0" />
                   <div>
-                    <strong className="block text-navy-900 font-bold mb-0.5">{contactCms.emailLabel}</strong>
-                    <span>{contactCms.email}</span>
+                    <strong className="block text-navy-900 font-bold mb-0.5">
+                      <CmsEditable
+                        target={{ kind: 'siteContent', key: 'contact_details', path: [...contactCmsPathPrefix, 'emailLabel'] }}
+                        value={contactCms.emailLabel}
+                        label="email label"
+                        editable={contactCmsEditable}
+                      >
+                        {contactCms.emailLabel}
+                      </CmsEditable>
+                    </strong>
+                    <span>
+                      <CmsEditable
+                        target={{ kind: 'siteContent', key: 'contact_details', path: [...contactCmsPathPrefix, 'email'] }}
+                        value={contactCms.email}
+                        label="secretariat email address"
+                        editable={contactCmsEditable}
+                        inputType="email"
+                      >
+                        {contactCms.email}
+                      </CmsEditable>
+                    </span>
                   </div>
                 </li>}
 
                 {contactCms.workingHours && <li className="flex items-center gap-3">
                   <Clock className="w-4 h-4 text-royal-700 shrink-0" />
                   <div>
-                    <strong className="block text-navy-900 font-bold mb-0.5">{contactCms.workingHoursLabel}</strong>
-                    <span>{contactCms.workingHours}</span>
+                    <strong className="block text-navy-900 font-bold mb-0.5">
+                      <CmsEditable
+                        target={{ kind: 'siteContent', key: 'contact_details', path: [...contactCmsPathPrefix, 'workingHoursLabel'] }}
+                        value={contactCms.workingHoursLabel}
+                        label="working hours label"
+                        editable={contactCmsEditable}
+                      >
+                        {contactCms.workingHoursLabel}
+                      </CmsEditable>
+                    </strong>
+                    <span>
+                      <CmsEditable
+                        target={{ kind: 'siteContent', key: 'contact_details', path: [...contactCmsPathPrefix, 'workingHours'] }}
+                        value={contactCms.workingHours}
+                        label="office hours"
+                        editable={contactCmsEditable}
+                      >
+                        {contactCms.workingHours}
+                      </CmsEditable>
+                    </span>
                   </div>
                 </li>}
               </ul>

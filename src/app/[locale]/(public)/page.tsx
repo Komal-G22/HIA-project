@@ -26,6 +26,7 @@ import { HOME_PAGE_DEFAULTS, HOME_STATISTICS_DEFAULTS } from '@/lib/cms/siteCont
 import { contentWithFallback } from '@/lib/cms/contentFallback';
 import HomePageAdminEditor from '@/frontend/components/admin/HomePageAdminEditor';
 import PastEventsCarousel from '@/frontend/components/events/PastEventsCarousel';
+import { CmsEditable } from '@/frontend/components/cms/VisualEditor';
 
 function mergeHomeContent(defaults: any, saved: any): any {
   return contentWithFallback(defaults, saved);
@@ -79,6 +80,7 @@ export default async function HomePage() {
   const t = await getTranslations('home');
   const common = await getTranslations('common');
   const locale = await getLocale();
+  let databaseDataUnavailable = false;
 
   // Fetch live announcements from Neon PostgreSQL (active, not expired, most recent first)
   let announcements: any[] = [];
@@ -100,6 +102,7 @@ export default async function HomePage() {
     });
   } catch (err) {
     // Graceful degradation — homepage still renders if DB is briefly unavailable
+    databaseDataUnavailable = true;
     console.warn('[HIA] Homepage: could not fetch announcements:', err);
   }
 
@@ -194,6 +197,7 @@ export default async function HomePage() {
     featuredMembers = companies;
     recentOpportunities = opportunities;
   } catch (err) {
+    databaseDataUnavailable = true;
     console.warn('[HIA] Homepage: could not fetch public listings:', err);
   }
 
@@ -212,6 +216,7 @@ export default async function HomePage() {
       })
     );
   } catch (err) {
+    databaseDataUnavailable = true;
     console.warn('[HIA] Homepage: could not fetch CMS content:', err);
   }
 
@@ -321,6 +326,14 @@ export default async function HomePage() {
 
   return (
     <div className="flex flex-col min-h-screen">
+      {databaseDataUnavailable && (
+        <div
+          role="status"
+          className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-center text-sm text-amber-950"
+        >
+          {common('liveContentUnavailable')}
+        </div>
+      )}
       {hasDynamicTranslationFallback && (
         <div
           role="status"
@@ -453,7 +466,13 @@ export default async function HomePage() {
                       </span>
                     )}
                     <span className="font-semibold text-navy-900">
-                      {translated(`announcement:${item.id}:title`, item.title)}
+                      <CmsEditable
+                        target={{ kind: 'announcement', id: item.id, field: 'title' }}
+                        value={item.title}
+                        label="announcement title (English source)"
+                      >
+                        {translated(`announcement:${item.id}:title`, item.title)}
+                      </CmsEditable>
                     </span>
                   </div>
                 ))}

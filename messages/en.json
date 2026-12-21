@@ -131,8 +131,6 @@
     "secretariatOffice": "HIA Secretariat Office",
     "openMap": "Open HIA office address in Google Maps",
     "administrativeAddress": "HIA Administrative Centre, Plot No. 1, 2nd Phase Main Spine Road, KIADB Harohalli Industrial Area, Ramanagara District, Karnataka – 562112",
-    "callSecretariat080": "Call HIA Secretariat at 080 2782 5000",
-    "callSecretariat984": "Call HIA Secretariat at 98450 12345",
     "officeHours": "Mon – Sat: 9:30 AM – 5:30 PM (2nd Sat Holiday)",
     "allRightsReserved": "All rights reserved.",
     "governanceBylaws": "Governance & Bylaws",
@@ -151,7 +149,8 @@
     "search": "Search",
     "back": "Back",
     "submit": "Submit",
-    "translationFallback": "Some content is shown in English because its Kannada translation is temporarily unavailable."
+    "translationFallback": "Some content is shown in English because its Kannada translation is temporarily unavailable.",
+    "liveContentUnavailable": "Some live website content is temporarily unavailable. Please try again shortly."
   },
   "validation": {
     "validIndianMobile": "Enter a valid 10-digit Indian mobile number.",

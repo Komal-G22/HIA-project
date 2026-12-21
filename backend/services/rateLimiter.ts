@@ -7,6 +7,24 @@ export interface RateLimitResult {
   retryAfter?: number;
 }
 
+function getSafeErrorMetadata(error: unknown): { name: string; code?: string } {
+  if (typeof error !== 'object' || error === null) {
+    return { name: 'UnknownError' };
+  }
+
+  const details = error as { name?: unknown; code?: unknown; errorCode?: unknown };
+  const code = details.code ?? details.errorCode;
+  return {
+    name:
+      typeof details.name === 'string' && /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(details.name)
+        ? details.name
+        : 'UnknownError',
+    ...(typeof code === 'string' && /^[A-Z0-9_]{2,32}$/.test(code)
+      ? { code }
+      : {}),
+  };
+}
+
 const IN_MEMORY_FALLBACK = new Map<string, { count: number; resetAt: number }>();
 const MAX_REQUESTS = 60; // 60 requests per minute
 const WINDOW_MS = 60 * 1000;
@@ -67,8 +85,8 @@ export async function checkDistributedRateLimit(
     }
   } catch (error) {
     console.warn(
-      '[RateLimiter] Database rate check failed, falling back to local memory:',
-      error
+      '[RateLimiter] Database rate check failed; using in-memory fallback.',
+      getSafeErrorMetadata(error)
     );
   }
 

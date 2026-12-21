@@ -126,6 +126,10 @@ export async function GET(
       { headers: { 'Cache-Control': 'no-store, max-age=0' } }
     );
   } catch (error: any) {
+    console.error('[MEMBERS] Failed to fetch member:', {
+      name: typeof error?.name === 'string' ? error.name : 'UnknownError',
+      ...(typeof error?.code === 'string' ? { code: error.code } : {}),
+    });
     return NextResponse.json({ error: 'Failed to fetch member' }, { status: 500 });
   }
 }

@@ -6,6 +6,7 @@ import { redirect } from 'next/navigation';
 import { routing } from '@/i18n/routing';
 import Navbar from '@/frontend/components/layout/Navbar';
 import Footer from '@/frontend/components/layout/Footer';
+import { VisualEditor } from '@/frontend/components/cms/VisualEditor';
 
 export default async function LocaleLayout({
   children,
@@ -23,10 +24,10 @@ export default async function LocaleLayout({
   setRequestLocale(locale);
 
   return (
-    <>
+    <VisualEditor>
       <Navbar />
       <main className="flex-1">{children}</main>
       <Footer />
-    </>
+    </VisualEditor>
   );
 }

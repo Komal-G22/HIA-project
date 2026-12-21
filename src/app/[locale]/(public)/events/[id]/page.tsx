@@ -63,6 +63,7 @@ export default function EventDetailPage() {
   const [userCompanyRegistration, setUserCompanyRegistration] = useState<any>(null);
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
 
   // Registration Modal State
   const [registerModalOpen, setRegisterModalOpen] = useState(false);
@@ -87,17 +88,27 @@ export default function EventDetailPage() {
 
   const fetchEventData = async () => {
     setLoading(true);
+    setLoadError(false);
     try {
       const res = await fetch(`/api/events/${id}`);
       const data = await res.json();
+      if (!res.ok) {
+        setEvent(null);
+        setLoadError(res.status >= 500);
+        return;
+      }
       if (data.event) {
         setEvent(data.event);
         setStats(data.stats);
         setRegisteredRows(data.registeredRows || []);
         setUserCompanyRegistration(data.userCompanyRegistration);
+      } else {
+        setEvent(null);
       }
     } catch (err) {
       console.error(err);
+      setEvent(null);
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -221,9 +232,13 @@ export default function EventDetailPage() {
       <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
         <div className="max-w-md w-full bg-white p-8 rounded-xl border border-slate-200 text-center shadow-sm">
           <CalendarIcon className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-          <h2 className="text-lg font-bold text-navy-900 mb-2">Event Details Coming Soon</h2>
+          <h2 className="text-lg font-bold text-navy-900 mb-2">
+            {loadError ? 'Event details are temporarily unavailable' : 'Event Details Coming Soon'}
+          </h2>
           <p className="text-sm text-slate-500 mb-6">
-            Detailed event information and online registrations will be available here soon. Please visit the Events page for upcoming announcements.
+            {loadError
+              ? 'We could not load this event right now. Please try again later.'
+              : 'Detailed event information and online registrations will be available here soon. Please visit the Events page for upcoming announcements.'}
           </p>
           <Link
             href="/events"

@@ -117,7 +117,10 @@ export async function GET(
       userCompanyRegistration,
     }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
   } catch (error: any) {
-    console.error('Error fetching event details:', error);
+    console.error('[EVENTS] Failed to fetch event details:', {
+      name: typeof error?.name === 'string' ? error.name : 'UnknownError',
+      ...(typeof error?.code === 'string' ? { code: error.code } : {}),
+    });
     return NextResponse.json({ error: 'Failed to fetch event details' }, { status: 500 });
   }
 }

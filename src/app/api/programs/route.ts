@@ -25,6 +25,10 @@ export async function GET(req: Request) {
 
     return NextResponse.json({ programs }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
   } catch (error: any) {
+    console.error('[PROGRAMS] Failed to fetch programs:', {
+      name: typeof error?.name === 'string' ? error.name : 'UnknownError',
+      ...(typeof error?.code === 'string' ? { code: error.code } : {}),
+    });
     return NextResponse.json({ error: 'Failed to fetch programs' }, { status: 500 });
   }
 }

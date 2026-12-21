@@ -133,7 +133,6 @@ for (const key of homepageKeys) {
 
 const navigationKeys = [
   'topAddress',
-  'secretariatDesk',
   'notifications',
   'markAllRead',
   'noNotifications',

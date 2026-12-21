@@ -63,14 +63,14 @@ function getGeminiClient(): GoogleGenAI {
 }
 
 function createSourceHash(text: string): string {
-  return createHash('sha256').update(text, 'utf8').digest('hex');
+  return createHash('sha256').update(text.trim(), 'utf8').digest('hex');
 }
 
 function isProtectedTranslationText(text: string): boolean {
   return shouldSkipTranslation(text);
 }
 
-function isValidTranslatedText(
+export function isValidTranslatedText(
   sourceText: string,
   translatedText: string,
   language: SupportedLanguage
@@ -124,20 +124,41 @@ export async function translateBatch(params: {
 
   if (uniqueItems.length === 0) return {};
 
+  const englishRows = await prisma.translation.findMany({
+    where: { language: 'en', key: { in: uniqueItems.map((item) => item.key) } },
+  });
+  const englishByKey = new Map(englishRows.map((row) => [row.key, row]));
+  const sourceItems = uniqueItems.map((item) => {
+    const english = englishByKey.get(item.key);
+    const incomingHash = createSourceHash(item.text);
+    const sourceText =
+      english &&
+      english.sourceHash === incomingHash &&
+      english.reviewStatus === 'REVIEWED'
+        ? english.reviewedText || english.translatedText
+        : item.text;
+    return { key: item.key, text: sourceText };
+  });
+
   const results: Record<string, string> = {};
   const hashes = new Map(
-    uniqueItems.map((item) => [item.key, createSourceHash(item.text)])
+    sourceItems.map((item) => [item.key, createSourceHash(item.text)])
   );
   const cached = await prisma.translation.findMany({
     where: { language, key: { in: uniqueItems.map((item) => item.key) } },
   });
   const cacheMap = new Map(cached.map((item) => [item.key, item]));
-  const translatableItems = uniqueItems.filter((item) => {
+  const translatableItems = sourceItems.filter((item) => {
     if (isProtectedTranslationText(item.text)) {
       const existing = cacheMap.get(item.key);
-      results[item.key] = existing && existing.sourceHash === hashes.get(item.key) && existing.reviewStatus === 'REVIEWED'
-        ? existing.reviewedText || existing.translatedText
-        : item.text;
+      const cachedText = existing?.reviewedText || existing?.translatedText || '';
+      results[item.key] =
+        existing &&
+        existing.reviewStatus === 'REVIEWED' &&
+        existing.sourceHash === hashes.get(item.key) &&
+        isValidTranslatedText(item.text, cachedText, language)
+          ? cachedText
+          : item.text;
       return false;
     }
     return true;
@@ -154,22 +175,22 @@ export async function translateBatch(params: {
     }
 
     const existing = cacheMap.get(item.key);
+    if (existing && existing.reviewStatus !== 'REVIEWED') {
+      results[item.key] = item.text;
+      continue;
+    }
+
+    const cachedText = existing?.reviewStatus === 'REVIEWED'
+      ? existing.reviewedText || existing.translatedText
+      : '';
 
     if (
       existing &&
       existing.sourceHash === hashes.get(item.key) &&
-      isValidTranslatedText(
-        item.text,
-        existing.reviewStatus === 'REVIEWED' && existing.reviewedText
-          ? existing.reviewedText
-          : existing.translatedText,
-        language
-      )
+      cachedText &&
+      isValidTranslatedText(item.text, cachedText, language)
     ) {
-      results[item.key] =
-        existing.reviewStatus === 'REVIEWED' && existing.reviewedText
-          ? existing.reviewedText
-          : existing.translatedText;
+      results[item.key] = cachedText;
     } else {
       cacheMisses.push(item);
     }
@@ -327,6 +348,7 @@ ${JSON.stringify(missingItems)}
             .map((entry) => [entry.key, entry.translatedText])
         );
         const validItemsToSave: TranslationItem[] = [];
+        const draftsToSave = new Map<string, string>();
 
         for (const item of missingItems) {
           const translatedText = translatedMap.get(item.key);
@@ -335,7 +357,8 @@ ${JSON.stringify(missingItems)}
             typeof translatedText === 'string' &&
             isValidTranslatedText(item.text, translatedText, language)
           ) {
-            results[item.key] = translatedText.trim();
+            results[item.key] = item.text;
+            draftsToSave.set(item.key, translatedText.trim());
             validItemsToSave.push(item);
           } else {
             results[item.key] = item.text;
@@ -357,14 +380,14 @@ ${JSON.stringify(missingItems)}
                     key: item.key,
                     language,
                     sourceText: item.text,
-                    translatedText: results[item.key],
+                    translatedText: draftsToSave.get(item.key)!,
                     sourceHash: hashes.get(item.key)!,
                     model: MODEL,
                     reviewStatus: 'AUTO',
                   },
                   update: {
                     sourceText: item.text,
-                    translatedText: results[item.key],
+                    translatedText: draftsToSave.get(item.key)!,
                     sourceHash: hashes.get(item.key)!,
                     model: MODEL,
                     reviewStatus:

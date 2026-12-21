@@ -23,6 +23,7 @@ import {
   FileText,
   KeyRound,
   Users,
+  Pencil,
 } from 'lucide-react';
 import LanguageSwitcher from '@/frontend/components/layout/LanguageSwitcher';
 import { Avatar } from '@/frontend/components/common/Avatar';
@@ -53,6 +54,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
     { label: 'Industrial Grievances', href: '/admin/grievances', icon: AlertOctagon },
     { label: 'Public Inquiries', href: '/admin/inquiries', icon: Mail },
     { label: 'Website Content & Staff', href: '/admin/content', icon: Sliders },
+    { label: 'Visual Website Editor', href: '/?visualEdit=1', icon: Pencil },
     { label: 'My Profile', href: '/admin/profile', icon: ShieldCheck },
   ];
 

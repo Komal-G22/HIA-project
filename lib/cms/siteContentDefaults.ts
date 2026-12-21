@@ -1,3 +1,8 @@
+export const HIA_PUBLIC_CONTACT_DETAILS: { phone: string; email: string } = {
+  phone: '',
+  email: 'hiaharohalli@gmail.com',
+};
+
 export const ABOUT_PAGE_DEFAULTS = {
   heading: 'About Harohalli Industrial Association',
   heroBadge: 'Apex Industrial Representation',
@@ -299,8 +304,8 @@ export const CONTACT_PAGE_DEFAULTS = {
     'Select an inquiry category below to connect directly with the specialized desk at the HIA Secretariat.',
   address:
     'Plot No. 1, 2nd Phase Main Spine Road, KIADB Harohalli Industrial Area, Ramanagara District, Karnataka – 562112',
-  phone: '+91 80 2782 5000 / +91 98450 12345',
-  email: 'info@harohalli-ia.org / secretariat@hia.org',
+  phone: HIA_PUBLIC_CONTACT_DETAILS.phone,
+  email: HIA_PUBLIC_CONTACT_DETAILS.email,
   categoryHeading: 'Select Your Inquiry Department',
   categoryDescription: 'Click any card to pre-fill the submission form with the relevant service desk.',
   formHeading: 'Inquiry & Support Form',

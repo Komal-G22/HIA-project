@@ -2,7 +2,11 @@ import { createHash } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import prisma from '@/backend/db';
 import { getCurrentUser } from '@/backend/auth';
-import { generateTranslationDraft, isSupportedLanguage } from '@/backend/services/translationService';
+import {
+  generateTranslationDraft,
+  isSupportedLanguage,
+  isValidTranslatedText,
+} from '@/backend/services/translationService';
 
 type SourceTarget = { model: string; id: string; field: string };
 
@@ -79,6 +83,105 @@ function setAtPath(value: unknown, path: Array<string | number>, replacement: st
   throw new Error('The source content structure has changed. Reload and try again.');
 }
 
+function hashSourceText(text: string): string {
+  return createHash('sha256').update(text.trim(), 'utf8').digest('hex');
+}
+
+function valueAtPath(value: unknown, path: Array<string | number>): unknown {
+  let current = value;
+  for (const segment of path) {
+    if (!current || typeof current !== 'object') return undefined;
+    current = (current as Record<string | number, unknown>)[segment];
+  }
+  return current;
+}
+
+async function readCurrentSourceText(client: any, review: any): Promise<string | null> {
+  const target = sourceTarget(review.key);
+  if (!target) {
+    if (!review.key.startsWith('dom-')) return null;
+    const english = await client.translation.findUnique({
+      where: { key_language: { key: review.key, language: 'en' } },
+    });
+    if (
+      english?.reviewStatus === 'REVIEWED' &&
+      typeof english.sourceText === 'string' &&
+      english.sourceText.trim() &&
+      english.reviewedText?.trim() &&
+      english.sourceHash === hashSourceText(english.sourceText)
+    ) {
+      return english.reviewedText.trim();
+    }
+    return null;
+  }
+
+  if (target.model === 'siteContent') {
+    const content = await client.siteContent.findUnique({ where: { key: target.id } });
+    if (!content) return null;
+    let value: unknown;
+    try { value = JSON.parse(content.value); } catch { value = content.value; }
+    const relativeField = target.field.startsWith(`${target.id}_`)
+      ? target.field.slice(target.id.length + 1)
+      : target.field;
+    const path = findSiteContentPath(value, relativeField);
+    if (!path) return null;
+    const current = valueAtPath(value, path);
+    return typeof current === 'string' ? current.trim() : null;
+  }
+
+  const model = client[target.model];
+  const record = await model.findUnique({
+    where: { id: target.id },
+    select: { [target.field]: true },
+  });
+  const value = record?.[target.field];
+  return typeof value === 'string' ? value.trim() : null;
+}
+
+function translationPaths(key: string): string[] {
+  if (key.startsWith('dom-')) return ['/'];
+  const siteKey = key.match(/^siteContent:([^:]+):/);
+  if (siteKey) {
+    const contentPaths: Record<string, string[]> = {
+      home_hero: ['/'], home_statistics: ['/'], home_cms: ['/'], about_cms: ['/about'],
+      office_bearers_2026_2028: ['/about'], management_committee_2026_2028: ['/about'],
+      industries_cms: ['/industries'], contact_details: ['/contact'], website_messages: ['/'],
+    };
+    return contentPaths[siteKey[1]] || ['/'];
+  }
+
+  const entity = key.match(/^(company|event|program|resource|opportunity|announcement):([^:]+):/);
+  if (!entity) return [];
+  const entityPaths: Record<string, string[]> = {
+    company: ['/', '/members', '/industries', `/members/${entity[2]}`],
+    event: ['/events', `/events/${entity[2]}`],
+    program: ['/programs', `/programs/${entity[2]}`],
+    resource: ['/resources', `/resources/${entity[2]}`],
+    opportunity: ['/opportunities', `/opportunities/${entity[2]}`],
+    announcement: ['/'],
+  };
+  return entityPaths[entity[1]] || [];
+}
+
+async function revalidateTranslationPaths(key: string): Promise<void> {
+  const { revalidatePath } = await import('next/cache');
+  for (const route of translationPaths(key)) {
+    for (const locale of ['en', 'kn']) {
+      revalidatePath(route === '/' ? `/${locale}` : `/${locale}${route}`);
+    }
+  }
+}
+
+async function invalidateTranslationCache(key: string): Promise<boolean> {
+  try {
+    await revalidateTranslationPaths(key);
+    return true;
+  } catch (error) {
+    console.warn('[TRANSLATION REVIEW] Failed to invalidate translated page cache:', error);
+    return false;
+  }
+}
+
 export async function GET(req: Request) {
   try {
     const user = await getCurrentUser();
@@ -92,20 +195,49 @@ export async function GET(req: Request) {
       where: { language: 'en', key: { in: rows.map((row) => row.key) } },
     });
     const englishByKey = new Map(englishRows.map((row) => [row.key, row]));
-    return NextResponse.json({ translations: rows.map((row) => {
+    const translations = await Promise.all(rows.map(async (row) => {
       const english = englishByKey.get(row.key);
-      const savedEnglish = english && english.sourceHash === row.sourceHash && english.reviewStatus === 'REVIEWED'
-        ? english.reviewedText || english.translatedText
-        : row.sourceText;
+      const verifiedSource = await readCurrentSourceText(prisma, row);
+      const sourceVerified = typeof verifiedSource === 'string' && Boolean(verifiedSource.trim());
+      const currentSource = sourceVerified ? verifiedSource : '';
+      const currentSourceHash = sourceVerified ? hashSourceText(currentSource) : null;
+      const sourceHashMatches = sourceVerified && row.sourceHash === currentSourceHash;
+      const approvedCandidate = row.reviewedText || row.translatedText;
+      const currentApprovedText = sourceVerified &&
+        sourceHashMatches &&
+        row.reviewStatus === 'REVIEWED' &&
+        isValidTranslatedText(currentSource, approvedCandidate, 'kn')
+        ? approvedCandidate
+        : null;
+      const previousApprovedText = currentApprovedText
+        ? null
+        : row.reviewedText || (row.reviewedBy || row.reviewedAt ? row.translatedText : null);
+      const draftCandidateIsCurrent = sourceVerified &&
+        sourceHashMatches &&
+        (row.reviewStatus === 'AUTO' || row.reviewStatus === 'STALE')
+        && isValidTranslatedText(currentSource, row.translatedText, 'kn');
+      const aiDraftText = draftCandidateIsCurrent ? row.translatedText : null;
       return {
-        ...row,
-        sourceText: savedEnglish,
+        id: row.id,
+        key: row.key,
+        language: row.language,
+        sourceText: sourceVerified ? currentSource : null,
         baselineSourceText: row.sourceText,
+        translatedText: row.translatedText,
+        sourceHash: row.sourceHash,
+        currentSourceHash,
+        sourceVerified,
+        sourceHashMatches,
+        reviewStatus: row.reviewStatus,
+        currentApprovedText,
+        previousApprovedText,
+        aiDraftText,
         sourceEditable: Boolean(sourceTarget(row.key) || row.key.startsWith('dom-')),
         title: displayTitle(row.key),
         englishReviewStatus: english?.reviewStatus ?? null,
       };
-    }) });
+    }));
+    return NextResponse.json({ translations });
   } catch (error) {
     console.error('[TRANSLATION REVIEW] Failed to list translations:', error);
     return NextResponse.json({ error: 'Failed to load translations.' }, { status: 500 });
@@ -120,23 +252,56 @@ export async function PATCH(req: Request) {
     if (!body || typeof body !== 'object') return NextResponse.json({ error: 'Invalid translation update.' }, { status: 400 });
     const input = body as Record<string, unknown>;
     const id = typeof input.id === 'string' ? input.id : '';
+    if (
+      input.action !== undefined &&
+      !['generate', 'source', 'approve'].includes(String(input.action))
+    ) {
+      return NextResponse.json({ error: 'Invalid translation action.' }, { status: 400 });
+    }
 
     if (input.action === 'generate') {
       const text = typeof input.text === 'string' ? input.text : '';
       const sourceLanguage = input.sourceLanguage;
       const targetLanguage = input.targetLanguage;
-      if (!id || !text.trim() || text.length > 20_000 || !isSupportedLanguage(String(sourceLanguage)) || !isSupportedLanguage(String(targetLanguage)) || sourceLanguage === targetLanguage) {
+      const expectedSourceHash = input.sourceHash;
+      if (
+        !id ||
+        !text.trim() ||
+        text.length > 20_000 ||
+        !isSupportedLanguage(String(sourceLanguage)) ||
+        !isSupportedLanguage(String(targetLanguage)) ||
+        sourceLanguage === targetLanguage ||
+        (expectedSourceHash !== undefined &&
+          (typeof expectedSourceHash !== 'string' || !/^[a-f0-9]{64}$/i.test(expectedSourceHash)))
+      ) {
         return NextResponse.json({ error: 'Provide valid source and target language details.' }, { status: 400 });
       }
-      const review = await prisma.translation.findFirst({ where: { id, language: 'kn' }, select: { id: true } });
+      const review = await prisma.translation.findFirst({ where: { id, language: 'kn' } });
       if (!review) return NextResponse.json({ error: 'Translation entry not found.' }, { status: 404 });
+      const currentSource = await readCurrentSourceText(prisma, review);
+      if (
+        sourceLanguage === 'en' &&
+        targetLanguage === 'kn' &&
+        (!currentSource ||
+          text.trim() !== currentSource ||
+          (typeof expectedSourceHash === 'string' &&
+            expectedSourceHash !== hashSourceText(currentSource)))
+      ) {
+        return NextResponse.json({
+          error: 'The English source changed. Reload it before generating a Kannada draft.',
+        }, { status: 409 });
+      }
       try {
         const draft = await generateTranslationDraft({
           text,
           sourceLanguage: String(sourceLanguage) as 'en' | 'kn',
           targetLanguage: String(targetLanguage) as 'en' | 'kn',
         });
-        return NextResponse.json({ success: true, draft });
+        return NextResponse.json({
+          success: true,
+          draft,
+          ...(currentSource ? { sourceHash: hashSourceText(currentSource) } : {}),
+        });
       } catch {
         console.warn('[TRANSLATION REVIEW] Draft generation unavailable.');
         return NextResponse.json({ error: 'Translation is unavailable at the moment. Your text has not changed.' }, { status: 503 });
@@ -145,50 +310,161 @@ export async function PATCH(req: Request) {
 
     if (input.action !== 'source') {
       const correction = typeof input.translatedText === 'string' ? input.translatedText : typeof input.reviewedText === 'string' ? input.reviewedText : '';
-      if (!id || !correction.trim()) return NextResponse.json({ error: 'Translation ID and corrected text are required.' }, { status: 400 });
-      const existing = await prisma.translation.findUnique({ where: { id } });
-      if (!existing || existing.language !== 'kn') return NextResponse.json({ error: 'Kannada translation not found.' }, { status: 404 });
-      const translation = await prisma.translation.update({
-        where: { id },
-        data: { translatedText: correction.trim(), reviewedText: correction.trim(), reviewStatus: 'REVIEWED', reviewedBy: user.email, reviewedAt: new Date() },
+      const expectedSourceHash = input.sourceHash;
+      if (
+        !id ||
+        !correction.trim() ||
+        correction.length > 20_000 ||
+        (expectedSourceHash !== undefined &&
+          (typeof expectedSourceHash !== 'string' || !/^[a-f0-9]{64}$/i.test(expectedSourceHash)))
+      ) {
+        return NextResponse.json({ error: 'Translation ID and valid Kannada text are required.' }, { status: 400 });
+      }
+
+      const outcome = await prisma.$transaction(async (tx) => {
+        const existing = await tx.translation.findUnique({ where: { id } });
+        if (!existing || existing.language !== 'kn') {
+          return { error: 'Kannada translation not found.', status: 404 as const };
+        }
+        const currentSource = await readCurrentSourceText(tx, existing);
+        if (!currentSource) {
+          return { error: 'The current English source could not be verified.', status: 409 as const };
+        }
+        const currentSourceHash = hashSourceText(currentSource);
+        if (
+          (typeof expectedSourceHash === 'string' && expectedSourceHash !== currentSourceHash) ||
+          (expectedSourceHash === undefined &&
+            (existing.sourceHash !== currentSourceHash ||
+              ['NEEDS_REVIEW', 'STALE'].includes(existing.reviewStatus)))
+        ) {
+          return {
+            error: 'The English source changed. Reload the latest source and translation before approving.',
+            status: 409 as const,
+          };
+        }
+        if (
+          (existing.sourceHash !== currentSourceHash ||
+            existing.sourceText.trim() !== currentSource ||
+            ['NEEDS_REVIEW', 'STALE'].includes(existing.reviewStatus)) &&
+          correction.trim() === (existing.reviewedText || existing.translatedText).trim()
+        ) {
+          return {
+            error: 'The previous approved Kannada is outdated. Generate or edit a current draft before approving.',
+            status: 409 as const,
+          };
+        }
+        if (!isValidTranslatedText(currentSource, correction, 'kn')) {
+          return {
+            error: 'Enter a valid Kannada translation for the current English source.',
+            status: 400 as const,
+          };
+        }
+        const updated = await tx.translation.updateMany({
+          where: { id, language: 'kn', sourceHash: existing.sourceHash },
+          data: {
+            sourceText: currentSource,
+            sourceHash: currentSourceHash,
+            translatedText: correction.trim(),
+            reviewedText: correction.trim(),
+            reviewStatus: 'REVIEWED',
+            reviewedBy: user.email,
+            reviewedAt: new Date(),
+          },
+        });
+        if (updated.count !== 1) {
+          return {
+            error: 'The source changed while saving. Reload before approving this translation.',
+            status: 409 as const,
+          };
+        }
+        return {
+          translation: await tx.translation.findUnique({ where: { id } }),
+          sourceHash: currentSourceHash,
+          key: existing.key,
+        };
       });
-      return NextResponse.json({ success: true, translation });
+      if ('error' in outcome) {
+        return NextResponse.json({ error: outcome.error }, { status: outcome.status });
+      }
+      const cacheInvalidated = await invalidateTranslationCache(outcome.key);
+      return NextResponse.json({
+        success: true,
+        translation: outcome.translation,
+        sourceHash: outcome.sourceHash,
+        cacheInvalidated,
+      });
     }
 
     const sourceText = typeof input.sourceText === 'string' ? input.sourceText.trim() : null;
-    if (!id || sourceText === null || !sourceText.trim() || sourceText.length > 20_000) {
+    const expectedSourceHash = input.sourceHash;
+    if (
+      !id ||
+      sourceText === null ||
+      !sourceText.trim() ||
+      sourceText.length > 20_000 ||
+      (expectedSourceHash !== undefined &&
+        (typeof expectedSourceHash !== 'string' || !/^[a-f0-9]{64}$/i.test(expectedSourceHash)))
+    ) {
       return NextResponse.json({ error: 'A valid source text is required.' }, { status: 400 });
     }
     const outcome = await prisma.$transaction(async (tx) => {
       const review = await tx.translation.findUnique({ where: { id } });
       if (!review || review.language !== 'kn') return { error: 'Translation entry not found.', status: 404 as const };
       const target = sourceTarget(review.key);
+      if (!target && !review.key.startsWith('dom-')) {
+        return { error: 'This source has no editable original record.', status: 400 as const };
+      }
+      const currentSource = await readCurrentSourceText(tx, review);
+      if (!currentSource) {
+        return { error: 'The current English source could not be verified.', status: 409 as const };
+      }
+      const currentSourceHash = hashSourceText(currentSource);
+      if (
+        (typeof expectedSourceHash === 'string' && expectedSourceHash !== currentSourceHash) ||
+        (expectedSourceHash === undefined &&
+          (review.sourceHash !== currentSourceHash || review.sourceText.trim() !== currentSource))
+      ) {
+        return {
+          error: 'The English source changed since this review loaded. Reload before saving.',
+          status: 409 as const,
+        };
+      }
       if (!target && review.key.startsWith('dom-')) {
         const baseline = review.sourceText;
-        const sourceHash = review.sourceHash;
+        const baselineHash = hashSourceText(baseline);
+        const sourceHash = hashSourceText(sourceText);
+        const updated = await tx.translation.updateMany({
+          where: { key: review.key, language: 'kn', sourceHash: review.sourceHash },
+          data: {
+            sourceText,
+            sourceHash,
+            reviewStatus: 'NEEDS_REVIEW',
+          },
+        });
+        if (updated.count !== 1) {
+          return {
+            error: 'The translation source changed while saving. Reload before trying again.',
+            status: 409 as const,
+          };
+        }
         await tx.translation.upsert({
           where: { key_language: { key: review.key, language: 'en' } },
           create: {
             key: review.key, language: 'en', sourceText: baseline, translatedText: baseline,
-            sourceHash, reviewedText: sourceText.trim(), reviewStatus: 'REVIEWED',
+            sourceHash: baselineHash, reviewedText: sourceText, reviewStatus: 'REVIEWED',
             reviewedBy: user.email, reviewedAt: new Date(), model: 'ADMIN_EDIT',
           },
           update: {
-            reviewedText: sourceText.trim(), reviewStatus: 'REVIEWED',
+            reviewedText: sourceText, reviewStatus: 'REVIEWED',
             reviewedBy: user.email, reviewedAt: new Date(),
           },
         });
-        const translation = await tx.translation.update({
-          where: { id },
-          data: { reviewStatus: 'NEEDS_REVIEW' },
-        });
+        const translation = await tx.translation.findUnique({ where: { id } });
         await tx.auditLog.create({
           data: { action: 'BILINGUAL_DOM_CONTENT_ENGLISH_UPDATED', performedBy: user.email, details: JSON.stringify({ key: review.key }) },
         });
-        return { translation, updatedSource: sourceText.trim(), key: review.key };
+        return { translation, updatedSource: sourceText, key: review.key };
       }
-      if (!target) return { error: 'This source has no editable original record.', status: 400 as const };
-
       let updatedSource: string;
       if (target.model === 'siteContent') {
         const content = await tx.siteContent.findUnique({ where: { key: target.id } });
@@ -200,9 +476,8 @@ export async function PATCH(req: Request) {
           : target.field;
         const path = findSiteContentPath(value, relativeField);
         if (!path) return { error: 'Original content field was not found.', status: 404 as const };
-        let current = value;
-        for (const segment of path) current = (current as any)?.[segment];
-        if (typeof current !== 'string' || current.trim() !== review.sourceText.trim()) {
+        const current = valueAtPath(value, path);
+        if (typeof current !== 'string' || current.trim() !== currentSource) {
           return { error: 'The English source changed since this review loaded. Reload before saving.', status: 409 as const };
         }
         const nextValue = setAtPath(value, path, sourceText);
@@ -218,51 +493,29 @@ export async function PATCH(req: Request) {
         const model = (tx as any)[target.model];
         const record = await model.findUnique({ where: { id: target.id }, select: { id: true, [target.field]: true } });
         if (!record || typeof record[target.field] !== 'string') return { error: 'Original content field was not found.', status: 404 as const };
-        if (record[target.field].trim() !== review.sourceText.trim()) return { error: 'The English source changed since this review loaded. Reload before saving.', status: 409 as const };
+        if (record[target.field].trim() !== currentSource) return { error: 'The English source changed since this review loaded. Reload before saving.', status: 409 as const };
         const write = await model.updateMany({ where: { id: target.id, [target.field]: record[target.field] }, data: { [target.field]: sourceText } });
         if (write.count !== 1) return { error: 'The English source changed while saving. Reload before trying again.', status: 409 as const };
         updatedSource = sourceText;
         await tx.auditLog.create({ data: { action: 'TRANSLATION_SOURCE_UPDATED', performedBy: user.email, details: JSON.stringify({ key: review.key }) } });
       }
 
-      const sourceHash = createHash('sha256').update(sourceText.trim(), 'utf8').digest('hex');
-      await tx.translation.updateMany({ where: { key: review.key }, data: { sourceText: sourceText.trim(), sourceHash } });
+      const sourceHash = hashSourceText(sourceText);
       await tx.translation.updateMany({
         where: { key: review.key, language: 'kn' },
-        data: { reviewStatus: 'NEEDS_REVIEW' },
+        data: { sourceText, sourceHash, reviewStatus: 'NEEDS_REVIEW' },
       });
       return { translation: await tx.translation.findUnique({ where: { id } }), updatedSource, key: review.key };
     });
     if ('error' in outcome) return NextResponse.json({ error: outcome.error }, { status: outcome.status });
-    try {
-      const { revalidatePath } = await import('next/cache');
-      const siteKey = outcome.key.match(/^siteContent:([^:]+):/);
-      const contentPaths: Record<string, string[]> = {
-        home_hero: ['/'], home_statistics: ['/'], home_cms: ['/'], about_cms: ['/about'],
-        office_bearers_2026_2028: ['/about'], management_committee_2026_2028: ['/about'],
-        industries_cms: ['/industries'], contact_details: ['/contact'], website_messages: ['/'],
-      };
-      let paths = siteKey ? contentPaths[siteKey[1]] || ['/'] : [];
-      if (!siteKey) {
-        const entity = outcome.key.match(/^(company|event|program|resource|opportunity|announcement):([^:]+):/);
-        if (entity) {
-          const entityPaths: Record<string, string[]> = {
-            company: ['/', '/members', '/industries', `/members/${entity[2]}`],
-            event: ['/events'], program: ['/programs'], resource: ['/resources'],
-            opportunity: ['/jobs'], announcement: ['/'],
-          };
-          paths = entityPaths[entity[1]];
-        }
-      }
-      for (const route of paths) {
-        for (const locale of ['en', 'kn']) {
-          revalidatePath(route === '/' ? `/${locale}` : `/${locale}${route}`);
-        }
-      }
-    } catch {
-      // Source edits remain durable even when this route is invoked outside Next's runtime.
-    }
-    return NextResponse.json({ success: true, translation: outcome.translation, sourceText: outcome.updatedSource });
+    const cacheInvalidated = await invalidateTranslationCache(outcome.key);
+    return NextResponse.json({
+      success: true,
+      translation: outcome.translation,
+      sourceText: outcome.updatedSource,
+      sourceHash: hashSourceText(outcome.updatedSource),
+      cacheInvalidated,
+    });
   } catch (error) {
     console.error('[TRANSLATION REVIEW] Failed to save source:', error);
     return NextResponse.json({ error: 'Failed to save English source.' }, { status: 500 });

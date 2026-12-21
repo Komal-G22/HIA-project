@@ -29,12 +29,24 @@ const originalDefaults = {
   ],
 };
 
-// Missing, unpublished, empty, and incomplete saved records retain the prior
-// public content without persisting or mutating the defaults.
-for (const saved of [undefined, null, {}, { heading: '', nested: { copy: '  ' }, cards: [] }]) {
+// Missing and incomplete records retain prior content without mutating defaults.
+for (const saved of [undefined, null, {}]) {
   assert.deepEqual(contentWithFallback(originalDefaults, saved), originalDefaults);
 }
 assert.deepEqual(originalDefaults.heading, 'Original public heading');
+assert.deepEqual(
+  contentWithFallback(originalDefaults, {
+    heading: '',
+    nested: { copy: '  ' },
+    cards: [],
+  }),
+  {
+    heading: '',
+    nested: { copy: '', visible: true },
+    cards: originalDefaults.cards,
+  },
+  'Explicitly cleared text remains blank instead of reverting to its hardcoded default'
+);
 
 const published = contentWithFallback(originalDefaults, {
   heading: 'Published CMS heading',
@@ -64,6 +76,17 @@ assert.equal(
   contentWithFallback(originalDefaults, publishedRecord.isPublished ? publishedRecord.value : undefined).heading,
   'Published CMS heading'
 );
+
+const contactDefaults = defaults.CONTACT_PAGE_DEFAULTS;
+for (const locale of ['en', 'kn']) {
+  const localizedContact = contentWithFallback(contactDefaults, {
+    address: `Updated ${locale} address`,
+    phone: '',
+    email: `secretariat-${locale}@hia.example`,
+  });
+  assert.equal(localizedContact.phone, '', `${locale} can remove the published phone`);
+  assert.equal(localizedContact.email, `secretariat-${locale}@hia.example`);
+}
 
 assert.deepEqual(defaults.HOME_STATISTICS_DEFAULTS, {
   totalMemberIndustries: '450+',

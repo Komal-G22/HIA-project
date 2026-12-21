@@ -1,8 +1,8 @@
 /**
  * Merge public CMS data over the site's established content defaults.
- * Empty CMS strings/arrays and missing fields fall back to the previous public
- * content; non-empty CMS values override defaults. This is display-only and
- * must never be used to persist defaults back to the CMS.
+ * Missing fields and empty arrays fall back to established defaults, while
+ * explicitly saved strings (including empty strings) remain authoritative.
+ * This is display-only and must never persist defaults back to the CMS.
  */
 export function contentWithFallback<T>(defaults: T, saved: unknown): T {
   if (Array.isArray(defaults)) {
@@ -28,7 +28,7 @@ export function contentWithFallback<T>(defaults: T, saved: unknown): T {
   }
 
   if (typeof defaults === 'string') {
-    return (typeof saved === 'string' && saved.trim() ? saved : defaults) as T;
+    return (typeof saved === 'string' ? saved.trim() : defaults) as T;
   }
   return (saved === undefined || saved === null ? defaults : saved) as T;
 }
